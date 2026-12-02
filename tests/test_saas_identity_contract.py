@@ -1,7 +1,12 @@
 import pytest
 
 from src.saas.identity_contract import (
+    IDENTITY_EXCHANGE_EMAIL_NOT_VERIFIED,
+    IDENTITY_EXCHANGE_EMAIL_VERIFICATION_INVALID,
+    IDENTITY_EXCHANGE_EMAIL_VERIFICATION_MISSING,
+    IDENTITY_EXCHANGE_SUBJECT_MISSING,
     EnterpriseIdentityConfig,
+    IdentityClaimError,
     IdentityProvisioningMode,
     IdentityProviderType,
     load_enterprise_identity_config,
@@ -378,3 +383,91 @@ def test_oidc_signed_session_token_contains_role_and_group_claims():
 
     assert payload["role"] == "admin"
     assert "atlas-admin" in payload["roles"]
+
+
+def _oidc_exchange_contract() -> EnterpriseIdentityConfig:
+    return EnterpriseIdentityConfig(
+        enabled=True,
+        provider=IdentityProviderType.OIDC,
+        issuer="https://idp.example.com/realms/acme",
+        client_id="atlas-client",
+        authorization_endpoint="https://idp.example.com/oauth2/authorize",
+        token_endpoint="https://idp.example.com/oauth2/token",
+        jwks_uri="https://idp.example.com/oauth2/jwks",
+        allow_local_passwords=False,
+        allowed_domains=["example.com"],
+    )
+
+
+def _id_token_claims(**overrides: object) -> dict[str, object]:
+    claims: dict[str, object] = {
+        "iss": "https://idp.example.com/realms/acme",
+        "sub": "user-42",
+        "aud": "atlas-client",
+        "email": "user@example.com",
+        "email_verified": True,
+        "name": "Example User",
+    }
+    claims.update(overrides)
+    return claims
+
+
+@pytest.mark.parametrize(
+    ("overrides", "expected_code"),
+    [
+        ({"email_verified": "true"}, IDENTITY_EXCHANGE_EMAIL_VERIFICATION_INVALID),
+        ({"email_verified": "yes"}, IDENTITY_EXCHANGE_EMAIL_VERIFICATION_INVALID),
+        ({"email_verified": 1}, IDENTITY_EXCHANGE_EMAIL_VERIFICATION_INVALID),
+        ({"email_verified": False}, IDENTITY_EXCHANGE_EMAIL_NOT_VERIFIED),
+    ],
+)
+def test_oidc_exchange_fails_closed_on_a_non_boolean_or_false_email(
+    overrides, expected_code
+):
+    with pytest.raises(IdentityClaimError) as caught:
+        _oidc_exchange_contract().build_session_claims_from_id_token(
+            _id_token_claims(**overrides)
+        )
+
+    assert caught.value.code == expected_code
+
+
+def test_oidc_exchange_fails_closed_when_email_verified_is_absent():
+    claims = _id_token_claims()
+    del claims["email_verified"]
+
+    with pytest.raises(IdentityClaimError) as caught:
+        _oidc_exchange_contract().build_session_claims_from_id_token(claims)
+
+    assert caught.value.code == IDENTITY_EXCHANGE_EMAIL_VERIFICATION_MISSING
+
+
+def test_oidc_exchange_accepts_a_verified_email():
+    claims = _oidc_exchange_contract().build_session_claims_from_id_token(
+        _id_token_claims()
+    )
+
+    assert claims["email_verified"] is True
+    assert claims["subject"] == "user-42"
+
+
+def test_oidc_exchange_requires_a_subject_instead_of_falling_back_to_the_email():
+    claims = _id_token_claims()
+    del claims["sub"]
+
+    with pytest.raises(IdentityClaimError) as caught:
+        _oidc_exchange_contract().build_session_claims_from_id_token(claims)
+
+    assert caught.value.code == IDENTITY_EXCHANGE_SUBJECT_MISSING
+
+
+def test_session_minting_goes_through_the_same_gate():
+    with pytest.raises(IdentityClaimError) as caught:
+        _oidc_exchange_contract().issue_app_session_token(
+            claims=_id_token_claims(email_verified=False),
+            secret="super-secret",
+            ttl_seconds=3600,
+            now_epoch_seconds=1700000000,
+        )
+
+    assert caught.value.code == IDENTITY_EXCHANGE_EMAIL_NOT_VERIFIED

@@ -11,6 +11,58 @@ from typing import Mapping
 import httpx
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
+# Exchange refusals (verified ID token -> app-session identity claims). Each
+# failure mode has its own code so an operator can tell "the IdP stopped
+# asserting the claim" from "the IdP asserts it is false".
+IDENTITY_EXCHANGE_EMAIL_VERIFICATION_MISSING = (
+    "IDENTITY_EXCHANGE_EMAIL_VERIFICATION_MISSING"
+)
+IDENTITY_EXCHANGE_EMAIL_VERIFICATION_INVALID = (
+    "IDENTITY_EXCHANGE_EMAIL_VERIFICATION_INVALID"
+)
+IDENTITY_EXCHANGE_EMAIL_NOT_VERIFIED = "IDENTITY_EXCHANGE_EMAIL_NOT_VERIFIED"
+IDENTITY_EXCHANGE_SUBJECT_MISSING = "IDENTITY_EXCHANGE_SUBJECT_MISSING"
+
+
+class IdentityClaimError(ValueError):
+    """A claim set that must not be turned into a session.
+
+    Subclasses :class:`ValueError` because every other rejection in this module
+    is a ``ValueError``; callers that already fail closed keep working, and
+    callers that need to distinguish the refusal read ``code``.
+    """
+
+    def __init__(self, code: str, detail: str) -> None:
+        super().__init__(f"{code}: {detail}")
+        self.code = code
+        self.detail = detail
+
+
+def _require_verified_email_claim(claims: Mapping[str, object]) -> bool:
+    """Return ``True`` only for a literal boolean ``true``.
+
+    The claim is required, not advisory: absent, non-boolean (``"true"``,
+    ``1``, ``"yes"``) and explicit ``false`` are distinct refusals.
+    """
+
+    if "email_verified" not in claims:
+        raise IdentityClaimError(
+            IDENTITY_EXCHANGE_EMAIL_VERIFICATION_MISSING,
+            "ID token must include an email_verified claim",
+        )
+    value = claims["email_verified"]
+    if not isinstance(value, bool):
+        raise IdentityClaimError(
+            IDENTITY_EXCHANGE_EMAIL_VERIFICATION_INVALID,
+            "ID token email_verified claim must be a boolean",
+        )
+    if value is not True:
+        raise IdentityClaimError(
+            IDENTITY_EXCHANGE_EMAIL_NOT_VERIFIED,
+            "ID token email address is not verified",
+        )
+    return True
+
 
 class IdentityProviderType(StrEnum):
     """Supported enterprise identity providers."""
@@ -409,7 +461,17 @@ class EnterpriseIdentityConfig(BaseModel):
         if self.enabled and not self.allow_local_passwords:
             self.validate_login_identifier(email)
 
-        subject = str(claims.get("sub") or "").strip() or email
+        subject = str(claims.get("sub") or "").strip()
+        if not subject:
+            # Substituting the email here is what made an address an identity
+            # key. The subject is the only stable claim, so refuse rather than
+            # invent one.
+            raise IdentityClaimError(
+                IDENTITY_EXCHANGE_SUBJECT_MISSING,
+                "ID token must include a sub claim for app session binding",
+            )
+
+        email_verified = _require_verified_email_claim(claims)
         username = email
 
         groups = claims.get("groups")
@@ -433,7 +495,7 @@ class EnterpriseIdentityConfig(BaseModel):
             "provider": self.provider.value,
             "subject": subject,
             "email": email,
-            "email_verified": bool(claims.get("email_verified", False)),
+            "email_verified": email_verified,
             "name": str(claims.get("name") or email).strip(),
             "issuer": issuer or self.issuer or "",
             "aud": audience,
