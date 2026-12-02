@@ -491,14 +491,7 @@ jobs:
           echo "Cache hit: `${{ steps.spa-build-cache.outputs.cache-hit || 'false' }}`" >> "$GITHUB_STEP_SUMMARY"
 
   spa-e2e:
-    # Playwright 1.60.0 (pinned in pyproject.toml) publishes a managed Chromium
-    # build only for Ubuntu <= 24.04. GitHub's `ubuntu-latest` label now resolves
-    # to Ubuntu 26.04, where `python -m playwright install chromium` aborts with
-    # "ERROR: Playwright does not support chromium on ubuntu26.04-x64" and the
-    # browser lane fails before the E2E test can start. Pin this browser job to
-    # the newest image the pinned Playwright release supports; drop the pin when
-    # the Playwright pin is bumped to a release that understands 26.04.
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-latest
     timeout-minutes: 30
     needs:
       - spa-quality
