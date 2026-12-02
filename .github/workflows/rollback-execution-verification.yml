@@ -48,6 +48,8 @@ jobs:
     steps:
       - name: Checkout verification tools
         uses: actions/checkout@v7
+        with:
+          persist-credentials: false
 
       - name: Download the pre-deployment rollback record
         uses: actions/download-artifact@v8

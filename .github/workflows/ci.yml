@@ -30,6 +30,8 @@ jobs:
       unclassified: ${{ steps.filter.outputs.unclassified }}
     steps:
       - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
       - name: Detect changed areas
         id: filter
         uses: dorny/paths-filter@v4
@@ -144,6 +146,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v7
+        with:
+          persist-credentials: false
 
       - name: Setup Python
         uses: actions/setup-python@v7
@@ -214,6 +218,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v7
+        with:
+          persist-credentials: false
 
       - name: Setup Python
         uses: actions/setup-python@v7
@@ -428,6 +434,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v7
+        with:
+          persist-credentials: false
 
       - name: Setup Node
         uses: actions/setup-node@v7
@@ -503,6 +511,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v7
+        with:
+          persist-credentials: false
 
       - name: Setup Python
         uses: actions/setup-python@v7
@@ -575,6 +585,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v7
+        with:
+          persist-credentials: false
 
       - name: Documentation HQ Link Check
         run: python scripts/check_docs_hq_links.py
@@ -587,6 +599,8 @@ jobs:
     if: ${{ needs.changes.outputs.contracts == 'true' || needs.changes.outputs.shared == 'true' || needs.changes.outputs.unclassified == 'true' }}
     steps:
       - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
       - uses: actions/setup-python@v7
         with:
           python-version: "3.11"
@@ -623,6 +637,8 @@ jobs:
     if: ${{ needs.changes.outputs.topology == 'true' || needs.changes.outputs.shared == 'true' || needs.changes.outputs.unclassified == 'true' }}
     steps:
       - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
       - uses: actions/setup-python@v7
         with:
           python-version: "3.11"
@@ -643,6 +659,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v7
+        with:
+          persist-credentials: false
 
       # Deliberately unconditional rather than path-filtered: the failure this gate
       # exists to prevent was a workflow referencing a secret no reviewer had been
@@ -657,6 +675,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v7
+        with:
+          persist-credentials: false
       - name: Verify observability and runbook contract
         run: python -m scripts.verify_observability_readiness
       - name: Verify OPS-01 artifact contract

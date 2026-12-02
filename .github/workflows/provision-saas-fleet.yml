@@ -29,6 +29,8 @@ jobs:
     environment: production
     steps:
       - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
       - uses: astral-sh/setup-uv@v7
       - run: uv sync --locked --group dev
       - name: Register health-verified tenant and signed provider action
