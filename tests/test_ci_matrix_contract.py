@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from scripts import verify_cosign_installer_pin as pin_contract
+from scripts import verify_action_pin_consistency as action_pins
 
 
 WORKFLOW = Path(__file__).resolve().parents[1] / ".github" / "workflows" / "ci.yml"
@@ -73,13 +73,11 @@ def test_release_workflows_ignore_documentation_only_pushes() -> None:
 
 def test_release_workflows_use_supported_cosign_installer_line() -> None:
     root = WORKFLOW.parents[1]
-    # The policy is the invariant, not a literal commit: Dependabot can move the
-    # pin on its own, and the schedule-driven tag check in cosign-health.yml
-    # covers the one part of it that needs the network.
-    pins = pin_contract.collect_pins(root / "workflows")
-    assert pin_contract.structural_problems(pins) == []
-    assert {pin.workflow for pin in pins} == set(pin_contract.REQUIRED_WORKFLOWS)
-    assert len({pin.ref for pin in pins}) == 1
+    # Which commit is allowed is zizmor's job (unpinned-uses decides the policy,
+    # ref-version-mismatch checks the annotation upstream). This asserts the
+    # operational half no off-the-shelf audit covers: the signer, the verifier
+    # and the rollback path must all be running the same one.
+    assert action_pins.audit(root / "workflows") == []
     release_workflows = (
         "publish-ghcr.yml",
         "verify-ghcr-signatures.yml",
@@ -103,16 +101,20 @@ def test_cosign_health_workflow_exercises_the_same_installer_contract() -> None:
     root = WORKFLOW.parents[1]
     workflow = (root / "workflows" / "cosign-health.yml").read_text(encoding="utf-8")
     assert "schedule:" in workflow
-    health_pins = [
-        pin
-        for pin in pin_contract.collect_pins(root / "workflows")
-        if pin.workflow == "cosign-health.yml"
+    references = [
+        reference
+        for reference in action_pins.collect_references(root / "workflows")
+        if reference.workflow == "cosign-health.yml"
+        and reference.action == action_pins.COSIGN_ACTION
     ]
-    assert len(health_pins) == 1
-    assert health_pins[0].version is not None
-    # The scheduled job is the only runner allowed to reach the network, so it is
-    # where "the annotation still resolves to that commit" is actually checked.
-    assert "python3 scripts/verify_cosign_installer_pin.py --verify-tags" in workflow
+    assert len(references) == 1
+    assert references[0].hash_pinned
+    assert references[0].version is not None
+    # The scheduled job is the only runner allowed to reach the network, so the
+    # online half of the pinning policy has to be wired there - and it has to
+    # stay paired with the cross-workflow check, or the two drift apart.
+    assert "zizmor .github/workflows/" in workflow
+    assert "python3 scripts/verify_action_pin_consistency.py" in workflow
     # See the note in the release-workflow test: the input is not accepted by the
     # action, so asserting its presence asserted nothing real.
     assert not _passes_curl_retries(workflow)
