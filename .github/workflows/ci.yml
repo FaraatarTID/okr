@@ -255,14 +255,12 @@ jobs:
         run: uv pip install --python "$GITHUB_WORKSPACE/.venv/bin/python" pip-audit
 
       - name: Install Python license tooling
-        # pip-licenses' JSON "License" value is the exact-match input to the
-        # allowlist in scripts/verify_dependency_licenses.py, so an unpinned
-        # upgrade can flip this gate with no repository change. 6.0.0 started
-        # emitting classifier/license-text combinations such as
-        # "MPL-2.0; Mozilla Public License 2.0 (MPL 2.0)", which the policy
-        # rejects. Keep the reporter pinned and bump it deliberately together
-        # with the policy, instead of tracking whatever PyPI published overnight.
-        run: uv pip install --python "$GITHUB_WORKSPACE/.venv/bin/python" "pip-licenses==5.5.5"
+        # pip-licenses' JSON "License" value is the input to the allowlist in
+        # scripts/verify_dependency_licenses.py. 6.x reports one package as
+        # "; "-joined descriptors and embeds whole license bodies for a few
+        # distributions; the gate normalises both, so the pin is for
+        # reproducibility only. Bump it together with the gate's aliases.
+        run: uv pip install --python "$GITHUB_WORKSPACE/.venv/bin/python" "pip-licenses==6.0.0"
 
       - name: Setup Node
         uses: actions/setup-node@v7
