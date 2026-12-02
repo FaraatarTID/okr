@@ -102,11 +102,13 @@ jobs:
             --output rollback-verification.json
 
       - name: Write signature verification summary
+        env:
+          MANIFEST_RUN_ID: ${{ inputs.manifest_run_id }}
         run: |
           {
             echo "## Previous release verified for rollback"
             echo "- Release: \`$RELEASE_SHA\`"
-            echo "- Manifest run: \`${{ inputs.manifest_run_id }}\`"
+            echo "- Manifest run: \`${MANIFEST_RUN_ID}\`"
             echo "- Cosign verification: passed"
           } >> "$GITHUB_STEP_SUMMARY"
 
@@ -173,13 +175,14 @@ jobs:
       - name: Write digest-pinned rollback record
         env:
           INCIDENT_REFERENCE: ${{ inputs.incident_reference }}
+          MANIFEST_RUN_ID: ${{ inputs.manifest_run_id }}
         run: |
           set -euo pipefail
           jq \
             --arg action "rollback" \
             --arg approved_by "${GITHUB_ACTOR}" \
             --arg approved_at "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
-            --arg manifest_run_id "${{ inputs.manifest_run_id }}" \
+            --arg manifest_run_id "$MANIFEST_RUN_ID" \
             --arg incident_reference "$INCIDENT_REFERENCE" \
             --rawfile cosign_references cosign-references.txt \
             '. + {rollback: $action, rollback_from_manifest_run_id: $manifest_run_id, incident_reference: $incident_reference, approved_by: $approved_by, approved_at: $approved_at, cosign_references: ($cosign_references | split("\n") | map(select(length > 0)))}' \
@@ -201,11 +204,13 @@ jobs:
             --output rollback-approval-verification.json
 
       - name: Write rollback approval summary
+        env:
+          MANIFEST_RUN_ID: ${{ inputs.manifest_run_id }}
         run: |
           {
             echo "## Production rollback approved"
             echo "- Restored release: \`$RELEASE_SHA\`"
-            echo "- Manifest run: \`${{ inputs.manifest_run_id }}\`"
+            echo "- Manifest run: \`${MANIFEST_RUN_ID}\`"
             echo "- Cosign verification: passed"
             echo "- Production environment approval: granted"
             echo "- Darkube action: manually deploy the digests in \`production-rollback.json\`"

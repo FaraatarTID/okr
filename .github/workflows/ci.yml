@@ -232,10 +232,12 @@ jobs:
           echo "$GITHUB_WORKSPACE/.venv/bin" >> "$GITHUB_PATH"
 
       - name: Start PgBouncer
+        env:
+          POSTGRES_CONTAINER_ID: ${{ job.services.postgres.id }}
         run: |
           set -euo pipefail
           docker network create okr-ci-pgbouncer
-          docker network connect --alias postgres okr-ci-pgbouncer "${{ job.services.postgres.id }}"
+          docker network connect --alias postgres okr-ci-pgbouncer "${POSTGRES_CONTAINER_ID}"
           docker run -d --name okr-ci-pgbouncer \
             --network okr-ci-pgbouncer \
             -p 127.0.0.1:6543:6432 \
@@ -484,9 +486,11 @@ jobs:
 
       - name: Report JavaScript cache result
         if: always()
+        env:
+          SPA_BUILD_CACHE_HIT: ${{ steps.spa-build-cache.outputs.cache-hit || 'false' }}
         run: |
           echo "### JavaScript build cache" >> "$GITHUB_STEP_SUMMARY"
-          echo "Cache hit: `${{ steps.spa-build-cache.outputs.cache-hit || 'false' }}`" >> "$GITHUB_STEP_SUMMARY"
+          echo "Cache hit: `${SPA_BUILD_CACHE_HIT}`" >> "$GITHUB_STEP_SUMMARY"
 
   spa-e2e:
     runs-on: ubuntu-latest

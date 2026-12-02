@@ -64,28 +64,35 @@ jobs:
           python -m json.tool "$RUNNER_TEMP/okr-migrations/database-urls.json" >/dev/null
 
       - name: Migrate all provisioned tenants
+        env:
+          MAX_RETRIES: ${{ inputs.max_retries }}
+          MAX_CONCURRENCY: ${{ inputs.max_concurrency }}
+          TENANT: ${{ inputs.tenant }}
+          FAIL_FAST: ${{ inputs.fail_fast }}
         run: |
           set -euo pipefail
           args=(
             --provisioning-state-file "$RUNNER_TEMP/okr-migrations/environments.json"
             --database-urls-file "$RUNNER_TEMP/okr-migrations/database-urls.json"
-            --max-retries "${{ inputs.max_retries }}"
-            --max-concurrency "${{ inputs.max_concurrency }}"
+            --max-retries "$MAX_RETRIES"
+            --max-concurrency "$MAX_CONCURRENCY"
             --output migration-report.json
           )
-          if [ -n "${{ inputs.tenant }}" ]; then
-            args+=(--tenant "${{ inputs.tenant }}")
+          if [ -n "$TENANT" ]; then
+            args+=(--tenant "$TENANT")
           fi
-          if [ "${{ inputs.fail_fast }}" = "true" ]; then
+          if [ "$FAIL_FAST" = "true" ]; then
             args+=(--fail-fast)
           fi
           uv run python scripts/migrate_tenant_databases.py "${args[@]}"
 
       - name: Write rollout evidence
         if: always()
+        env:
+          INCIDENT_REFERENCE: ${{ inputs.incident_reference }}
         run: |
-          jq --arg incident "${{ inputs.incident_reference }}" \
-             --arg run_id "${{ github.run_id }}" \
+          jq --arg incident "$INCIDENT_REFERENCE" \
+             --arg run_id "${GITHUB_RUN_ID}" \
              '. + {incident_reference: $incident, workflow_run_id: $run_id}' \
              migration-report.json > migration-report-with-evidence.json
 

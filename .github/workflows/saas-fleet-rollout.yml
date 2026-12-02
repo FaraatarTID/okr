@@ -44,29 +44,35 @@ jobs:
           SAAS_CONTROL_PLANE_URL: ${{ secrets.SAAS_CONTROL_PLANE_URL }}
           SAAS_DATABASE_URLS_JSON: ${{ secrets.SAAS_DATABASE_URLS_JSON }}
           SAAS_TENANT_HEALTH_URLS_JSON: ${{ secrets.SAAS_TENANT_HEALTH_URLS_JSON }}
+          ROLLOUT_ID: ${{ inputs.rollout_id }}
+          MAX_CONCURRENCY: ${{ inputs.max_concurrency }}
+          MAX_RETRIES: ${{ inputs.max_retries }}
+          INCIDENT_REFERENCE: ${{ inputs.incident_reference }}
         run: |
           set -euo pipefail
           printf '%s' "$SAAS_DATABASE_URLS_JSON" > "$RUNNER_TEMP/database-urls.json"
           printf '%s' "$SAAS_TENANT_HEALTH_URLS_JSON" > "$RUNNER_TEMP/health-urls.json"
           uv run python scripts/run_fleet_rollout.py \
             --control-plane-url "$SAAS_CONTROL_PLANE_URL" \
-            --rollout-id "${{ inputs.rollout_id }}" \
-            --owner "github-${{ github.run_id }}" \
+            --rollout-id "$ROLLOUT_ID" \
+            --owner "github-${GITHUB_RUN_ID}" \
             --database-urls-file "$RUNNER_TEMP/database-urls.json" \
             --health-urls-file "$RUNNER_TEMP/health-urls.json" \
-            --max-concurrency "${{ inputs.max_concurrency }}" \
-            --max-retries "${{ inputs.max_retries }}" \
-            --incident-reference "${{ inputs.incident_reference }}" \
+            --max-concurrency "$MAX_CONCURRENCY" \
+            --max-retries "$MAX_RETRIES" \
+            --incident-reference "$INCIDENT_REFERENCE" \
             > fleet-rollout-report.json
       - name: Manage rollout state
         if: ${{ inputs.action != 'run' }}
         env:
           SAAS_CONTROL_PLANE_URL: ${{ secrets.SAAS_CONTROL_PLANE_URL }}
           OKR_OPERATOR_TOKEN: ${{ secrets.OKR_OPERATOR_TOKEN }}
+          INPUT_ACTION: ${{ inputs.action }}
+          ROLLOUT_ID: ${{ inputs.rollout_id }}
         run: |
-          uv run python scripts/manage_fleet_rollout.py "${{ inputs.action }}" \
+          uv run python scripts/manage_fleet_rollout.py "$INPUT_ACTION" \
             --control-plane-url "$SAAS_CONTROL_PLANE_URL" \
-            --rollout-id "${{ inputs.rollout_id }}" \
+            --rollout-id "$ROLLOUT_ID" \
             > fleet-rollout-report.json
       - uses: actions/upload-artifact@v7
         if: always()

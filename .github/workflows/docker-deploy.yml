@@ -119,15 +119,19 @@ jobs:
       - name: Deploy to server via SSH (Docker Compose)
         if: steps.validate.outputs.ready == 'true'
         uses: appleboy/ssh-action@029f5b4aeeeb58fdfe1410a5d17f967dacf36262 # v1.0.3
+        env:
+          DEPLOY_DIR: ${{ env.DEPLOY_DIR }}
+          GHCR_ACTOR: ${{ github.actor }}
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:
           host: ${{ env.DEPLOY_HOST }}
           username: ${{ env.DEPLOY_USER }}
           key: ${{ env.DEPLOY_KEY }}
-          envs: RELEASE_BACKEND_IMAGE,RELEASE_BFF_IMAGE,RELEASE_WEB_IMAGE
+          envs: RELEASE_BACKEND_IMAGE,RELEASE_BFF_IMAGE,RELEASE_WEB_IMAGE,DEPLOY_DIR,GHCR_ACTOR,GHCR_TOKEN
           script: |
             set -e
-            cd ${{ env.DEPLOY_DIR }}
-            docker login ghcr.io -u ${{ github.actor }} -p ${{ secrets.GITHUB_TOKEN }}
+            cd "$DEPLOY_DIR"
+            printf '%s' "$GHCR_TOKEN" | docker login ghcr.io -u "$GHCR_ACTOR" --password-stdin
             OKR_RELEASE_BACKEND_IMAGE="${RELEASE_BACKEND_IMAGE}" \
             OKR_RELEASE_BFF_IMAGE="${RELEASE_BFF_IMAGE}" \
             OKR_RELEASE_WEB_IMAGE="${RELEASE_WEB_IMAGE}" \

@@ -84,11 +84,13 @@ jobs:
             --output rollback-execution-verification.json
 
       - name: Write rollback execution summary
+        env:
+          ROLLBACK_RECORD_RUN_ID: ${{ inputs.rollback_record_run_id }}
         run: |
           {
             echo "## Production rollback execution verified"
             echo "- Restored release: \`$RELEASE_SHA\`"
-            echo "- Pre-deployment record run: \`${{ inputs.rollback_record_run_id }}\`"
+            echo "- Pre-deployment record run: \`${ROLLBACK_RECORD_RUN_ID}\`"
             echo "- Execution contract: passed"
           } >> "$GITHUB_STEP_SUMMARY"
 
