@@ -54,7 +54,7 @@ PYTHON_LICENSE_EXCEPTIONS: dict[str, frozenset[str]] = {
 
 
 def _python_license_accepted(package: str, license_name: str) -> bool:
-    if _is_allowed_license_expr(license_name):
+    if _is_allowed_license_expr(_apply_license_aliases(license_name)):
         return True
     return license_name in PYTHON_LICENSE_EXCEPTIONS.get(package.lower(), frozenset())
 
@@ -94,22 +94,69 @@ LICENSE_EXCEPTIONS = {
 }
 
 
-def _is_allowed_license_expr(license_name: str) -> bool:
-    if license_name in ALLOWED_LICENSES:
-        return True
-    # SPDX-style expressions can wrap the whole expression in parentheses
-    # (e.g. "(MIT OR CC0-1.0)"). Strip outer parentheses before splitting so
-    # each branch is matched against ALLOWED_LICENSES.
-    expr = license_name.strip()
+# pip-licenses 6.x reports one package as "; "-joined descriptors
+# ("MPL-2.0; Mozilla Public License 2.0 (MPL 2.0)"), where 5.x reported only the
+# classifier. These aliases map the human-readable labels used by the reporter
+# back to the SPDX identifiers the policy already allows, so a reporter upgrade
+# does not change the verdict. They apply to the Python scan only: the npm scan
+# reads SPDX identifiers from package-lock.json and needs no translation.
+LICENSE_ALIASES: dict[str, str] = {
+    "Apache 2.0": "Apache-2.0",
+    "Apache License": "Apache-2.0",
+    "Apache License, Version 2.0": "Apache-2.0",
+    "Apache Software License": "Apache-2.0",
+    "BSD": "BSD License",
+    "MIT License": "MIT",
+    "Mozilla Public License 2.0 (MPL 2.0)": "MPL-2.0",
+    "Mozilla Public License Version 2.0": "MPL-2.0",
+    "PSFL": "PSF",
+    "Python Software Foundation License": "PSF",
+}
+
+# Some distributions put the whole license body in the metadata "License" field
+# (pip-api ships all of Apache-2.0 there). A body is recognised by shape only and
+# is never trusted as an identifier: the package is re-evaluated from
+# pip-licenses' classifier source instead, which keeps the gate fail-closed.
+LICENSE_TEXT_MIN_LENGTH = 200
+
+
+def _is_allowed_license_component(component: str) -> bool:
+    expr = component.strip()
     while expr.startswith("(") and expr.endswith(")"):
         expr = expr[1:-1].strip()
-    if " OR " in expr:
-        return all(part.strip() in ALLOWED_LICENSES for part in expr.split(" OR "))
-    if " AND " in expr:
-        return all(part.strip() in ALLOWED_LICENSES for part in expr.split(" AND "))
-    if ";" in expr:
-        return all(part.strip() in ALLOWED_LICENSES for part in expr.split(";"))
+    if expr in ALLOWED_LICENSES:
+        return True
+    for separator in (" OR ", " AND "):
+        if separator in expr:
+            return all(
+                _is_allowed_license_component(part) for part in expr.split(separator)
+            )
     return False
+
+
+def _is_allowed_license_expr(license_name: str) -> bool:
+    """Every "; "-joined descriptor of a package must be permitted."""
+    components = [part for part in license_name.split(";") if part.strip()]
+    if not components:
+        return False
+    return all(_is_allowed_license_component(part) for part in components)
+
+
+def _apply_license_aliases(license_name: str) -> str:
+    """Rewrite the reporter's human-readable labels to SPDX identifiers."""
+    parts: list[str] = []
+    for part in license_name.split(";"):
+        compact = " ".join(part.split())
+        if compact:
+            parts.append(LICENSE_ALIASES.get(compact, compact))
+    return "; ".join(parts)
+
+
+def _has_license_text(value: str) -> bool:
+    return any(
+        len(part.strip()) >= LICENSE_TEXT_MIN_LENGTH and "\n" in part
+        for part in value.split(";")
+    )
 
 
 @dataclass(frozen=True)
@@ -136,17 +183,12 @@ def _normalize_license(value: str) -> str:
     return normalized
 
 
-def _run_pip_licenses() -> list[LicenseFinding]:
-    if not shutil.which("pip-licenses"):
-        raise RuntimeError(
-            "pip-licenses is unavailable. Install with: python -m pip install pip-licenses."
-        )
-
+def _pip_licenses_rows(source: str) -> list[dict]:
     completed = subprocess.run(
         [
             "pip-licenses",
             "--format=json",
-            "--from=mixed",
+            f"--from={source}",
         ],
         cwd=ROOT,
         capture_output=True,
@@ -162,20 +204,51 @@ def _run_pip_licenses() -> list[LicenseFinding]:
         rows = json.loads(completed.stdout or "[]")
     except json.JSONDecodeError as exc:
         raise RuntimeError(f"pip-licenses returned non-JSON output: {exc}") from exc
+    if not isinstance(rows, list):
+        raise RuntimeError("pip-licenses returned an unexpected JSON payload")
+    return rows
 
+
+def _run_pip_licenses() -> list[LicenseFinding]:
+    if not shutil.which("pip-licenses"):
+        raise RuntimeError(
+            "pip-licenses is unavailable. Install with: python -m pip install pip-licenses."
+        )
+
+    rows = _pip_licenses_rows("mixed")
+    classifiers: dict[str, str] | None = None
     findings: list[LicenseFinding] = []
     for row in rows:
         package = str(row.get("Name", "unknown"))
         license_name = _normalize_license(str(row.get("License", "unknown")))
-        if not _python_license_accepted(package, license_name):
-            findings.append(
-                LicenseFinding(
-                    scope="backend-python",
-                    package=package,
-                    license_name=license_name,
-                    detail="not in allowed license policy",
-                )
+        if _python_license_accepted(package, license_name):
+            continue
+
+        detail = "not in allowed license policy"
+        if _has_license_text(license_name):
+            # The metadata embedded a license body instead of an identifier.
+            # Never read the body as a license: ask the reporter for the
+            # classifier metadata, which is a label, and evaluate that instead.
+            if classifiers is None:
+                classifiers = {
+                    str(classifier_row.get("Name", "unknown")): str(
+                        classifier_row.get("License", "unknown")
+                    )
+                    for classifier_row in _pip_licenses_rows("classifier")
+                }
+            license_name = _normalize_license(classifiers.get(package, "unknown"))
+            detail = "embedded license text rejected; classifier not in allowed policy"
+            if _python_license_accepted(package, license_name):
+                continue
+
+        findings.append(
+            LicenseFinding(
+                scope="backend-python",
+                package=package,
+                license_name=license_name,
+                detail=detail,
             )
+        )
     return findings
 
 
