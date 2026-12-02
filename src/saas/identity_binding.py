@@ -25,6 +25,7 @@ from typing import Any
 from sqlalchemy.exc import IntegrityError
 from sqlmodel import Session, select
 
+from src.audit import audit_log
 from src.models import User
 
 # Binding refusals (verified identity -> local account).
@@ -145,12 +146,14 @@ def bind_external_identity(
     user_id: int,
     issuer: str | None,
     subject: str | None,
+    actor: str | None = None,
 ) -> User:
     """Bind an existing account to a verified subject.
 
     Deliberately an operator action rather than something the login path can
     trigger: provisioning stays out of band until a real IdP has been verified
-    against production.
+    against production. The operator is recorded, because a binding grants an
+    external identity access to a real account.
     """
 
     issuer_key = _required(issuer, "issuer")
@@ -191,10 +194,21 @@ def bind_external_identity(
             EXTERNAL_IDENTITY_ALREADY_BOUND,
             "another account is already bound to this subject",
         ) from error
+
+    audit_log(
+        "external_identity.bind",
+        "user",
+        actor=actor,
+        details={"issuer": issuer_key, "subject": subject_key},
+        target_type="user",
+        target_id=user.id,
+    )
     return user
 
 
-def unbind_external_identity(session: Session, *, user_id: int) -> User:
+def unbind_external_identity(
+    session: Session, *, user_id: int, actor: str | None = None
+) -> User:
     """Remove a binding, returning the account to its password-only state."""
 
     user = session.get(User, user_id)
@@ -203,8 +217,19 @@ def unbind_external_identity(session: Session, *, user_id: int) -> User:
             EXTERNAL_IDENTITY_UNKNOWN_ACCOUNT,
             "no account exists for the requested id",
         )
+    previous_issuer = user.issuer
+    previous_subject = user.external_subject
     user.issuer = None
     user.external_subject = None
     session.add(user)
     session.flush()
+
+    audit_log(
+        "external_identity.unbind",
+        "user",
+        actor=actor,
+        details={"issuer": previous_issuer, "subject": previous_subject},
+        target_type="user",
+        target_id=user.id,
+    )
     return user
