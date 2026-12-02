@@ -701,11 +701,14 @@ Owed verification is a trigger, not a footnote. Each item below is scheduled
 against the event that makes it runnable, and the D8/D9 rows stay open until it
 passes.
 
-| Item | Trigger | Owner | Status |
-| --- | --- | --- | --- |
-| Re-run the read-only provisioning counts against production | before the first production migration | deployment owner | OWED; the alpha counts passed 2026-12-02 |
-| Bind a real subject and confirm the customer IdP asserts `email_verified` | before an OIDC login flow is enabled | identity owner | OWED |
-| Disable auto-pause on the identity database project | before the first production deployment | deployment owner | OWED; the alpha project had auto-paused, which is what blocked the counts |
+| Item | Trigger | Owner | Evidence when fired | Status |
+| --- | --- | --- | --- | --- |
+| Re-run the read-only provisioning counts against production | before the first production migration | `@FaraatarTID` (deployment) | the counts table in [External Identity Binding](identity-binding.md#provisioning-gate) re-measured against production and recorded in the D8 row | OWED; the alpha counts passed 2026-12-02 |
+| Bind a real subject and confirm the customer IdP asserts `email_verified` | before an OIDC login flow is enabled | `@FaraatarTID` (identity) | a bound subject in the target database, plus the IdP's documented claim guarantee, recorded in the D9 row | OWED |
+| Disable auto-pause on the identity database project | before the first production deployment | `@FaraatarTID` (deployment) | the project's pause setting captured before the deployment | OWED; the alpha project auto-paused, which blocked the counts |
+
+Owners are named so the register survives any one person being unavailable, and
+each row names the evidence that proves the trigger actually fired.
 
 ## Status tracking
 

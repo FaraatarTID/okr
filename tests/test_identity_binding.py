@@ -476,7 +476,11 @@ def test_a_refused_binding_is_recorded_without_changing_state(
         account_id = _id(account)
         with pytest.raises(IdentityBindingError) as caught:
             bind_external_identity(
-                session, user_id=account_id, issuer=None, subject=SUBJECT
+                session,
+                user_id=account_id,
+                issuer=None,
+                subject=SUBJECT,
+                actor="ops@example.com",
             )
         assert caught.value.code == EXTERNAL_IDENTITY_INCOMPLETE
         session.rollback()
@@ -484,6 +488,7 @@ def test_a_refused_binding_is_recorded_without_changing_state(
     assert len(calls) == 1
     args, kwargs = calls[0]
     assert args == ("external_identity.bind", "user")
+    assert kwargs["actor"] == "ops@example.com"
     assert kwargs["details"]["success"] is False
     assert kwargs["details"]["code"] == EXTERNAL_IDENTITY_INCOMPLETE
     assert kwargs["target_id"] == account_id
