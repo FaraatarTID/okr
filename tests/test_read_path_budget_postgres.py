@@ -34,6 +34,7 @@ from sqlalchemy.pool import NullPool
 from sqlmodel import SQLModel
 
 from conftest import utc_now_naive
+from postgres_test_support import require_postgres_url
 
 pytestmark = [pytest.mark.integration, pytest.mark.postgres]
 
@@ -89,23 +90,7 @@ def _build_postgres_budget_client(client, *, actor_id: int | None = None):
 
 
 def _postgres_url() -> str:
-    value = (os.getenv(DSN_ENV) or "").strip()
-    if not value.lower().startswith("postgresql+psycopg://"):
-        if (os.getenv(REQUIRE_DSN_ENV) or "").strip().lower() in {
-            "1",
-            "true",
-            "yes",
-            "on",
-        }:
-            raise RuntimeError(
-                f"{DSN_ENV} must be set to a postgresql+psycopg:// DSN "
-                f"when {REQUIRE_DSN_ENV}=true; PostgreSQL budget tests cannot skip."
-            )
-        pytest.skip(
-            f"{DSN_ENV} must be a postgresql+psycopg:// DSN to measure the "
-            "production connection cost; unset means these budgets are unmeasured."
-        )
-    return value
+    return require_postgres_url("PostgreSQL budget tests")
 
 
 @pytest.mark.parametrize("dsn", [None, "sqlite:///:memory:"])
