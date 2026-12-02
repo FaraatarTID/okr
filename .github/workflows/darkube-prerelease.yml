@@ -70,7 +70,6 @@ on:
 
 permissions:
   contents: read
-  packages: write
 
 concurrency:
   group: darkube-prerelease-${{ github.ref }}
@@ -86,6 +85,8 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
       - name: Verify immutable commit identity
         shell: bash
         run: |
@@ -118,6 +119,8 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
       - uses: actions/setup-python@v7
         with:
           python-version: "3.11"
@@ -143,6 +146,8 @@ jobs:
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
       - uses: actions/setup-node@v7
         with:
           node-version: "22"
@@ -163,6 +168,8 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
       - uses: actions/setup-python@v7
         with: {python-version: "3.11"}
       - uses: astral-sh/setup-uv@v7
@@ -185,8 +192,13 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     needs: [validate, quality-python, quality-spa, security]
+    permissions:
+      contents: read
+      packages: write
     steps:
       - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
       - name: Build web image with immutable local tag
         run: docker build --file spa-web/Dockerfile --tag "okr-prerelease-web:${RELEASE_SHA}" --label "org.opencontainers.image.revision=${RELEASE_SHA}" .
       - name: Build BFF image with immutable local tag
@@ -264,6 +276,8 @@ jobs:
       BFF_HEALTH_URL: ${{ vars.DARKUBE_BFF_HEALTH_URL }}
     steps:
       - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
       - uses: actions/setup-python@v7
         with: {python-version: "3.11"}
       - uses: astral-sh/setup-uv@v7
@@ -312,6 +326,8 @@ jobs:
       EXPECTED_MIGRATION_HEAD: ${{ inputs.expected_migration_head }}
     steps:
       - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
       - uses: actions/setup-python@v7
         with: {python-version: "3.11"}
       - uses: astral-sh/setup-uv@v7
@@ -437,6 +453,8 @@ jobs:
       DEPLOYMENT_EVIDENCE_JSON: ${{ inputs.darkube_deployment_evidence_json }}
     steps:
       - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
       - name: Download GHCR release manifest
         uses: actions/download-artifact@v8
         with:
@@ -486,6 +504,8 @@ jobs:
       DATABASE_RESOURCE_ID: ${{ inputs.database_resource_id }}
     steps:
       - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
       - uses: actions/setup-python@v7
         with: {python-version: "3.11"}
       - name: Download public and private verification artifacts

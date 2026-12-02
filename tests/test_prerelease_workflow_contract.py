@@ -24,7 +24,14 @@ def _on(workflow: dict) -> dict:
 
 def test_prerelease_workflow_is_protected_and_read_only() -> None:
     workflow = _workflow()
-    assert workflow["permissions"] == {"contents": "read", "packages": "write"}
+    # Contents stay read-only for every job. The registry write is confined to the
+    # job that actually pushes, so a compromised quality/verification step cannot
+    # overwrite a published tag.
+    assert workflow["permissions"] == {"contents": "read"}
+    assert workflow["jobs"]["build"]["permissions"] == {
+        "contents": "read",
+        "packages": "write",
+    }
 
     triggers = _on(workflow)
     assert "pull_request" in triggers

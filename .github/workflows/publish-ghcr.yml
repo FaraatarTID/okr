@@ -12,8 +12,6 @@ on:
 
 permissions:
   contents: read
-  packages: write
-  id-token: write
 
 concurrency:
   group: ghcr-release-${{ github.ref }}
@@ -26,6 +24,10 @@ jobs:
   publish:
     name: Publish ${{ matrix.name }} image
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+      id-token: write
     strategy:
       fail-fast: true
       matrix:
@@ -42,6 +44,8 @@ jobs:
     steps:
       - name: Checkout release source
         uses: actions/checkout@v7
+        with:
+          persist-credentials: false
 
       - name: Reject mutable deployment references
         run: python scripts/check_immutable_deploy_config.py
@@ -132,6 +136,8 @@ jobs:
     steps:
       - name: Checkout release source
         uses: actions/checkout@v7
+        with:
+          persist-credentials: false
 
       - name: Download image digest fragments
         uses: actions/download-artifact@v8
