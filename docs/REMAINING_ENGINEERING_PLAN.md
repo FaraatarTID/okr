@@ -528,15 +528,23 @@ Phase 4, because it needs a decision before it needs code.
 - **P4.4, done, then superseded (2026-09-30).** The `supabase_api` mode was frozen (`supabase-api-freeze.md` and `tests/test_supabase_api_freeze.py`, both now deleted) and then removed entirely the same day with owner approval, because no environment used it. Only `OKR_DATA_ACCESS_MODE=database` exists.
 - **P4.5, partly done (2 of 5 modules); the remainder is deliberately not started (decided 2026-09-30).** `security.py` and `authentication.py` no longer reach `backend_app.main`
   (#198). Still reaching it: `main_runtime_helpers.py`, `main_workflow_handlers.py`, `main_mutation_handlers.py`, and
-  every router through `main.<name>`. The facade cannot go while tests patch it: measured on 2026-09-30 by an AST scan, 201 `setattr(backend_main, "<name>", ...)`
-  sites on 63 distinct names in 19 test files (the earlier "about 20 tests" undercounted, and so did the first recount, a
-  line-based search that missed multi-line calls), and a module move needs its patch sites moved with it.
+  every router through `main.<name>`. The facade cannot go while tests patch it: 175 `setattr(backend_main, "<name>", ...)`
+  sites on 58 distinct names in 18 test files, re-measured on 2026-11-18 by an AST scan over `tests/` that resolves the
+  `backend_main`/`main` import aliases and counts multi-line calls — 83 of the 175 are multi-line, which is exactly why a
+  line-based search undercounts. A module move needs its patch sites moved with it.
+  **Correction (2026-11-18):** this read *201 sites on 63 names in 19 test files*, which was the 2026-09-30 measurement
+  and was still being quoted as current after ten commits had touched `tests/`, several of which deleted patch sites
+  along with the retired Redis security-state backend, the `supabase_api` data-access mode and the in-process backend
+  proxy. The earlier "about 20 tests" undercounted, and so did the first recount, a line-based search that missed
+  multi-line calls; the figure has now been re-derived with the AST method rather than re-quoted.
   The next move is not one small PR: see the measured cost table in [compatibility-callers.md](compatibility-callers.md). Per-module status: [compatibility-callers.md](compatibility-callers.md).
 
 ### Dependencies and lint follow-ups (2026-09-29)
 
 - **P5.1, baseline in place, findings not cleared.** `BLE` and `S` are enabled with a shrink-only per-file baseline
-  ([ruff-baseline.md](ruff-baseline.md)). 101 blind excepts and 69 bandit findings remain listed, not reviewed; 30 findings in `worker.py`, `security_state.py`, `src/database.py`, `audit.py`, `ai_provider.py` and `supabase_api_mode_transport.py` were reviewed on 2026-09-30 (see the page).
+  ([ruff-baseline.md](ruff-baseline.md)). 74 blind excepts and 66 bandit findings remain listed, not reviewed — recomputed
+  2026-11-18 from `tests/ruff_baseline.json`; this read *101 and 69* until the page's headline was corrected to match the
+  file. 30 findings in `worker.py`, `security_state.py`, `src/database.py`, `audit.py`, `ai_provider.py` and `supabase_api_mode_transport.py` were reviewed on 2026-09-30 (see the page).
 - **P5.2a, done.** `playwright` moved from runtime dependencies to a `browser` dependency group that `dev` includes.
   The backend image installs `--no-dev`, so it drops from 217.8 MB to 120.2 MB (measured, `docker image inspect`).
   It never had a Chromium binary, so `PDF_METHOD=chromium` could not render from it before or after; startup preflight

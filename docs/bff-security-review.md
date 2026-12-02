@@ -33,10 +33,16 @@ is not a penetration test or an independent security audit.
 ## Residual risks and required follow-up
 
 - Production secret rotation and key-version overlap need an operational rehearsal.
-- Deployment-origin settings need environment-specific review. Origin validation itself is **not implemented** in `spa-bff`: no request header is consulted to decide whether to accept a request, and no allowlisted-origin configuration exists, so this is a missing control rather than a tuning task.
-- Rate limiting is **not implemented** at the browser edge, so there is no threshold to tune. Rate-limit effectiveness and abuse thresholds need measured production-like traffic evidence once a BFF limiter exists; today the only request budget in the system belongs to the backend hop, which the BFF's forwarded client IP lets the backend apply.
+- Deployment-origin settings need environment-specific review. Origin validation is implemented one hop earlier, in `spa-web`, not in `spa-bff`: `rejectCrossOrigin` ([`spa-web/src/lib/origin-guard.ts`](../spa-web/src/lib/origin-guard.ts)) refuses a request whose `Sec-Fetch-Site` is neither `same-origin` nor `none`, and falls back to comparing `Origin` against `Host`/`X-Forwarded-Host` when that header is absent. It is wired to `/api/backend/[...path]`, `/api/session/login` and `/api/session/logout`, which are the only handlers the browser reaches. `spa-bff` itself still consults no request header, so origin trust rests on the browser never reaching it directly — the private-network ingress rule, not an origin control. That is why this is a topology question for review rather than a tuning task. A caller sending neither header is allowed deliberately (curl, SLO and smoke probes), because a browser sends at least one on every cross-site POST.
+- Rate limiting is **implemented**, as a coarse flood backstop rather than the authoritative control. `FixedWindowLimiter` ([`spa-bff/src/rate-limit.ts`](../spa-bff/src/rate-limit.ts)) keys on the private `x-okr-client-ip` header and runs in `onRequest`, so a refused request costs no body parse and no signed backend hop; defaults are a 60 s window, 60 requests for the login bucket, 600 for the session bucket, and at most 10 000 tracked keys (`DEFAULT_RATE_LIMIT`, [`spa-bff/src/config.ts`](../spa-bff/src/config.ts)). Two limits are accepted rather than hidden: state is per process, so N replicas multiply the ceiling and a restart resets it, and there is still no measured production-like traffic evidence or owner-approved threshold. The authoritative shared limits remain the backend's per-client-IP budget and login lockout, which the BFF's forwarded client IP lets the backend apply. The OIDC routes are not covered because they do not exist yet; T24 owns that integration.
 - Tenant-context propagation is deferred until the canonical SaaS boundary is approved.
 - Removing or thinning the BFF still requires rollback and security-parity evidence.
+
+**Correction (2026-11-18):** the rate-limit bullet above previously read *"not implemented … no threshold to tune"*, and
+the origin bullet said validation was *"not implemented"* without saying where the control actually lives. Both were
+still quoting the pre-D4 state after the controls landed. The two bullets above are now checked against the code —
+`docs/security/rate-limit.json` had already recorded the same correction in its `since_capture` block, which is why
+only the prose had drifted — and against the D4 register in [REMAINING_ENGINEERING_PLAN.md](REMAINING_ENGINEERING_PLAN.md).
 
 ## Decision impact
 
