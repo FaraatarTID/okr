@@ -126,10 +126,13 @@ def test_a_refused_binding_survives_the_callers_rollback(monkeypatch) -> None:
         session.rollback()
 
     with Session(engine) as session:
+        # Scoped to this run's target account, not to the action alone: the CI
+        # job invokes pytest more than once against the same database, so a row
+        # written by an earlier invocation would otherwise be counted here.
         events = session.exec(
             select(AuditEvent).where(
                 AuditEvent.action == "external_identity.bind",
-                AuditEvent.actor == ACTOR,
+                AuditEvent.target_id == target_id,
             )
         ).all()
         assert len(events) == 1
