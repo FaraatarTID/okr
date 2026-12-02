@@ -1,6 +1,10 @@
 # zizmor policy for this repository. Discovered from the repository root.
 # Rules: https://docs.zizmor.sh/audits/ - Configuration: https://docs.zizmor.sh/configuration/
 #
+# Every audit is enabled. A rule that is switched off here is a check nobody
+# runs, which is why this file has no `disable:` entries - see the history in
+# issue #262 for what it took to get here.
+#
 # Pin policy
 #   Actions that are handed credentials are pinned to a commit. An upstream tag
 #   can be re-pointed at any time, and for these it would happen while holding a
@@ -9,21 +13,18 @@
 #     - docker/*                 registry credentials
 #     - sigstore/*               signs and verifies release images
 #   Everything else stays on a version tag, which Dependabot bumps weekly on its
-#   own (.github/dependabot.yml, github-actions ecosystem). Pinning 108 refs by
+#   own (.github/dependabot.yml, github-actions ecosystem). Pinning every ref by
 #   hand would trade one risk for a stale-toolchain risk.
 #
-# Enforced beyond the pin policy
-#   cache-poisoning - workflows that publish read no Actions cache, because a
-#   pull_request run can populate a cache that a publishing run later reads.
-#   tests/test_ci_matrix_contract.py keeps that property from being undone.
-#   template-injection - step inputs and secrets reach a shell through `env:`,
-#   never by interpolation into `run:` or an action's `script:`. Guarded by
-#   tests/test_workflow_expression_safety.py.
-#
-# Not yet remediated: these audits are switched off so the gate is honest about
-# what it enforces. The open findings are tracked in issue #262 and each audit
-# is re-enabled as its remediation lands. Prefer `ignore` over `disable` when
-# re-introducing them, so partial progress sticks.
+# Properties the contract tests guard, so a later edit cannot quietly undo them:
+#   cache-poisoning       publishing workflows read no Actions cache -
+#                         tests/test_ci_matrix_contract.py
+#   template-injection    step inputs reach shells through `env:` -
+#                         tests/test_workflow_expression_safety.py
+#   artipacked            checkouts do not persist credentials -
+#                         tests/test_workflow_policy_contract.py
+#   excessive-permissions every workflow declares its token scopes -
+#                         tests/test_workflow_policy_contract.py
 rules:
   unpinned-uses:
     config:
@@ -32,8 +33,3 @@ rules:
         "docker/*": hash-pin
         "sigstore/*": hash-pin
         "*": ref-pin
-
-  artipacked:
-    disable: true
-  excessive-permissions:
-    disable: true

@@ -13,11 +13,19 @@ on:
       - Pure-SPA-BFF
       - SPA-BFF-clean
 
+permissions:
+  contents: read
+
 jobs:
   changes:
     name: Classify changed areas
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    # dorny/paths-filter lists the changed files of the pull request, so it needs
+    # exactly this and nothing else.
+    permissions:
+      contents: read
+      pull-requests: read
     outputs:
       backend: ${{ steps.filter.outputs.backend }}
       migration: ${{ steps.filter.outputs.migration }}

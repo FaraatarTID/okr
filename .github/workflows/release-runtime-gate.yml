@@ -3,6 +3,9 @@ name: release-runtime-gate
 on:
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 jobs:
   runtime-gate:
     runs-on: ubuntu-latest
