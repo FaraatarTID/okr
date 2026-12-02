@@ -16,6 +16,9 @@
 #   cache-poisoning - workflows that publish read no Actions cache, because a
 #   pull_request run can populate a cache that a publishing run later reads.
 #   tests/test_ci_matrix_contract.py keeps that property from being undone.
+#   template-injection - step inputs and secrets reach a shell through `env:`,
+#   never by interpolation into `run:` or an action's `script:`. Guarded by
+#   tests/test_workflow_expression_safety.py.
 #
 # Not yet remediated: these audits are switched off so the gate is honest about
 # what it enforces. The open findings are tracked in issue #262 and each audit
@@ -33,6 +36,4 @@ rules:
   artipacked:
     disable: true
   excessive-permissions:
-    disable: true
-  template-injection:
     disable: true

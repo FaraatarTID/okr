@@ -36,12 +36,16 @@ jobs:
           SAAS_CONTROL_PLANE_URL: ${{ secrets.SAAS_CONTROL_PLANE_URL }}
           OKR_SAAS_ATTESTATION_SECRET: ${{ secrets.OKR_SAAS_ATTESTATION_SECRET }}
           OKR_OPERATOR_TOKEN: ${{ secrets.OKR_OPERATOR_TOKEN }}
+          MANIFEST_PATH: ${{ inputs.manifest_path }}
+          PROVIDER_RESOURCE_ID: ${{ inputs.provider_resource_id }}
+          INCIDENT_REFERENCE: ${{ inputs.incident_reference }}
+          HEALTH_EVIDENCE_PATH: ${{ inputs.health_evidence_path }}
         run: |
           set -euo pipefail
           uv run python scripts/provision_fleet_tenant.py \
-            --manifest "${{ inputs.manifest_path }}" \
+            --manifest "$MANIFEST_PATH" \
             --control-plane-url "$SAAS_CONTROL_PLANE_URL" \
-            --provider-resource-id "${{ inputs.provider_resource_id }}" \
-            --incident-reference "${{ inputs.incident_reference }}" \
-            --health-evidence "${{ inputs.health_evidence_path }}" \
+            --provider-resource-id "$PROVIDER_RESOURCE_ID" \
+            --incident-reference "$INCIDENT_REFERENCE" \
+            --health-evidence "$HEALTH_EVIDENCE_PATH" \
             --signing-secret "$OKR_SAAS_ATTESTATION_SECRET"
