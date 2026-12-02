@@ -2,18 +2,10 @@ from __future__ import annotations
 
 from pathlib import Path
 
+from scripts import verify_cosign_installer_pin as pin_contract
+
 
 WORKFLOW = Path(__file__).resolve().parents[1] / ".github" / "workflows" / "ci.yml"
-
-# Every Cosign installer reference must resolve to the same immutable commit:
-# cosign is what signs release images and verifies them again during rollback,
-# so a drifting ref on one workflow would silently change the trust boundary.
-# Bumping the action means bumping this reference and the five workflow pins
-# together. Dependabot only rewrites the workflows, so its PR cannot go green
-# on its own.
-COSIGN_INSTALLER_REF = (
-    "uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4"
-)
 
 
 def _workflow_text() -> str:
@@ -81,7 +73,13 @@ def test_release_workflows_ignore_documentation_only_pushes() -> None:
 
 def test_release_workflows_use_supported_cosign_installer_line() -> None:
     root = WORKFLOW.parents[1]
-    installer_ref = COSIGN_INSTALLER_REF
+    # The policy is the invariant, not a literal commit: Dependabot can move the
+    # pin on its own, and the schedule-driven tag check in cosign-health.yml
+    # covers the one part of it that needs the network.
+    pins = pin_contract.collect_pins(root / "workflows")
+    assert pin_contract.structural_problems(pins) == []
+    assert {pin.workflow for pin in pins} == set(pin_contract.REQUIRED_WORKFLOWS)
+    assert len({pin.ref for pin in pins}) == 1
     release_workflows = (
         "publish-ghcr.yml",
         "verify-ghcr-signatures.yml",
@@ -90,7 +88,6 @@ def test_release_workflows_use_supported_cosign_installer_line() -> None:
     )
     for name in release_workflows:
         workflow = (root / "workflows" / name).read_text(encoding="utf-8")
-        assert installer_ref in workflow
         # `curl-retries` is not an input `sigstore/cosign-installer` accepts; GitHub
         # reports the valid inputs as cosign-release, install-dir and use-sudo. This
         # assertion previously required the line to be PRESENT, which certified an
@@ -106,7 +103,16 @@ def test_cosign_health_workflow_exercises_the_same_installer_contract() -> None:
     root = WORKFLOW.parents[1]
     workflow = (root / "workflows" / "cosign-health.yml").read_text(encoding="utf-8")
     assert "schedule:" in workflow
-    assert COSIGN_INSTALLER_REF in workflow
+    health_pins = [
+        pin
+        for pin in pin_contract.collect_pins(root / "workflows")
+        if pin.workflow == "cosign-health.yml"
+    ]
+    assert len(health_pins) == 1
+    assert health_pins[0].version is not None
+    # The scheduled job is the only runner allowed to reach the network, so it is
+    # where "the annotation still resolves to that commit" is actually checked.
+    assert "python3 scripts/verify_cosign_installer_pin.py --verify-tags" in workflow
     # See the note in the release-workflow test: the input is not accepted by the
     # action, so asserting its presence asserted nothing real.
     assert not _passes_curl_retries(workflow)

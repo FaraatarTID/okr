@@ -5,7 +5,8 @@ on:
   schedule:
     - cron: "17 5 * * 1"
 
-permissions: {}
+permissions:
+  contents: read
 
 jobs:
   installer:
@@ -13,6 +14,9 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
+      - name: Checkout the pinned workflows
+        uses: actions/checkout@v7
+
       # Named "with retries" until 2026-09-21, when the claim was found to be false:
       # `curl-retries` is not an input this action accepts, so no retry ever occurred.
       - name: Install Cosign
@@ -22,3 +26,11 @@ jobs:
         run: |
           set -euo pipefail
           cosign version
+
+      # Pull-request CI can prove the pin is immutable, annotated and identical
+      # everywhere without touching the network. Only a network-capable run can
+      # confirm the annotation still resolves to that commit, so it lives here.
+      # `python3` rather than `python`: this job sets up no Python, and the
+      # runner image only guarantees the versioned name.
+      - name: Verify the pin still matches its release tag
+        run: python3 scripts/verify_cosign_installer_pin.py --verify-tags
