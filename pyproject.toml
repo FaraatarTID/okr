@@ -29,7 +29,7 @@ dependencies = [
 # "renderer unavailable". `dev` includes it, so CI's `uv sync --group dev` is unchanged; the
 # backend image leaves it out unless built with INSTALL_BROWSER_GROUP=true.
 browser = [
-    "playwright==1.60.0",
+    "playwright==1.65.3",
 ]
 dev = [
     {include-group = "browser"},
