@@ -418,7 +418,11 @@ def test_binding_records_the_operator_in_the_audit_trail(
     args, kwargs = calls[0]
     assert args == ("external_identity.bind", "user")
     assert kwargs["actor"] == "ops@example.com"
-    assert kwargs["details"] == {"issuer": ISSUER, "subject": SUBJECT}
+    assert kwargs["details"] == {
+        "issuer": ISSUER,
+        "subject": SUBJECT,
+        "success": True,
+    }
     assert kwargs["target_type"] == "user"
     assert kwargs["target_id"] == account_id
 
@@ -449,11 +453,17 @@ def test_unbinding_records_the_operator_and_the_removed_identity(
     args, kwargs = calls[0]
     assert args == ("external_identity.unbind", "user")
     assert kwargs["actor"] == "ops@example.com"
-    assert kwargs["details"] == {"issuer": ISSUER, "subject": SUBJECT}
+    assert kwargs["details"] == {
+        "issuer": ISSUER,
+        "subject": SUBJECT,
+        "success": True,
+    }
     assert kwargs["target_id"] == account_id
 
 
-def test_a_refused_binding_writes_no_audit_record(isolated_db, monkeypatch) -> None:
+def test_a_refused_binding_is_recorded_without_changing_state(
+    isolated_db, monkeypatch
+) -> None:
     calls: list[tuple[tuple, dict]] = []
     monkeypatch.setattr(
         identity_binding,
@@ -463,10 +473,28 @@ def test_a_refused_binding_writes_no_audit_record(isolated_db, monkeypatch) -> N
 
     with Session(isolated_db) as session:
         account = _make_user(session, "refused-binding")
+        account_id = _id(account)
         with pytest.raises(IdentityBindingError) as caught:
             bind_external_identity(
-                session, user_id=_id(account), issuer=None, subject=SUBJECT
+                session,
+                user_id=account_id,
+                issuer=None,
+                subject=SUBJECT,
+                actor="ops@example.com",
             )
         assert caught.value.code == EXTERNAL_IDENTITY_INCOMPLETE
+        session.rollback()
 
-    assert calls == []
+    assert len(calls) == 1
+    args, kwargs = calls[0]
+    assert args == ("external_identity.bind", "user")
+    assert kwargs["actor"] == "ops@example.com"
+    assert kwargs["details"]["success"] is False
+    assert kwargs["details"]["code"] == EXTERNAL_IDENTITY_INCOMPLETE
+    assert kwargs["target_id"] == account_id
+
+    with Session(isolated_db) as session:
+        stored = session.get(User, account_id)
+        assert stored is not None
+        assert stored.issuer is None
+        assert stored.external_subject is None
