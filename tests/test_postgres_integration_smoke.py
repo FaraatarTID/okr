@@ -1,10 +1,10 @@
 from __future__ import annotations
 
-import os
 import uuid
 from pathlib import Path
 
 import pytest
+from postgres_test_support import require_postgres_url
 from sqlalchemy import inspect, text
 from sqlalchemy.exc import IntegrityError
 
@@ -12,32 +12,9 @@ from sqlalchemy.exc import IntegrityError
 pytestmark = [pytest.mark.integration, pytest.mark.postgres]
 
 
-DSN_ENV = "OKR_TEST_POSTGRES_URL"
-REQUIRE_DSN_ENV = "OKR_REQUIRE_TEST_POSTGRES_URL"
-
-
 def _require_postgres_url() -> str:
-    """Read the DSN from a variable tests/conftest.py does not overwrite.
-
-    This used to read OKR_DATABASE_URL, which conftest sets to sqlite:///:memory: at import,
-    so the tests skipped in every run, CI included, and never touched PostgreSQL.
-    """
-    value = (os.getenv(DSN_ENV) or "").strip()
-    if not value.lower().startswith("postgresql+psycopg://"):
-        if (os.getenv(REQUIRE_DSN_ENV) or "").strip().lower() in {
-            "1",
-            "true",
-            "yes",
-            "on",
-        }:
-            raise RuntimeError(
-                f"{DSN_ENV} must be a postgresql+psycopg:// DSN when "
-                f"{REQUIRE_DSN_ENV}=true; the PostgreSQL smoke test cannot skip."
-            )
-        pytest.skip(
-            f"{DSN_ENV} must be a PostgreSQL DSN for the integration smoke test."
-        )
-    return value
+    """Delegate to the shared fail-closed gate (``tests/postgres_test_support.py``)."""
+    return require_postgres_url("the PostgreSQL smoke test")
 
 
 def _configure_database_for_postgres(*, monkeypatch) -> None:
