@@ -17,6 +17,9 @@ jobs:
       - name: Checkout the pinned workflows
         uses: actions/checkout@v7
 
+      - name: Set up uv
+        uses: astral-sh/setup-uv@v7
+
       # Named "with retries" until 2026-09-21, when the claim was found to be false:
       # `curl-retries` is not an input this action accepts, so no retry ever occurred.
       - name: Install Cosign
@@ -27,10 +30,18 @@ jobs:
           set -euo pipefail
           cosign version
 
-      # Pull-request CI can prove the pin is immutable, annotated and identical
-      # everywhere without touching the network. Only a network-capable run can
-      # confirm the annotation still resolves to that commit, so it lives here.
-      # `python3` rather than `python`: this job sets up no Python, and the
-      # runner image only guarantees the versioned name.
-      - name: Verify the pin still matches its release tag
-        run: python3 scripts/verify_cosign_installer_pin.py --verify-tags
+      # Pull-request CI runs zizmor offline against the policy in zizmor.yml.
+      # These audits cannot work offline, so they run here, where a weekly red
+      # run is a prompt to act rather than a pull request blocked on the network:
+      #   ref-version-mismatch    the '# vX.Y.Z' comment no longer names that commit
+      #   stale-action-refs       the pinned commit is not on any tag
+      #   known-vulnerable-actions the action has a published advisory
+      - name: Audit hash pins against upstream tags and advisories
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: uv run --with "zizmor==1.33.1" zizmor .github/workflows/
+
+      # zizmor checks each reference on its own; this checks that every workflow
+      # that signs or verifies release images uses the same signer.
+      - name: Verify cross-workflow pin consistency
+        run: python3 scripts/verify_action_pin_consistency.py

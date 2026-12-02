@@ -605,6 +605,11 @@ jobs:
           uv run python scripts/check_spa_api_contract_boundary.py
           npm --prefix spa-web run check:gen:api
           npm --prefix spa-bff run check:gen:api
+      # Security gate for the workflows themselves. Offline on purpose: the
+      # audits that need the GitHub API run weekly in cosign-health.yml, so a
+      # flaky API call cannot block an unrelated pull request.
+      - name: Workflow security gate (zizmor)
+        run: uv run --with "zizmor==1.33.1" zizmor .github/workflows/ --offline
 
   deployment-topology-quality:
     name: Deployment topology quality
