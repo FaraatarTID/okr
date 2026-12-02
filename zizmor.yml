@@ -12,10 +12,15 @@
 #   own (.github/dependabot.yml, github-actions ecosystem). Pinning 108 refs by
 #   hand would trade one risk for a stale-toolchain risk.
 #
-# Not yet remediated: these audits are switched off so the first version of the
-# gate can be honest about what it enforces. The open findings are tracked in
-# issue #262 and each audit is re-enabled as its remediation lands. Prefer
-# `ignore` over `disable` when re-introducing them, so partial progress sticks.
+# Enforced beyond the pin policy
+#   cache-poisoning - workflows that publish read no Actions cache, because a
+#   pull_request run can populate a cache that a publishing run later reads.
+#   tests/test_ci_matrix_contract.py keeps that property from being undone.
+#
+# Not yet remediated: these audits are switched off so the gate is honest about
+# what it enforces. The open findings are tracked in issue #262 and each audit
+# is re-enabled as its remediation lands. Prefer `ignore` over `disable` when
+# re-introducing them, so partial progress sticks.
 rules:
   unpinned-uses:
     config:
@@ -26,8 +31,6 @@ rules:
         "*": ref-pin
 
   artipacked:
-    disable: true
-  cache-poisoning:
     disable: true
   excessive-permissions:
     disable: true
