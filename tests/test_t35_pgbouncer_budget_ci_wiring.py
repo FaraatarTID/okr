@@ -34,7 +34,9 @@ def test_backend_quality_starts_pinned_pooler_with_mounted_transaction_config():
     command = startup["run"]
     assert "pgbouncer/pgbouncer:1.25.2@sha256:" in command
     assert "tests/support/pgbouncer/pgbouncer.ini" in command
-    assert "job.services.postgres.id" in command
+    # The container id arrives through env:, so the shell never parses it.
+    assert startup["env"]["POSTGRES_CONTAINER_ID"] == "${{ job.services.postgres.id }}"
+    assert '"${POSTGRES_CONTAINER_ID}"' in command
     assert "--network" in command and "-p 127.0.0.1:6543:6432" in command
     assert "pgbouncer" in command
     assert steps.index(startup) < next(
