@@ -599,6 +599,9 @@ jobs:
       - name: Documentation HQ Link Check
         run: python scripts/check_docs_hq_links.py
 
+      - name: Documentation Measurements Check
+        run: python scripts/check_docs_measurements.py
+
   contracts-quality:
     name: Contract and tooling quality
     runs-on: ubuntu-latest
