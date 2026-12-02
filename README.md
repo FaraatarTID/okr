@@ -258,6 +258,7 @@ can start with [Start Here](#start-here).
 ### 4. Targeted References
 
 - [BFF Security Review](docs/bff-security-review.md)
+- [External Identity Binding (D8)](docs/identity-binding.md)
 - [BFF Boundary ADR](docs/bff-boundary-adr.md)
 - [Client IP Trust ADR](docs/client-ip-trust-adr.md)
 - [Configuration Reference](docs/CONFIG_REFERENCE.md)

@@ -128,6 +128,18 @@ class User(SQLModelTable, table=True):
     __tablename__ = "user"
     __table_args__ = (
         Index("ix_user_manager_active", "manager_id", "is_active"),
+        # External identity binding (D8). A verified ``{iss, sub}`` pair resolves
+        # to at most one account. The pair is unique only when a subject is
+        # present: password-only accounts, including the bootstrap admin, keep
+        # both columns NULL and stay unbound.
+        Index(
+            "ux_user_external_identity",
+            "issuer",
+            "external_subject",
+            unique=True,
+            sqlite_where=text("external_subject IS NOT NULL"),
+            postgresql_where=text("external_subject IS NOT NULL"),
+        ),
         {"extend_existing": True},
     )
 
@@ -153,6 +165,13 @@ class User(SQLModelTable, table=True):
     created_at: datetime = Field(default_factory=utc_now_naive)
     is_active: bool = Field(default=True)
     token_version: int = Field(default=1, index=True)
+
+    # External identity binding (D8). The subject is the only identity key an
+    # IdP guarantees to be stable and non-reassigned; email is deliberately not
+    # the key because it mutates and can collide. Both columns stay NULL until
+    # an operator binds the account, so nothing is provisioned just-in-time.
+    issuer: Optional[str] = Field(default=None, index=True)
+    external_subject: Optional[str] = Field(default=None)
 
     # Relationships
     team: Optional[Team] = Relationship(

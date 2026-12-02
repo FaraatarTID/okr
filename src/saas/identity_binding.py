@@ -1,0 +1,210 @@
+"""Resolve a verified external identity to a local account (D8).
+
+The identity provider decides *who* the caller is; this module decides *which*
+local account that subject owns. The mapping is explicit data stored on
+``user.(issuer, external_subject)``. It is never inferred from an email
+address, a username, or a directory lookup, because those are exactly the
+shortcuts that let one person assume another person's account:
+
+* an email mutates and can be recycled by the provider, so it is not an
+  identity key, and ``username`` happening to equal an email is a coincidence
+  the original design mistook for a contract;
+* nothing is provisioned just in time. A subject that has not been bound
+  explicitly is refused, so an IdP misconfiguration cannot silently create or
+  claim an account.
+
+Every refusal raises :class:`IdentityBindingError` carrying a stable ``code``.
+Codes name the refusal only; they never repeat the subject or the address, so
+they are safe to log and to assert on in tests.
+"""
+
+from __future__ import annotations
+
+from typing import Any
+
+from sqlalchemy.exc import IntegrityError
+from sqlmodel import Session, select
+
+from src.models import User
+
+# Binding refusals (verified identity -> local account).
+EXTERNAL_IDENTITY_UNBOUND = "EXTERNAL_IDENTITY_UNBOUND"
+EXTERNAL_IDENTITY_INACTIVE = "EXTERNAL_IDENTITY_INACTIVE"
+EXTERNAL_IDENTITY_INCOMPLETE = "EXTERNAL_IDENTITY_INCOMPLETE"
+EXTERNAL_IDENTITY_ALREADY_BOUND = "EXTERNAL_IDENTITY_ALREADY_BOUND"
+EXTERNAL_IDENTITY_UNKNOWN_ACCOUNT = "EXTERNAL_IDENTITY_UNKNOWN_ACCOUNT"
+
+# Mint refusals (the claim gate that runs before a session is issued).
+SESSION_MINT_EMAIL_VERIFICATION_MISSING = "SESSION_MINT_EMAIL_VERIFICATION_MISSING"
+SESSION_MINT_EMAIL_VERIFICATION_INVALID = "SESSION_MINT_EMAIL_VERIFICATION_INVALID"
+SESSION_MINT_EMAIL_NOT_VERIFIED = "SESSION_MINT_EMAIL_NOT_VERIFIED"
+
+
+class IdentityBindingError(Exception):
+    """A verified identity that must not become a session.
+
+    ``code`` is stable and safe to log: it names the refusal, never the subject
+    or the address.
+    """
+
+    def __init__(self, code: str, detail: str) -> None:
+        super().__init__(f"{code}: {detail}")
+        self.code = code
+        self.detail = detail
+
+
+def _required(value: str | None, field: str) -> str:
+    key = (value or "").strip()
+    if not key:
+        raise IdentityBindingError(
+            EXTERNAL_IDENTITY_INCOMPLETE,
+            f"the verified identity has no {field}",
+        )
+    return key
+
+
+def _require_verified_email(value: Any) -> None:
+    """Require a literal boolean ``true``.
+
+    ``None`` (claim absent), a non-boolean such as ``"true"`` or ``1``, and an
+    explicit ``false`` are three different failures, so they get three codes.
+    """
+
+    if value is None:
+        raise IdentityBindingError(
+            SESSION_MINT_EMAIL_VERIFICATION_MISSING,
+            "the ID token carries no email_verified claim",
+        )
+    if not isinstance(value, bool):
+        raise IdentityBindingError(
+            SESSION_MINT_EMAIL_VERIFICATION_INVALID,
+            "the email_verified claim is not a boolean",
+        )
+    if value is not True:
+        raise IdentityBindingError(
+            SESSION_MINT_EMAIL_NOT_VERIFIED,
+            "the email_verified claim is false",
+        )
+
+
+def resolve_bound_user(
+    session: Session,
+    *,
+    issuer: str | None,
+    subject: str | None,
+) -> User:
+    """Return the account bound to ``(issuer, subject)`` or refuse.
+
+    The lookup is an exact match on both halves of the pair. Matching on the
+    subject alone would let two providers hand out the same subject string and
+    land on one account.
+    """
+
+    issuer_key = _required(issuer, "issuer")
+    subject_key = _required(subject, "subject")
+
+    statement = select(User).where(
+        User.issuer == issuer_key,
+        User.external_subject == subject_key,
+    )
+    user = session.exec(statement).first()
+    if user is None:
+        raise IdentityBindingError(
+            EXTERNAL_IDENTITY_UNBOUND,
+            "no account is bound to this subject",
+        )
+    if not user.is_active:
+        raise IdentityBindingError(
+            EXTERNAL_IDENTITY_INACTIVE,
+            "the account bound to this subject is inactive",
+        )
+    return user
+
+
+def resolve_verified_identity(
+    session: Session,
+    *,
+    issuer: str | None,
+    subject: str | None,
+    email_verified: Any,
+) -> User:
+    """Turn verified IdP claims into a local account, or mint nothing.
+
+    This is the single server-side entry point for the OIDC path: the claim
+    gate runs first, then the binding lookup. Both are fail-closed, and neither
+    writes anything, so a refused caller leaves no partial account behind.
+    """
+
+    _require_verified_email(email_verified)
+    return resolve_bound_user(session, issuer=issuer, subject=subject)
+
+
+def bind_external_identity(
+    session: Session,
+    *,
+    user_id: int,
+    issuer: str | None,
+    subject: str | None,
+) -> User:
+    """Bind an existing account to a verified subject.
+
+    Deliberately an operator action rather than something the login path can
+    trigger: provisioning stays out of band until a real IdP has been verified
+    against production.
+    """
+
+    issuer_key = _required(issuer, "issuer")
+    subject_key = _required(subject, "subject")
+
+    user = session.get(User, user_id)
+    if user is None:
+        raise IdentityBindingError(
+            EXTERNAL_IDENTITY_UNKNOWN_ACCOUNT,
+            "no account exists for the requested id",
+        )
+    if user.external_subject is not None or user.issuer is not None:
+        raise IdentityBindingError(
+            EXTERNAL_IDENTITY_ALREADY_BOUND,
+            "the account already has an external identity",
+        )
+
+    already_bound = session.exec(
+        select(User.id).where(
+            User.issuer == issuer_key,
+            User.external_subject == subject_key,
+        )
+    ).first()
+    if already_bound is not None:
+        raise IdentityBindingError(
+            EXTERNAL_IDENTITY_ALREADY_BOUND,
+            "another account is already bound to this subject",
+        )
+
+    user.issuer = issuer_key
+    user.external_subject = subject_key
+    session.add(user)
+    try:
+        session.flush()
+    except IntegrityError as error:  # concurrent bind of the same subject
+        session.rollback()
+        raise IdentityBindingError(
+            EXTERNAL_IDENTITY_ALREADY_BOUND,
+            "another account is already bound to this subject",
+        ) from error
+    return user
+
+
+def unbind_external_identity(session: Session, *, user_id: int) -> User:
+    """Remove a binding, returning the account to its password-only state."""
+
+    user = session.get(User, user_id)
+    if user is None:
+        raise IdentityBindingError(
+            EXTERNAL_IDENTITY_UNKNOWN_ACCOUNT,
+            "no account exists for the requested id",
+        )
+    user.issuer = None
+    user.external_subject = None
+    session.add(user)
+    session.flush()
+    return user

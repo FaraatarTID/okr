@@ -67,7 +67,14 @@ def test_migration_chain_includes_the_security_state_revision():
     module = load_security_state_migration()
 
     assert script.get_revision(module.revision) is not None
-    assert script.get_heads() == [module.revision]
+    # Later revisions may be layered on top of this one; what matters is that
+    # it is on the chain that ``upgrade head`` walks, not that it is the head.
+    head = script.get_current_head()
+    assert head is not None
+    ancestry = {
+        revision.revision for revision in script.iterate_revisions(head, "base")
+    }
+    assert module.revision in ancestry
 
 
 def test_migration_is_idempotent(engine):
