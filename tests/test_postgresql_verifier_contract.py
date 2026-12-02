@@ -22,8 +22,9 @@ def test_smoke_dsn_variable_survives_conftest_and_reaches_the_test_process():
     tests/conftest.py sets OKR_DATABASE_URL and DATABASE_URL to sqlite at import. The module must
     read a different variable, and the verifier that launches it must set that variable.
     """
-    import re
     from pathlib import Path
+
+    from postgres_test_support import DSN_ENV as shared_dsn_env
 
     root = Path(__file__).resolve().parents[1]
     conftest = (root / "tests" / "conftest.py").read_text(encoding="utf-8")
@@ -34,7 +35,14 @@ def test_smoke_dsn_variable_survives_conftest_and_reaches_the_test_process():
         encoding="utf-8"
     )
 
-    dsn_env = re.search(r'^DSN_ENV = "([A-Z_]+)"', smoke, re.MULTILINE).group(1)
+    # The smoke module delegates its DSN gate to tests/postgres_test_support.py, so
+    # the variable is pinned once there instead of restated in every module. This
+    # keeps the contract (read OKR_TEST_POSTGRES_URL, never the sqlite-overwritten
+    # names) while also proving the module still goes through the shared gate.
+    assert "from postgres_test_support import require_postgres_url" in smoke
+
+    dsn_env = shared_dsn_env
+    assert dsn_env == "OKR_TEST_POSTGRES_URL"
 
     assert f'os.environ["{dsn_env}"]' not in conftest
     assert dsn_env not in {"OKR_DATABASE_URL", "DATABASE_URL"}
