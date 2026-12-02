@@ -121,6 +121,37 @@ def test_cosign_health_workflow_exercises_the_same_installer_contract() -> None:
     assert "cosign version" in workflow
 
 
+def test_publishing_workflows_do_not_read_the_actions_cache() -> None:
+    """A cache that a pull request can populate must not be read by a publisher.
+
+    The poisoning path is cross-workflow: a `pull_request` run fills the cache,
+    then a release run restores it and builds the image from attacker-chosen
+    state. zizmor's `cache-poisoning` audit enforces this; the test keeps the
+    property from being undone the next time zizmor.yml is edited.
+    """
+    root = WORKFLOW.parents[1]
+    for name in ("darkube-prerelease.yml", "docker-deploy.yml"):
+        lines = (root / "workflows" / name).read_text(encoding="utf-8").splitlines()
+        text = "\n".join(lines)
+        for forbidden in (
+            "cache: pip",
+            "cache: npm",
+            "cache: yarn",
+            "cache: pnpm",
+            "actions/cache",
+        ):
+            assert forbidden not in text, (
+                f"{name} reads the Actions cache via {forbidden}"
+            )
+        for index, line in enumerate(lines):
+            if "astral-sh/setup-uv" not in line:
+                continue
+            # setup-uv caches by default, so the opt-out has to be declared.
+            assert "enable-cache: false" in "\n".join(lines[index + 1 : index + 4]), (
+                f"{name}:{index + 1} lets setup-uv restore a cache"
+            )
+
+
 def test_heavy_jobs_escalate_shared_changes_and_skip_unrelated_areas() -> None:
     text = _workflow_text()
 

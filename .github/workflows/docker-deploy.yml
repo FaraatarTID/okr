@@ -33,6 +33,8 @@ jobs:
 
       - name: Install Python dependencies
         uses: astral-sh/setup-uv@v7
+        with:
+          enable-cache: false
 
       - name: Sync Python workspace
         run: |
