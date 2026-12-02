@@ -28,8 +28,9 @@ retirement is one module per commit: move the caller to the real owner, then dro
 `noqa: F401` once no caller remains. The lists below are from a text search of `backend_app/` on 2026-09-29; like
 the sweep above, they do not prove dynamic imports.
 
-**Decision (2026-09-30): the remaining three modules and the routers are not being moved.** The cost is measured below: 201 patch
-sites in 19 test files, most of them behind `_resolve_actor_scope`, `get_session_context` and `init_database`. Moving the modules
+**Decision (2026-09-30): the remaining three modules and the routers are not being moved.** The cost is measured below: 175 patch
+sites in 18 test files (re-measured 2026-11-18; it read 201 and 19 when the decision was taken, and the count has moved
+only down), most of them behind `_resolve_actor_scope`, `get_session_context` and `init_database`. Moving the modules
 means rewriting those tests and retesting the routes, and the payoff is structural (a cleaner import graph), with no behaviour or
 security gain. `security.py` and `authentication.py` were the two whose facade lookup sat on the authorization path, and those are
 done. Revisit if a module here has to change for another reason, or if the facade starts causing import-cycle failures; then move
@@ -53,28 +54,51 @@ Two seams were deliberately kept because callers still depend on them, so their 
 Tests that patched `backend_main._resolve_scope_for_actor` to influence the service dependency were moved to patch
 `backend_app.scope_resolution`, which is the seam the dependency now uses. Handlers and routers still resolve the
 scope through the facade, so patches on the facade keep working there until those modules move.
-### Measured cost of the remaining modules (2026-09-30)
+### Measured cost of the remaining modules (re-measured 2026-11-18)
 
 Counted with an AST scan of `tests/`: every `monkeypatch.setattr` / `delattr` call whose target is the facade
-(`backend_main`, `_backend_main`, `main_module`, `main`) and whose attribute name is a string literal. **201 sites on
-63 distinct names in 19 test files.** A first version of this table, from a line-based text search, reported about 100
-sites: it missed calls whose arguments span several lines, and this section replaces it.
+(`backend_main`, `_backend_main`, `main_module`, `main`) and whose attribute name is a string literal, with calls whose
+arguments span several lines included. `scripts/check_docs_measurements.py --write` regenerates the block below and CI
+fails if the two disagree, so the figures are measured rather than typed. A first version of this table, from a
+line-based text search, reported about 100 sites: it missed the multi-line calls this scan counts.
+
+**Correction (2026-11-18):** this section read *201 sites on 63 distinct names in 19 test files* from 2026-09-30, and
+that figure was quoted onward into the plan long after it stopped matching the tree. Ten commits have touched `tests/`
+since, several of them deleting patch sites along with the retired Redis security-state backend, the `supabase_api`
+data-access mode and the in-process backend proxy. Both the headline and the per-module rows are re-derived with the
+AST method at this commit rather than re-quoted; the previous rows read 11/5/52, 16/5/29, 13/8/22, 55/21/66 and
+85/28/125.
 
 For each module the scan lists the names it reads through the facade (`backend_main.x`, `main.x`,
-`_resolve_backend_main().x`, `getattr(main, "x")`) and how many test patch sites target one of those names.
+`_resolve_backend_main().x`, `getattr(main, "x")`) and how many test patch sites target one of those names. Two of the
+five do not import the facade at all: `read_query_helpers.py` takes it as `main: Any`, and the eleven `routers/*` modules
+that read it take it in `register_*_routes(router, main)`. A scan that follows imports only sees none of their reads,
+which is why `getattr(backend_main, "name", None)` and `_resolve_backend_main().x` have to be resolved by name.
+
+<!-- measured:facade-cost:start -->
+**175 sites on 58 distinct names in 18 test files.** They target the `backend_main` alias, none is a `delattr`, and 83
+are multi-line calls.
 
 | Module | Names read through the facade | Of those, patched by tests | Patch sites |
 |---|---|---|---|
-| `main_runtime_helpers.py` | 11 | 5 | 52 |
-| `main_workflow_handlers.py` | 16 | 5 | 29 |
-| `main_mutation_handlers.py` | 13 | 8 | 22 |
-| `read_query_helpers.py` (not in the first inventory) | 55 | 21 | 66 |
-| `routers/*` | 85 | 28 | 125 |
+| `main_runtime_helpers.py` | 10 | 5 | 49 |
+| `main_workflow_handlers.py` | 12 | 3 | 8 |
+| `main_mutation_handlers.py` | 13 | 8 | 16 |
+| `read_query_helpers.py` (not in the first inventory) | 53 | 20 | 60 |
+| `routers/*` | 79 | 26 | 106 |
 
-The columns overlap: one patch site can target a name that several modules read, so the rows do not add up to 201.
+The columns overlap: one patch site can target a name that several modules read, so the rows sum to 239, not to the
+175 total.
 
-The most patched names are `init_database` (18), `_resolve_actor_scope` (18), `get_session_context` (17),
-`_resolve_scope_for_actor` (12). (`is_supabase_api_mode_enabled`, previously the fifth with 9 patch sites, was removed on 2026-09-30 together with the `supabase_api` mode; the counts in this section were measured before that removal.)
+Of those 175 sites, 154 target a name one of these five modules reads; the other 21 patch names the facade owns
+itself, chiefly `init_database` (17).
+
+The most patched names are `_resolve_actor_scope` (18), `get_session_context` (17), `init_database` (17) and
+`_resolve_scope_for_actor` (9).
+<!-- measured:facade-cost:end -->
+
+`is_supabase_api_mode_enabled`, previously the fifth most patched name with 9 sites, was removed on 2026-09-30 together
+with the `supabase_api` mode and now has none.
 
 Why this is not a per-module job like `security.py`:
 

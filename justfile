@@ -62,6 +62,7 @@ ci-preflight:
     uv run python scripts/export_requirements.py --check
     uv run python scripts/check_dependency_manifest.py
     uv run python scripts/check_docs_hq_links.py
+    uv run python scripts/check_docs_measurements.py
     # The five gates below were missing from this target, and their absence is why a
     # commit reached CI red: removing one schema field changes the OpenAPI artifact
     # AND both generated TypeScript type files, and each of those has its own gate.
