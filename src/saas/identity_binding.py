@@ -20,7 +20,7 @@ they are safe to log and to assert on in tests.
 
 from __future__ import annotations
 
-from typing import Any
+from typing import Any, NoReturn
 
 from sqlalchemy.exc import IntegrityError
 from sqlmodel import Session, select
@@ -140,6 +140,42 @@ def resolve_verified_identity(
     return resolve_bound_user(session, issuer=issuer, subject=subject)
 
 
+def _refuse_operator_action(
+    action: str,
+    code: str,
+    detail: str,
+    *,
+    actor: str | None,
+    issuer: str | None,
+    subject: str | None,
+    user_id: int,
+    cause: BaseException | None = None,
+) -> NoReturn:
+    """Record a refused operator action, then raise.
+
+    A refused bind changes no state but is still security-relevant: someone tried
+    to attach an external identity to an account, and the shape of the attempt
+    (duplicate, unknown account, incomplete pair) is what an investigation needs.
+    The refusal is audited with ``result=failure`` rather than disappearing into
+    an exception the caller might swallow.
+    """
+
+    audit_log(
+        action,
+        "user",
+        actor=actor,
+        details={
+            "issuer": issuer,
+            "subject": subject,
+            "success": False,
+            "code": code,
+        },
+        target_type="user",
+        target_id=user_id,
+    )
+    raise IdentityBindingError(code, detail) from cause
+
+
 def bind_external_identity(
     session: Session,
     *,
@@ -154,21 +190,49 @@ def bind_external_identity(
     trigger: provisioning stays out of band until a real IdP has been verified
     against production. The operator is recorded, because a binding grants an
     external identity access to a real account.
+
+    This function and :func:`unbind_external_identity` are the only writers of
+    ``user.issuer`` and ``user.external_subject``. Any future writer (JIT
+    provisioning, an admin route) must inherit the blank-half validation below:
+    the partial index cannot reject ``(NULL, 'sub')``, because Postgres treats
+    NULLs as distinct.
     """
 
-    issuer_key = _required(issuer, "issuer")
-    subject_key = _required(subject, "subject")
+    try:
+        issuer_key = _required(issuer, "issuer")
+        subject_key = _required(subject, "subject")
+    except IdentityBindingError as error:
+        _refuse_operator_action(
+            "external_identity.bind",
+            error.code,
+            str(error),
+            actor=actor,
+            issuer=issuer,
+            subject=subject,
+            user_id=user_id,
+            cause=error,
+        )
 
     user = session.get(User, user_id)
     if user is None:
-        raise IdentityBindingError(
+        _refuse_operator_action(
+            "external_identity.bind",
             EXTERNAL_IDENTITY_UNKNOWN_ACCOUNT,
             "no account exists for the requested id",
+            actor=actor,
+            issuer=issuer_key,
+            subject=subject_key,
+            user_id=user_id,
         )
     if user.external_subject is not None or user.issuer is not None:
-        raise IdentityBindingError(
+        _refuse_operator_action(
+            "external_identity.bind",
             EXTERNAL_IDENTITY_ALREADY_BOUND,
             "the account already has an external identity",
+            actor=actor,
+            issuer=issuer_key,
+            subject=subject_key,
+            user_id=user_id,
         )
 
     already_bound = session.exec(
@@ -178,9 +242,14 @@ def bind_external_identity(
         )
     ).first()
     if already_bound is not None:
-        raise IdentityBindingError(
+        _refuse_operator_action(
+            "external_identity.bind",
             EXTERNAL_IDENTITY_ALREADY_BOUND,
             "another account is already bound to this subject",
+            actor=actor,
+            issuer=issuer_key,
+            subject=subject_key,
+            user_id=user_id,
         )
 
     user.issuer = issuer_key
@@ -190,16 +259,22 @@ def bind_external_identity(
         session.flush()
     except IntegrityError as error:  # concurrent bind of the same subject
         session.rollback()
-        raise IdentityBindingError(
+        _refuse_operator_action(
+            "external_identity.bind",
             EXTERNAL_IDENTITY_ALREADY_BOUND,
             "another account is already bound to this subject",
-        ) from error
+            actor=actor,
+            issuer=issuer_key,
+            subject=subject_key,
+            user_id=user_id,
+            cause=error,
+        )
 
     audit_log(
         "external_identity.bind",
         "user",
         actor=actor,
-        details={"issuer": issuer_key, "subject": subject_key},
+        details={"issuer": issuer_key, "subject": subject_key, "success": True},
         target_type="user",
         target_id=user.id,
     )
@@ -213,9 +288,14 @@ def unbind_external_identity(
 
     user = session.get(User, user_id)
     if user is None:
-        raise IdentityBindingError(
+        _refuse_operator_action(
+            "external_identity.unbind",
             EXTERNAL_IDENTITY_UNKNOWN_ACCOUNT,
             "no account exists for the requested id",
+            actor=actor,
+            issuer=None,
+            subject=None,
+            user_id=user_id,
         )
     previous_issuer = user.issuer
     previous_subject = user.external_subject
@@ -228,7 +308,11 @@ def unbind_external_identity(
         "external_identity.unbind",
         "user",
         actor=actor,
-        details={"issuer": previous_issuer, "subject": previous_subject},
+        details={
+            "issuer": previous_issuer,
+            "subject": previous_subject,
+            "success": True,
+        },
         target_type="user",
         target_id=user.id,
     )

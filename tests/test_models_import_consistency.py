@@ -14,7 +14,15 @@ _SKIPPED_NAMES = {"node_modules", "__pycache__", "venv", "tmp"}
 
 
 def collect_python_files(root: Path) -> list[Path]:
-    """Enumerate the Python files the scan owns, deterministically."""
+    """Enumerate the Python files the scan owns, deterministically.
+
+    Dot-directories are pruned by construction rather than by a list of known
+    caches: no shipped source lives in one (the tree's code sits under ``src``,
+    ``backend_app``, ``scripts``, ``tests``, ``alembic`` and ``deploy``), and
+    untracked cache code cannot ship. If a future package needs a dot-directory,
+    this rule has to be revisited deliberately rather than by appending one more
+    cache name.
+    """
     collected: list[Path] = []
     for directory, dirnames, filenames in os.walk(root):
         dirnames[:] = sorted(

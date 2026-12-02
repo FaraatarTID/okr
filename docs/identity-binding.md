@@ -107,7 +107,18 @@ T20 verifier into that flow. Until then D9 stays open.
 emit `external_identity.bind` / `external_identity.unbind` through
 `src.audit.audit_log`, with the issuer, the subject and the target user id. A
 binding grants an external identity access to a real account, so who performed
-it belongs in the trail; a refused binding writes nothing.
+it belongs in the trail.
+
+Refusals are recorded too - `success: false`, the refusal code, and the operator
+- and change no state. A duplicate, unknown or incomplete attempt is exactly the
+shape an investigation needs, so it must not disappear into an exception the
+caller might swallow.
+
+These two functions are the only writers of `issuer` and `external_subject`
+today. Any future writer - JIT provisioning, an admin route - must inherit the
+blank-half validation above, because the partial index cannot reject
+`(NULL, 'sub')`; that invariant is stated here so it is not rediscovered the
+hard way.
 
 ## Provisioning gate
 
