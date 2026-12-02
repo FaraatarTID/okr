@@ -15,6 +15,7 @@ from sqlalchemy.pool import NullPool
 from sqlmodel import Session, select
 
 from src.models import User
+from src.saas import identity_binding
 from src.saas.identity_binding import (
     EXTERNAL_IDENTITY_ALREADY_BOUND,
     EXTERNAL_IDENTITY_INACTIVE,
@@ -389,3 +390,83 @@ def test_downgrade_removes_the_binding_and_keeps_the_rows(legacy_engine) -> None
     }
     with legacy_engine.connect() as connection:
         assert connection.execute(text('SELECT count(*) FROM "user"')).scalar_one() == 1
+
+
+def test_binding_records_the_operator_in_the_audit_trail(
+    isolated_db, monkeypatch
+) -> None:
+    calls: list[tuple[tuple, dict]] = []
+    monkeypatch.setattr(
+        identity_binding,
+        "audit_log",
+        lambda *args, **kwargs: calls.append((args, kwargs)),
+    )
+
+    with Session(isolated_db) as session:
+        account = _make_user(session, "bound-operator")
+        account_id = _id(account)
+        bind_external_identity(
+            session,
+            user_id=account_id,
+            issuer=ISSUER,
+            subject=SUBJECT,
+            actor="ops@example.com",
+        )
+        session.commit()
+
+    assert len(calls) == 1
+    args, kwargs = calls[0]
+    assert args == ("external_identity.bind", "user")
+    assert kwargs["actor"] == "ops@example.com"
+    assert kwargs["details"] == {"issuer": ISSUER, "subject": SUBJECT}
+    assert kwargs["target_type"] == "user"
+    assert kwargs["target_id"] == account_id
+
+
+def test_unbinding_records_the_operator_and_the_removed_identity(
+    isolated_db, monkeypatch
+) -> None:
+    calls: list[tuple[tuple, dict]] = []
+    monkeypatch.setattr(
+        identity_binding,
+        "audit_log",
+        lambda *args, **kwargs: calls.append((args, kwargs)),
+    )
+
+    with Session(isolated_db) as session:
+        account = _make_user(session, "unbound-operator")
+        account_id = _id(account)
+        bind_external_identity(
+            session, user_id=account_id, issuer=ISSUER, subject=SUBJECT
+        )
+        session.commit()
+        calls.clear()
+
+        unbind_external_identity(session, user_id=account_id, actor="ops@example.com")
+        session.commit()
+
+    assert len(calls) == 1
+    args, kwargs = calls[0]
+    assert args == ("external_identity.unbind", "user")
+    assert kwargs["actor"] == "ops@example.com"
+    assert kwargs["details"] == {"issuer": ISSUER, "subject": SUBJECT}
+    assert kwargs["target_id"] == account_id
+
+
+def test_a_refused_binding_writes_no_audit_record(isolated_db, monkeypatch) -> None:
+    calls: list[tuple[tuple, dict]] = []
+    monkeypatch.setattr(
+        identity_binding,
+        "audit_log",
+        lambda *args, **kwargs: calls.append((args, kwargs)),
+    )
+
+    with Session(isolated_db) as session:
+        account = _make_user(session, "refused-binding")
+        with pytest.raises(IdentityBindingError) as caught:
+            bind_external_identity(
+                session, user_id=_id(account), issuer=None, subject=SUBJECT
+            )
+        assert caught.value.code == EXTERNAL_IDENTITY_INCOMPLETE
+
+    assert calls == []

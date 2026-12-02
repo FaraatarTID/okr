@@ -2,10 +2,16 @@
 
 Documentation HQ: [README](../README.md)
 
-Status: `IMPLEMENTED; VERIFICATION PENDING`. The schema, the resolver and the
-fail-closed claim gate are in the tree. Binding a real provider subject and
-re-running the provisioning counts against the target deployment are not done,
-and the migration is now the thing CI exercises on every run.
+Status: `IMPLEMENTED; PROVIDER VERIFICATION PENDING`. The schema, the resolver,
+the audited bind/unbind actions and the fail-closed claim gate are in the tree,
+and the provisioning gate has now been measured against the configured database.
+Binding a real provider subject, and confirming that production looks like that
+database, are still owed.
+
+Scope note: **D8 is implemented; D9 is not closed.** The claim gate landed in the
+Python contract, but the BFF is the only authoritative session minter (D6) and
+`createSessionCredential` still does not enforce `email_verified` - see
+[What D9 does and does not close](#what-d9-does-and-does-not-close).
 
 ## The decision
 
@@ -24,7 +30,9 @@ or a just-in-time account creation.
 `src/models.py` declares `issuer` and `external_subject` as nullable on `User`,
 with a partial unique index on the pair where the subject is present.
 `alembic/versions/user_external_identity.py` adds both columns and
-`ux_user_external_identity`.
+`ux_user_external_identity`, on both dialects (`postgresql_where` and
+`sqlite_where`), so the constraint is exercised by the dialect the suite runs on
+rather than only by the one it does not.
 
 - Both columns stay NULL for password-only accounts. The bootstrap `admin`
   remains unbound and password login is untouched, so an install that never
@@ -33,9 +41,16 @@ with a partial unique index on the pair where the subject is present.
   other.
 - Uniqueness is per pair, not per subject: two providers may legitimately issue
   the same subject string.
+- **Blank halves and the NULL-issuer hole.** The predicate covers
+  `external_subject IS NOT NULL` only, and Postgres treats NULLs as distinct, so
+  the index alone would allow two rows of `(NULL, 'same-sub')`. That is closed at
+  the write boundary instead: `bind_external_identity` rejects a blank or
+  whitespace-only `issuer` and `subject`, and the resolver refuses a blank half,
+  so this code cannot produce a row with a NULL issuer. The index is a guard
+  against concurrent writers, not the only guard.
 - The migration is idempotent, because the legacy-adoption path creates tables
   from the model before Alembic adopts them.
-- `downgrade()` removes the columns and keeps every row.
+- `downgrade()` drops the index before the columns and keeps every row.
 
 ## Resolution
 
@@ -44,9 +59,9 @@ claims to an account.
 
 | Function | Behaviour |
 | --- | --- |
-| `resolve_bound_user` | Exact match on both halves of `(issuer, external_subject)`; refuses unbound subjects and inactive accounts. |
+| `resolve_bound_user` | Exact match on both halves of `(issuer, external_subject)`, no normalisation or case folding; refuses unbound subjects and inactive accounts. |
 | `resolve_verified_identity` | Runs the `email_verified` gate first, then the lookup. This is the entry point the login flow calls once T24 wires it. |
-| `bind_external_identity` / `unbind_external_identity` | Operator actions. Nothing on the login path can provision or claim an account. |
+| `bind_external_identity` / `unbind_external_identity` | Operator actions, audited with the operator's actor. Nothing on the login path can provision or claim an account. |
 
 There is no JIT provisioning: a verified email is not a licence to create or
 claim an account, and an unbound subject is refused even when every other claim
@@ -66,27 +81,99 @@ name the refusal only, never the subject or the address.
 | Minting (`src/saas/identity_binding.py`) | `SESSION_MINT_EMAIL_VERIFICATION_MISSING`, `SESSION_MINT_EMAIL_VERIFICATION_INVALID`, `SESSION_MINT_EMAIL_NOT_VERIFIED` | the same three conditions at the point where a session would be issued |
 | Binding | `EXTERNAL_IDENTITY_UNBOUND`, `EXTERNAL_IDENTITY_INACTIVE`, `EXTERNAL_IDENTITY_INCOMPLETE`, `EXTERNAL_IDENTITY_ALREADY_BOUND`, `EXTERNAL_IDENTITY_UNKNOWN_ACCOUNT` | resolution and binding refusals |
 
-Before this change the contract wrote `bool(claims.get("email_verified", False))`
-into the session payload, which accepted an unverified address while looking
-like a check.
+The check is strict on purpose - `isinstance(value, bool)` and `value is not
+True`, never `value == True`, which would accept `1`. Before this change the
+contract wrote `bool(claims.get("email_verified", False))` into the session
+payload, which accepted an unverified address while looking like a check.
+
+## What D9 does and does not close
+
+| Layer | Enforces `email_verified` | Authoritative |
+| --- | --- | --- |
+| `src/saas/identity_contract.py` (exchange) | yes - missing, non-boolean, false | yes, once T24 calls it |
+| `src/saas/identity_binding.py` (mint) | yes - the same three conditions | **no**: the Python `issue_app_session_token` pair is deprecated by D6 |
+| `spa-bff/src/oidc-token-verifier.ts` (T20) | yes - boolean `true` only | yes, but it is not routed into a login flow |
+| `createSessionCredential` (`spa-bff/src/session.ts`) | **no** | **yes**: the BFF is the only authoritative minter |
+
+So the acceptance criterion "a token with a missing, false or non-boolean claim
+mints no session" is not yet satisfied end-to-end: the authoritative minter still
+accepts whatever the exchange hands it. There is no live exposure today because
+no OIDC flow exists, and the remaining work is T24's mint gate plus routing the
+T20 verifier into that flow. Until then D9 stays open.
+
+## Audit
+
+`bind_external_identity` and `unbind_external_identity` accept an `actor` and
+emit `external_identity.bind` / `external_identity.unbind` through
+`src.audit.audit_log`, with the issuer, the subject and the target user id. A
+binding grants an external identity access to a real account, so who performed
+it belongs in the trail; a refused binding writes nothing.
+
+## Provisioning gate
+
+The D8 row required the read-only counts **before** implementation. The first
+attempt could not run: `deploy/docker/.env` points at Supabase project
+`tpzubkjozpfwljjuiahr`, and on 2026-12-02 the pooler answered
+`FATAL: (ENOTFOUND) tenant/user okr_app.tpzubkjozpfwljjuiahr not found`. That
+project was paused - an alpha environment, not production - and after it was
+resumed the counts ran successfully.
+
+Measured 2026-12-02 against `public."user"` in a single read-only transaction:
+
+| Check | Result |
+| --- | --- |
+| rows | 1 |
+| `username LIKE '%@%'` | 0 |
+| normalized-username collisions | 0 |
+| non-lowercase or padded usernames | 0 |
+| active rows | 1 |
+| columns | `id, username, password_hash, must_change_password, password_changed_at, display_name, role, manager_id, team_id, created_at, is_active, token_version` |
+| `email` / `external_subject` / `issuer` column | absent / absent / absent |
+| `alembic_version` | `backend_security_state_tables` |
+| usernames | `admin` |
+
+The invariant holds: the only account is the non-email bootstrap admin, no row
+carries an email column, and the schema sits exactly one revision behind this
+migration - `backend_security_state_tables` is its `down_revision`. The caveat
+that must travel with these numbers: this is the **alpha** database, so they
+prove the pre-migration shape of that environment, not of production.
+
+The queries, which are safe to re-run at any time:
+
+```sql
+SET LOCAL transaction_read_only = on;
+SET LOCAL statement_timeout = '25000ms';
+SELECT version_num FROM alembic_version;
+SELECT count(*) FROM public."user";
+SELECT count(*) FROM public."user" WHERE username LIKE '%@%';
+SELECT count(*) FROM (
+  SELECT lower(btrim(username)) AS n FROM public."user"
+  GROUP BY 1 HAVING count(*) > 1
+) AS dupes;
+SELECT count(*) FROM public."user" WHERE username <> lower(btrim(username));
+SELECT column_name FROM information_schema.columns
+ WHERE table_schema = 'public' AND table_name = 'user'
+ ORDER BY ordinal_position;
+```
 
 ## Tests
 
 `tests/test_identity_binding.py` covers resolution, issuer scoping, inactive
-accounts, the no-JIT property, the mint-mode matrix, and the migration itself
-(columns, partial index, duplicate rejection, many unbound accounts, downgrade).
+accounts, the no-JIT property, the mint-mode matrix, the audit emission of
+bind/unbind, and the migration itself (columns, partial index, duplicate
+rejection, many unbound accounts, downgrade).
 `tests/test_saas_identity_contract.py` covers the exchange-mode matrix, and
 `tests/test_database_integrity.py` proves the migration chain applies to a fresh
 database and adopts a legacy one without Alembic tracking.
 
 ## Still owed
 
-1. Re-run the read-only provisioning counts on the target deployment. The D8 row
-   requires it before implementation, and it has not been run from this
-   workspace.
-2. Bind a real subject and verify the flow against the customer's IdP. The
-   `email_verified` guarantee, and whether a fallback is needed at all, are
-   answered there, not here.
-3. T24 adds the endpoint that carries verified claims over the signed hop. This
-   change deliberately adds no route, so the operation manifest, the BFF
-   allowlist and the auth matrix are unchanged.
+1. **Provider verification.** Bind a real subject and run the flow against the
+   customer's IdP. The `email_verified` guarantee, and whether a fallback is
+   needed at all, are answered there, not here.
+2. **Production shape.** Re-run the counts above against production when it
+   exists; the numbers recorded here are the alpha environment's.
+3. **T24.** Carry the exchange over the signed hop, add the BFF mint gate - which
+   is what actually closes D9 - and ship D4's controls with it. This change
+   deliberately adds no route, so the operation manifest, the BFF allowlist and
+   the auth matrix are unchanged.
