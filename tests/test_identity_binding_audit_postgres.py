@@ -19,6 +19,14 @@ blocks, and ``_write_audit_event_to_db``'s ``except Exception`` swallows the loc
 - so the test would find no row and report a durability failure that is really an
 artifact of the test environment. Postgres MVCC makes the two transactions
 genuinely independent, so the assertion means what it says.
+
+Why a throwaway schema
+----------------------
+The CI job shares one database between tests and invokes pytest more than once,
+and PostgreSQL enum types are schema-scoped. Creating tables in ``public`` would
+collide with the smoke test's from-base migration ("type asyncjobstatus already
+exists"), so this test owns a uniquely named schema, points ``search_path`` at
+it, and drops it on the way out.
 """
 
 from __future__ import annotations
@@ -27,7 +35,7 @@ import json
 import uuid
 
 import pytest
-from sqlalchemy import create_engine
+from sqlalchemy import create_engine, text
 from sqlalchemy.pool import NullPool
 from sqlmodel import Session, SQLModel, select
 
@@ -45,16 +53,34 @@ ISSUER = "https://idp.example.com/realms/durability"
 ACTOR = "ops@example.com"
 
 
-def _postgres_engine(monkeypatch):
-    """Point the application engine at PostgreSQL so the real audit sink runs."""
+@pytest.fixture()
+def isolated_postgres(monkeypatch):
+    """A throwaway schema, so this test's DDL cannot leak into the shared database."""
     dsn = require_postgres_url("the identity-binding durability test")
+    schema = f"t24_durability_{uuid.uuid4().hex[:12]}"
+
+    admin = create_engine(dsn, poolclass=NullPool)
+    with admin.begin() as connection:
+        connection.execute(text(f'CREATE SCHEMA "{schema}"'))
+
+    engine = create_engine(
+        dsn,
+        poolclass=NullPool,
+        connect_args={"options": f"-c search_path={schema}"},
+    )
 
     import src.database as database
 
-    engine = create_engine(dsn, poolclass=NullPool)
-    SQLModel.metadata.create_all(engine, checkfirst=True)
-    monkeypatch.setattr(database, "_engine", engine, raising=False)
-    return engine
+    try:
+        SQLModel.metadata.create_all(engine, checkfirst=True)
+        monkeypatch.setattr(database, "_engine", engine, raising=False)
+        yield engine, schema
+    finally:
+        monkeypatch.setattr(database, "_engine", None, raising=False)
+        engine.dispose()
+        with admin.begin() as connection:
+            connection.execute(text(f'DROP SCHEMA IF EXISTS "{schema}" CASCADE'))
+        admin.dispose()
 
 
 def _username(prefix: str) -> str:
@@ -90,8 +116,8 @@ def test_the_postgres_gate_fails_closed(monkeypatch, dsn) -> None:
     assert f"{DSN_ENV} must be set" in str(caught.value)
 
 
-def test_a_refused_binding_survives_the_callers_rollback(monkeypatch) -> None:
-    engine = _postgres_engine(monkeypatch)
+def test_a_refused_binding_survives_the_callers_rollback(isolated_postgres) -> None:
+    engine, schema = isolated_postgres
     subject = f"subject-{uuid.uuid4().hex}"
     bound_username = _username("bound")
     target_username = _username("target")
@@ -126,9 +152,14 @@ def test_a_refused_binding_survives_the_callers_rollback(monkeypatch) -> None:
         session.rollback()
 
     with Session(engine) as session:
+        # Proves the sink wrote through this schema: the row is only visible here.
+        current_schema = (
+            session.connection().exec_driver_sql("SELECT current_schema()").scalar()
+        )
+        assert current_schema == schema
+
         # Scoped to this run's target account, not to the action alone: the CI
-        # job invokes pytest more than once against the same database, so a row
-        # written by an earlier invocation would otherwise be counted here.
+        # job invokes pytest more than once against the same database.
         events = session.exec(
             select(AuditEvent).where(
                 AuditEvent.action == "external_identity.bind",
@@ -139,6 +170,7 @@ def test_a_refused_binding_survives_the_callers_rollback(monkeypatch) -> None:
         event = events[0]
         assert event.result == "failure"
         assert event.target_id == target_id
+        assert event.actor == ACTOR
         details = json.loads(event.details_json)
         assert details["success"] is False
         assert details["code"] == EXTERNAL_IDENTITY_ALREADY_BOUND
