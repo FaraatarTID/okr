@@ -5,6 +5,16 @@ from pathlib import Path
 
 WORKFLOW = Path(__file__).resolve().parents[1] / ".github" / "workflows" / "ci.yml"
 
+# Every Cosign installer reference must resolve to the same immutable commit:
+# cosign is what signs release images and verifies them again during rollback,
+# so a drifting ref on one workflow would silently change the trust boundary.
+# Bumping the action means bumping this reference and the five workflow pins
+# together. Dependabot only rewrites the workflows, so its PR cannot go green
+# on its own.
+COSIGN_INSTALLER_REF = (
+    "uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4"
+)
+
 
 def _workflow_text() -> str:
     return WORKFLOW.read_text(encoding="utf-8")
@@ -71,7 +81,7 @@ def test_release_workflows_ignore_documentation_only_pushes() -> None:
 
 def test_release_workflows_use_supported_cosign_installer_line() -> None:
     root = WORKFLOW.parents[1]
-    installer_ref = "uses: sigstore/cosign-installer@756fe2d284c7292c4e9b62c8a28f1e5629c59532 # v4.1.3"
+    installer_ref = COSIGN_INSTALLER_REF
     release_workflows = (
         "publish-ghcr.yml",
         "verify-ghcr-signatures.yml",
@@ -96,10 +106,7 @@ def test_cosign_health_workflow_exercises_the_same_installer_contract() -> None:
     root = WORKFLOW.parents[1]
     workflow = (root / "workflows" / "cosign-health.yml").read_text(encoding="utf-8")
     assert "schedule:" in workflow
-    assert (
-        "uses: sigstore/cosign-installer@756fe2d284c7292c4e9b62c8a28f1e5629c59532 # v4.1.3"
-        in workflow
-    )
+    assert COSIGN_INSTALLER_REF in workflow
     # See the note in the release-workflow test: the input is not accepted by the
     # action, so asserting its presence asserted nothing real.
     assert not _passes_curl_retries(workflow)
