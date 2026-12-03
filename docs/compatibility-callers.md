@@ -76,7 +76,7 @@ that read it take it in `register_*_routes(router, main)`. A scan that follows i
 which is why `getattr(backend_main, "name", None)` and `_resolve_backend_main().x` have to be resolved by name.
 
 <!-- measured:facade-cost:start -->
-**176 sites on 58 distinct names in 19 test files.** They target the `backend_main` alias, none is a `delattr`, and 83
+**177 sites on 58 distinct names in 20 test files.** They target the `backend_main` alias, none is a `delattr`, and 83
 are multi-line calls.
 
 | Module | Names read through the facade | Of those, patched by tests | Patch sites |
@@ -88,12 +88,12 @@ are multi-line calls.
 | `routers/*` | 79 | 26 | 106 |
 
 The columns overlap: one patch site can target a name that several modules read, so the rows sum to 239, not to the
-176 total.
+177 total.
 
-Of those 176 sites, 154 target a name one of these five modules reads; the other 22 patch names the facade owns
-itself, chiefly `init_database` (18).
+Of those 177 sites, 154 target a name one of these five modules reads; the other 23 patch names the facade owns
+itself, chiefly `init_database` (19).
 
-The most patched names are `_resolve_actor_scope` (18), `init_database` (18), `get_session_context` (17) and
+The most patched names are `init_database` (19), `_resolve_actor_scope` (18), `get_session_context` (17) and
 `_resolve_scope_for_actor` (9).
 <!-- measured:facade-cost:end -->
 
