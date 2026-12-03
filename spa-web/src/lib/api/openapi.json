@@ -2105,6 +2105,60 @@
         "title": "HTTPValidationError",
         "type": "object"
       },
+      "InternalIdentityExchangeRequest": {
+        "description": "Verified claims relayed over the signed BFF hop.\n\n``email_verified`` is deliberately not typed ``bool``: a ``bool`` field would\ncoerce ``\"true\"`` and ``1`` into ``True`` and destroy the distinction the\nexchange gate exists to enforce. Only a literal JSON ``true`` is accepted; the\nrefusal code says which of absent, non-boolean and false it was.",
+        "properties": {
+          "email_verified": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The verified email_verified claim exactly as observed in the ID token. Only a literal boolean true is accepted.",
+            "title": "Email Verified"
+          },
+          "issuer": {
+            "maxLength": 512,
+            "minLength": 1,
+            "title": "Issuer",
+            "type": "string"
+          },
+          "subject": {
+            "maxLength": 512,
+            "minLength": 1,
+            "title": "Subject",
+            "type": "string"
+          }
+        },
+        "required": [
+          "issuer",
+          "subject"
+        ],
+        "title": "InternalIdentityExchangeRequest",
+        "type": "object"
+      },
+      "InternalIdentityExchangeResponse": {
+        "properties": {
+          "user_id": {
+            "title": "User Id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "user_id"
+        ],
+        "title": "InternalIdentityExchangeResponse",
+        "type": "object"
+      },
       "InternalSessionRegisterRequest": {
         "properties": {
           "actor_id": {
@@ -8959,6 +9013,130 @@
           }
         },
         "summary": "Api Close Experiment"
+      }
+    },
+    "/v1/internal/identity/exchange": {
+      "post": {
+        "description": "Private service operation; requires service-token and request-signature headers. Resolves a verified (issuer, subject) pair to the bound local account and never provisions one.",
+        "operationId": "exchange_internal_identity_v1_internal_identity_exchange_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "x-okr-service-token",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Okr-Service-Token"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-okr-signature",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Okr-Signature"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-okr-timestamp",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Okr-Timestamp"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-okr-nonce",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Okr-Nonce"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-okr-key-id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Okr-Key-Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InternalIdentityExchangeRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InternalIdentityExchangeResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Exchange Internal Identity",
+        "tags": [
+          "internal"
+        ]
       }
     },
     "/v1/internal/session-registry/register": {

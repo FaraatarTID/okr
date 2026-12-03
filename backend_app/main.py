@@ -398,6 +398,12 @@ from backend_app.routers.session_registry import router as _session_registry_rou
 
 app.include_router(_session_registry_router)
 
+from backend_app.routers.identity_exchange import (
+    router as _identity_exchange_router,
+)
+
+app.include_router(_identity_exchange_router)
+
 from backend_app.routers.control_plane_routes import register_control_plane_routes
 from src.saas.control_plane import ControlPlane
 from src.saas.fleet_control_plane import SqlControlPlane

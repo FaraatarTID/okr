@@ -29,6 +29,30 @@ class InternalSessionRegistryResponse(BaseModel):
     status: Literal["registered", "revoked"]
 
 
+class InternalIdentityExchangeRequest(BaseModel):
+    """Verified claims relayed over the signed BFF hop.
+
+    ``email_verified`` is deliberately not typed ``bool``: a ``bool`` field would
+    coerce ``"true"`` and ``1`` into ``True`` and destroy the distinction the
+    exchange gate exists to enforce. Only a literal JSON ``true`` is accepted; the
+    refusal code says which of absent, non-boolean and false it was.
+    """
+
+    issuer: str = Field(..., min_length=1, max_length=512)
+    subject: str = Field(..., min_length=1, max_length=512)
+    email_verified: Union[bool, str, int, None] = Field(
+        default=None,
+        description=(
+            "The verified email_verified claim exactly as observed in the ID token. "
+            "Only a literal boolean true is accepted."
+        ),
+    )
+
+
+class InternalIdentityExchangeResponse(BaseModel):
+    user_id: int
+
+
 class TimerStartRequest(BaseModel):
     task_id: int = Field(..., gt=0)
     user_id: Optional[str] = None
