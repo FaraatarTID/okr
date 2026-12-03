@@ -254,4 +254,22 @@ registered yet. The properties of the pieces that exist:
   generic login failure at the browser boundary, with the distinct code kept in
   logs and audit; only the claim-gate refusals may surface as an actionable
   message, because `email_verified` is a property of the token, not of the
-  account. This belongs in the callback's acceptance tests, not just here.
+  account.
+
+Three acceptance tests decide the callback, and each is written to pin the
+mechanism rather than the outcome:
+
+1. **The origin exemption is surgical.** A cross-site GET to `/callback` with valid
+   state succeeds, *and* a cross-site request to `/authorize`, login and logout is
+   refused. Only the first half would still pass if the guard had been disabled
+   everywhere, which is the failure this test exists to catch.
+2. **The replay fails at the code, not the cookie.** A captured cookie is opened
+   and its state asserted equal to the query state, then the exchange is asserted
+   to return `invalid_grant`, and only then is the callback asserted to fail
+   closed. Asserting the failure alone could pass because the cookie was refused
+   for an unrelated reason, which would prove nothing about the boundary that
+   actually enforces single use.
+3. **Both halves of the oracle rule.** Binding refusals produce one generic
+   browser failure with the distinct code in the log, and the claim refusal stays
+   specific and actionable. Collapse tested without its exception would let the
+   actionable "verify your email" path be swallowed by the generic one.
