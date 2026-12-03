@@ -24,6 +24,20 @@ def _iter_api_routes(route_objects):
             yield from _iter_api_routes(nested_routes)
 
 
+def _is_internal_service_route(route: APIRoute) -> bool:
+    """True when the route authenticates a service instead of an actor.
+
+    Such a route carries no actor and no actor token version, so a stale version
+    cannot reject it; the enforcement check below is about actor-bound handlers.
+    The classification follows the route's dependency rather than a list of
+    paths, so an internal route is excluded by what it requires, not by its name.
+    """
+    return any(
+        getattr(dependency.call, "__name__", None) == "require_internal_service_access"
+        for dependency in route.dependant.dependencies
+    )
+
+
 def test_tcp_scope_rejects_prior_version_after_account_bump(isolated_db, monkeypatch):
     import backend_app.scope_resolution as scopes
     from src.models import User
@@ -168,11 +182,9 @@ def test_stale_version_rejects_before_every_actor_bound_backend_handler(monkeypa
         if isinstance(route, APIRoute)
         and route.path.startswith("/v1/")
         and route.path != "/v1/auth/login"
-        and route.path
-        not in {
-            "/v1/internal/session-registry/register",
-            "/v1/internal/session-registry/revoke",
-        }
+        # Service-signed internal routes have no actor, so there is no actor token
+        # version for them to reject; they are classified by their dependency.
+        and not _is_internal_service_route(route)
     ]
     assert len(routes) >= 48
     for route in routes:
