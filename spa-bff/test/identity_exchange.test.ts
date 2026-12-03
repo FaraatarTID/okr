@@ -15,6 +15,17 @@ const CONFIG = {
   requestTimeoutMs: 5_000,
 } as unknown as BffConfig;
 
+const USER = {
+  id: 42,
+  username: "bound-user",
+  display_name: "Bound User",
+  role: "member",
+  team_id: null,
+  manager_id: null,
+  must_change_password: false,
+  token_version: 3,
+};
+
 function jsonResponse(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), {
     status,
@@ -26,7 +37,7 @@ function capture() {
   const calls: Array<{ url: string; init: RequestInit }> = [];
   const fetchFn = vi.fn(async (url: string | URL, init?: RequestInit) => {
     calls.push({ url: String(url), init: init ?? {} });
-    return jsonResponse({ user_id: 42 });
+    return jsonResponse({ user: USER });
   });
   return { calls, fetchFn: fetchFn as unknown as typeof fetch };
 }
@@ -45,7 +56,11 @@ describe("identity exchange client", () => {
       fetchFn,
     );
 
-    expect(result).toEqual({ userId: 42 });
+    // The projection is /v1/auth/me's, so the caller can mint without a second
+    // lookup; role and token_version are the row's, not the token's.
+    expect(result.user.id).toBe(42);
+    expect(result.user.username).toBe("bound-user");
+    expect(result.user.token_version).toBe(3);
     expect(calls[0].url).toBe("http://backend-api:8100/v1/internal/identity/exchange");
     expect(calls[0].init.method).toBe("POST");
     const headers = calls[0].init.headers as Record<string, string>;
@@ -108,8 +123,11 @@ describe("identity exchange client", () => {
   it.each([
     ["a server error", async () => jsonResponse({}, 500)],
     ["a network failure", async () => Promise.reject(new Error("ECONNREFUSED"))],
-    ["a body without user_id", async () => jsonResponse({ user_id: "not-a-number" })],
-    ["a zero user id", async () => jsonResponse({ user_id: 0 })],
+    [
+      "a projection the BFF cannot validate",
+      async () => jsonResponse({ user: { id: 42, username: "no-role" } }),
+    ],
+    ["a response without the projection", async () => jsonResponse({ user_id: 42 })],
   ])("fails closed on %s", async (_label, makeResponse) => {
     await expect(
       exchangeVerifiedIdentity(

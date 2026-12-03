@@ -25,12 +25,14 @@ from fastapi import APIRouter, Depends, HTTPException
 
 from backend_app.internal_service_auth import require_internal_service_access
 from backend_app.schemas import (
+    AuthUserView,
     InternalIdentityExchangeRequest,
     InternalIdentityExchangeResponse,
 )
 from src.database import get_session_context
 from src.saas.identity_binding import IdentityBindingError, resolve_bound_user
 from src.saas.identity_contract import IdentityClaimError, require_verified_email_claim
+from src.services.app_shell_runtime import serialize_user
 
 router = APIRouter(prefix="/v1/internal/identity", tags=["internal"])
 
@@ -73,4 +75,21 @@ async def exchange_internal_identity(
             raise _refuse(exc.code) from exc
         if user.id is None:  # pragma: no cover - persisted rows always have an id
             raise _refuse("EXTERNAL_IDENTITY_UNKNOWN_ACCOUNT")
-        return InternalIdentityExchangeResponse(user_id=int(user.id))
+        # The same projection ``/v1/auth/me`` returns, taken from the row this
+        # session already holds: role and token_version come from the database, so
+        # a token cannot assert its own privilege, and there is no second lookup
+        # for the account to change between.
+        serialized = serialize_user(user)
+        if not serialized:  # pragma: no cover - a bound row always serializes
+            raise _refuse("EXTERNAL_IDENTITY_UNKNOWN_ACCOUNT")
+        # ``display_name`` is nullable on the row while ``AuthUserView`` requires a
+        # string, and the BFF refuses to mint a session without one. Falling back to
+        # the username keeps a real bound account able to log in; refusing would
+        # deny an account that exists over a cosmetic column. The password-login
+        # path shares the nullable column but not this fallback, which is recorded
+        # in docs/identity-binding.md rather than changed from here.
+        if not serialized.get("display_name"):
+            serialized["display_name"] = serialized.get("username") or ""
+        return InternalIdentityExchangeResponse(
+            user=AuthUserView.model_validate(serialized)
+        )
