@@ -25,6 +25,9 @@ EXCLUDED_PATHS = {
     "/control-plane/v1/rollouts/{rollout_id}",
     "/v1/internal/session-registry/register",
     "/v1/internal/session-registry/revoke",
+    # The OIDC exchange is a service-to-service call the BFF makes after verifying
+    # the ID token (D1); the browser never reaches it and must not be able to.
+    "/v1/internal/identity/exchange",
     # Generic key/value state is an internal coordination primitive: no browser code
     # uses it (the former in-process client was removed). Every key the application
     # actually reads or writes contains a colon, which the BFF path check rejects, so a public entry could only ever touch

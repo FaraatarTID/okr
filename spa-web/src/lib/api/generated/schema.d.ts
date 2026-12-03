@@ -399,6 +399,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/internal/identity/exchange": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Exchange Internal Identity
+         * @description Private service operation; requires service-token and request-signature headers. Resolves a verified (issuer, subject) pair to the bound local account and never provisions one.
+         */
+        post: operations["exchange_internal_identity_v1_internal_identity_exchange_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/internal/session-registry/register": {
         parameters: {
             query?: never;
@@ -1577,6 +1597,31 @@ export interface components {
         HTTPValidationError: {
             /** Detail */
             detail?: components["schemas"]["ValidationError"][];
+        };
+        /**
+         * InternalIdentityExchangeRequest
+         * @description Verified claims relayed over the signed BFF hop.
+         *
+         *     ``email_verified`` is deliberately not typed ``bool``: a ``bool`` field would
+         *     coerce ``"true"`` and ``1`` into ``True`` and destroy the distinction the
+         *     exchange gate exists to enforce. Only a literal JSON ``true`` is accepted; the
+         *     refusal code says which of absent, non-boolean and false it was.
+         */
+        InternalIdentityExchangeRequest: {
+            /**
+             * Email Verified
+             * @description The verified email_verified claim exactly as observed in the ID token. Only a literal boolean true is accepted.
+             */
+            email_verified?: boolean | string | number | null;
+            /** Issuer */
+            issuer: string;
+            /** Subject */
+            subject: string;
+        };
+        /** InternalIdentityExchangeResponse */
+        InternalIdentityExchangeResponse: {
+            /** User Id */
+            user_id: number;
         };
         /** InternalSessionRegisterRequest */
         InternalSessionRegisterRequest: {
@@ -3393,6 +3438,45 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ExperimentMutationView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    exchange_internal_identity_v1_internal_identity_exchange_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-okr-service-token"?: string | null;
+                "x-okr-signature"?: string | null;
+                "x-okr-timestamp"?: string | null;
+                "x-okr-nonce"?: string | null;
+                "x-okr-key-id"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["InternalIdentityExchangeRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InternalIdentityExchangeResponse"];
                 };
             };
             /** @description Validation Error */

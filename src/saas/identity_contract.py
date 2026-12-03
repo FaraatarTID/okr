@@ -38,19 +38,25 @@ class IdentityClaimError(ValueError):
         self.detail = detail
 
 
-def _require_verified_email_claim(claims: Mapping[str, object]) -> bool:
+def require_verified_email_claim(value: object, *, present: bool = True) -> bool:
     """Return ``True`` only for a literal boolean ``true``.
 
     The claim is required, not advisory: absent, non-boolean (``"true"``,
-    ``1``, ``"yes"``) and explicit ``false`` are distinct refusals.
+    ``1``, ``"yes"``) and explicit ``false`` are distinct refusals, each with
+    its own code so an operator can tell "the IdP stopped asserting the claim"
+    from "the IdP asserts it is false".
+
+    ``present=False`` is how a caller says the claim was not carried at all (an
+    absent key, an absent field), which is not the same as an explicit ``null``.
+    Both enforcement modes call this function so the strictness cannot drift
+    between the token path and the signed-hop exchange path.
     """
 
-    if "email_verified" not in claims:
+    if not present:
         raise IdentityClaimError(
             IDENTITY_EXCHANGE_EMAIL_VERIFICATION_MISSING,
             "ID token must include an email_verified claim",
         )
-    value = claims["email_verified"]
     if not isinstance(value, bool):
         raise IdentityClaimError(
             IDENTITY_EXCHANGE_EMAIL_VERIFICATION_INVALID,
@@ -62,6 +68,14 @@ def _require_verified_email_claim(claims: Mapping[str, object]) -> bool:
             "ID token email address is not verified",
         )
     return True
+
+
+def _require_verified_email_claim(claims: Mapping[str, object]) -> bool:
+    """The claim-set entry point: absent key, then the shared strict check."""
+
+    return require_verified_email_claim(
+        claims.get("email_verified"), present="email_verified" in claims
+    )
 
 
 class IdentityProviderType(StrEnum):

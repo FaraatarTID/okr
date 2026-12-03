@@ -384,6 +384,10 @@ def _mutating_v1_routes_from_app() -> set[tuple[str, str]]:
 _INTERNAL_SERVICE_MUTATION_ROUTES = {
     "/v1/internal/session-registry/register",
     "/v1/internal/session-registry/revoke",
+    # Signed-hop OIDC exchange: service-to-service only, never a public BFF route.
+    # Its auth requirements are covered directly in
+    # tests/test_backend_identity_exchange_routes.py.
+    "/v1/internal/identity/exchange",
     # Not under /v1/internal, but internal in purpose: see EXCLUDED_PATHS in
     # scripts/generate_bff_allowlist.py. Its backend auth is still covered by the matrix
     # entry for ("POST", "/v1/state/{key}") and by the two state tests below.
