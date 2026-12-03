@@ -3,7 +3,18 @@
 import { createHash, createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 
 export const OIDC_TRANSACTION_COOKIE = "okr_oidc_tx";
-export const OIDC_TRANSACTION_PATH = "/session/oidc";
+/**
+ * The *public* path, not the BFF's internal one.
+ *
+ * Cookies are stored on the spa-web origin, and the browser never requests
+ * `/session/oidc/*` - it requests the spa-web passthroughs at
+ * `/api/session/oidc/{authorize,callback}` (`spa-web/src/app/api/session/*`),
+ * which forward the cookie header to the BFF and relay `Set-Cookie` back
+ * unchanged. So a cookie scoped to the internal path would never be sent and
+ * every login would fail on a missing transaction. Scoped here, it still reaches
+ * exactly the two OIDC routes and nothing else.
+ */
+export const OIDC_TRANSACTION_PATH = "/api/session/oidc";
 
 const TRANSACTION_VERSION = "v1";
 
@@ -58,10 +69,20 @@ export function normalizeReturnTo(value: string | null | undefined): string {
   if (!candidate.startsWith("/")) {
     return "/";
   }
-  if (candidate.startsWith("//") || candidate.startsWith("/\\")) {
+  // Validate what the browser would actually follow, not the literal string: the
+  // encoding `%2f%2fevil.example` passes a naive `//` check and still resolves to
+  // the protocol-relative form. The original text is returned once it passes, so
+  // the emitted Location is byte-identical to what the caller supplied.
+  let decoded: string;
+  try {
+    decoded = decodeURIComponent(candidate);
+  } catch {
     return "/";
   }
-  for (const character of candidate) {
+  if (!decoded.startsWith("/") || decoded.startsWith("//") || decoded.startsWith("/\\")) {
+    return "/";
+  }
+  for (const character of decoded) {
     const codePoint = character.codePointAt(0) ?? 0;
     if (codePoint < 0x20 || codePoint === 0x7f) {
       return "/";
@@ -157,8 +178,9 @@ export function openOidcTransaction(
  *
  * `SameSite=Lax` is deliberate: the IdP redirects back with a top-level GET, so
  * `Strict` would drop the cookie and break every login. `HttpOnly` keeps it away
- * from scripts. `Path=/session/oidc` means it is sent to the authorize and
- * callback routes and nowhere else.
+ * from scripts. `Path` is the public `/api/session/oidc`, which is where the
+ * browser sends it; see `OIDC_TRANSACTION_PATH` for why the internal path would
+ * be wrong.
  */
 export function oidcTransactionCookie(
   value: string | null,

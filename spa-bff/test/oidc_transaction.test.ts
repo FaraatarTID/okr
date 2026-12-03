@@ -66,6 +66,20 @@ describe("oidc transaction", () => {
     );
   });
 
+  it("binds returnTo into the signature, so a query param cannot steer the callback", () => {
+    const { value } = sealed({ returnTo: "/goals" });
+    const [payloadB64, signature] = value.split(".");
+    const payload = JSON.parse(
+      Buffer.from(payloadB64.replace(/-/g, "+").replace(/_/g, "/"), "base64").toString("utf-8"),
+    ) as Record<string, unknown>;
+    payload.returnTo = "//evil.example";
+    const forged = Buffer.from(JSON.stringify(payload), "utf-8").toString("base64url");
+
+    expect(() => openOidcTransaction(`${forged}.${signature}`, { secret: SECRET })).toThrow(
+      /OIDC_TRANSACTION_INVALID/,
+    );
+  });
+
   it("rejects an expired transaction", () => {
     const { value } = sealed();
 
@@ -111,19 +125,31 @@ describe("return path", () => {
     ["https://evil.example/login", "absolute URL"],
     ["javascript:alert(1)", "script URL"],
     ["/goals\u0000", "control character"],
+    // The literal string starts with a single slash and passes a naive check;
+    // the decoded value is protocol-relative, which is what the browser follows.
+    ["/%2fevil.example", "encoded second slash"],
+    ["/%5Cevil.example", "encoded backslash"],
+    ["/goals%zz", "invalid percent-encoding"],
   ])("refuses the off-site return path %p (%s)", (input) => {
     expect(normalizeReturnTo(input)).toBe("/");
+  });
+
+  it("keeps an encoded same-origin path byte-identical", () => {
+    expect(normalizeReturnTo("/goals%20a?tab=x")).toBe("/goals%20a?tab=x");
   });
 });
 
 describe("transaction cookie", () => {
-  it("is HttpOnly, Lax and scoped to the oidc routes", () => {
+  it("is HttpOnly, Lax and scoped to the public oidc passthrough", () => {
     const cookie = oidcTransactionCookie("sealed", { secure: true, maxAgeSeconds: 600 });
 
     expect(cookie.startsWith(`${OIDC_TRANSACTION_COOKIE}=sealed`)).toBe(true);
     expect(cookie).toContain("HttpOnly");
     expect(cookie).toContain("SameSite=Lax");
-    expect(cookie).toContain("Path=/session/oidc");
+    // The browser requests /api/session/oidc/*, not the BFF's /session/oidc/*;
+    // a cookie scoped to the internal path is never sent back.
+    expect(cookie).toContain("Path=/api/session/oidc");
+    expect(cookie).not.toContain("Path=/session/oidc;");
     expect(cookie).toContain("Secure");
   });
 
