@@ -32,7 +32,7 @@ historical or compatibility material as current operational guidance.
 | Pre-SaaS architecture status ledger (separate `P0-00`…`P0-06` namespace) | Historical | `docs/architecture-status.md` |
 | Phase 0 multi-tenant backlog (superseded by ADR-001) | Historical | `docs/architecture/ARCHITECTURE_BACKLOG.md` |
 | Pre-SaaS architecture simplification backlog | Historical | `docs/architecture/PRE_SAAS_ARCHITECTURE_BACKLOG.md` |
-| Completed twelve-factor and single-tenant SaaS plans and progress records | Historical | `docs/superpowers/plans/2026-09-02-twelve-factor-compliance-plan.md`, `docs/superpowers/plans/2026-09-02-twelve-factor-hardening-plan.md`, `docs/superpowers/plans/2026-09-01-single-tenant-saas-plan.md`, `.superpowers/sdd/2026-09-02-twelve-factor-compliance-plan/progress.md`, `.superpowers/sdd/2026-09-01-single-tenant-saas-plan/progress.md` |
+| Completed twelve-factor and single-tenant SaaS plans and progress records | Historical | `docs/superpowers/plans/2026-09-02-twelve-factor-compliance-plan.md`, `docs/superpowers/plans/2026-09-02-twelve-factor-hardening-plan.md`, `docs/superpowers/plans/2026-09-01-single-tenant-saas-plan.md`. Their task-level SDD records (briefs, reviews, diffs, progress logs) live under a local `.superpowers/sdd/` directory that is deliberately untracked — process evidence, not source. Paths cited as `.superpowers/sdd/...` elsewhere in these docs name those local records; the decisions they supported are recorded in the plan itself. |
 | Enterprise SaaS strategy | Canonical | `docs/architecture/ENTERPRISE_SAAS_ROADMAP.md` |
 | Enterprise deployment | Operational | `DEPLOYMENT.md` |
 | Runtime configuration | Operational | `docs/CONFIG_REFERENCE.md` |

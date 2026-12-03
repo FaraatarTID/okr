@@ -270,7 +270,7 @@ can start with [Start Here](#start-here).
 - [Architecture backlog](docs/architecture/ARCHITECTURE_BACKLOG.md) — superseded as a work plan by [ADR-001](docs/ADR-001-multitenant-data-access-boundary.md); relevant open performance work is carried into the authoritative engineering plan.
 - [Pre-SaaS architecture backlog](docs/architecture/PRE_SAAS_ARCHITECTURE_BACKLOG.md) — archived completion record.
 - [Earlier architecture cycle archive](docs/archive/architecture-2026-08-31/README.md) — prior backlog, status ledger, and worklog.
-- [Completed plan records](docs/superpowers/plans/) and [SDD progress records](.superpowers/sdd/) — implementation history, not current work instructions.
+- [Completed plan records](docs/superpowers/plans/) — implementation history, not current work instructions. Task-level SDD records (briefs, reviews, diffs, progress logs) are agent working state kept in a local `.superpowers/` directory and deliberately not tracked: they are process evidence, not source, and the decisions that mattered from them are recorded in [`docs/REMAINING_ENGINEERING_PLAN.md`](docs/REMAINING_ENGINEERING_PLAN.md) and the architecture records.
 
 ### 6. Documentation Policy
 
