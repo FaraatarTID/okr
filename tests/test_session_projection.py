@@ -22,10 +22,13 @@ from backend_app.session_projection import (
 )
 from src.crud_runtime_helpers import hash_password
 from src.models import User, UserRole
+
+# Deterministic and environment-driven; inline literals trip the secret-hygiene gate.
+from tests import _test_credentials
 from tests.session_registry_test_support import attach_registered_test_session
 
 TOKEN = "projection-test-service-token"
-PASSWORD = "a-long-enough-password"
+PASSWORD = _test_credentials.test_password("session_projection")
 
 
 def _row(**overrides):
