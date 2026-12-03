@@ -1,6 +1,24 @@
-/** The OIDC transaction cookie: state, nonce and PKCE carried across the redirect. */
+/**
+ * The OIDC transaction: state, nonce and the PKCE verifier, sealed as ciphertext.
+ *
+ * Signed-but-readable was not enough. An HMAC proves the payload was not edited,
+ * but the base64 body is plain text, so anyone holding the cookie holds the PKCE
+ * verifier - and the D2 edge case says the verifier must not be recoverable from
+ * a stolen cookie alone. So the payload is encrypted with AES-256-GCM:
+ *
+ * - the GCM tag replaces the HMAC (integrity and authenticity come with it; there
+ *   is nothing to gain from keeping both);
+ * - a fresh random 96-bit nonce per seal, which is the one thing GCM cannot
+ *   survive reusing under the same key;
+ * - the purpose is bound as AAD, so a ciphertext minted here cannot be replayed
+ *   as some other kind of value.
+ *
+ * Every failure - bad tag, wrong key, truncated input, expired - is a single
+ * `OIDC_TRANSACTION_INVALID`/`OIDC_TRANSACTION_EXPIRED` throw, and the caller
+ * fails closed and clears the cookie.
+ */
 
-import { createHash, createHmac, randomBytes, timingSafeEqual } from "node:crypto";
+import { createCipheriv, createDecipheriv, createHash, randomBytes } from "node:crypto";
 
 export const OIDC_TRANSACTION_COOKIE = "okr_oidc_tx";
 /**
@@ -17,6 +35,9 @@ export const OIDC_TRANSACTION_COOKIE = "okr_oidc_tx";
 export const OIDC_TRANSACTION_PATH = "/api/session/oidc";
 
 const TRANSACTION_VERSION = "v1";
+const TRANSACTION_AAD = Buffer.from("oidc-transaction", "utf-8");
+const NONCE_BYTES = 12;
+const TAG_BYTES = 16;
 
 export interface OidcTransaction {
   state: string;
@@ -50,8 +71,19 @@ function base64UrlDecode(text: string): Buffer {
   return Buffer.from(`${normalized}${padding}`, "base64");
 }
 
-function signatureForPayload(payloadB64: string, secret: string): string {
-  return createHmac("sha256", secret).update(payloadB64).digest("hex");
+/**
+ * Derive the 32-byte key from a configured secret.
+ *
+ * Configuration supplies a secret of any length; a hash is the standard way to
+ * turn it into exactly the key size AES-256 wants. The key is dedicated to the
+ * transaction - it is not the session secret - so rotating it only invalidates
+ * short-lived login attempts.
+ */
+function transactionKey(key: string): Buffer {
+  if (!key) {
+    throw new OidcTransactionError("OIDC_TRANSACTION_INVALID");
+  }
+  return createHash("sha256").update(key, "utf-8").digest();
 }
 
 /**
@@ -110,48 +142,72 @@ export function codeChallengeFor(codeVerifier: string): string {
 
 export function sealOidcTransaction(
   transaction: OidcTransaction,
-  options: { secret: string; nowEpochSeconds?: number; ttlSeconds: number },
+  options: { transactionKey: string; nowEpochSeconds?: number; ttlSeconds: number },
 ): string {
   const nowEpochSeconds =
     Number.isFinite(options.nowEpochSeconds) && Number(options.nowEpochSeconds) > 0
       ? Math.floor(Number(options.nowEpochSeconds))
       : Math.floor(Date.now() / 1000);
-  const payload = {
-    v: TRANSACTION_VERSION,
-    iat: nowEpochSeconds,
-    exp: nowEpochSeconds + Math.max(30, Math.floor(options.ttlSeconds)),
-    state: transaction.state,
-    nonce: transaction.nonce,
-    codeVerifier: transaction.codeVerifier,
-    returnTo: transaction.returnTo,
-  };
-  const payloadB64 = base64UrlEncode(Buffer.from(JSON.stringify(payload), "utf-8"));
-  return `${payloadB64}.${signatureForPayload(payloadB64, options.secret)}`;
+  const payload = Buffer.from(
+    JSON.stringify({
+      v: TRANSACTION_VERSION,
+      iat: nowEpochSeconds,
+      exp: nowEpochSeconds + Math.max(30, Math.floor(options.ttlSeconds)),
+      state: transaction.state,
+      nonce: transaction.nonce,
+      codeVerifier: transaction.codeVerifier,
+      returnTo: transaction.returnTo,
+    }),
+    "utf-8",
+  );
+  // A fresh nonce per seal. Reusing a nonce under one key breaks GCM completely.
+  const iv = randomBytes(NONCE_BYTES);
+  const cipher = createCipheriv("aes-256-gcm", transactionKey(options.transactionKey), iv);
+  cipher.setAAD(TRANSACTION_AAD);
+  const ciphertext = Buffer.concat([cipher.update(payload), cipher.final()]);
+  const tag = cipher.getAuthTag();
+  return [
+    TRANSACTION_VERSION,
+    base64UrlEncode(iv),
+    base64UrlEncode(ciphertext),
+    base64UrlEncode(tag),
+  ].join(".");
 }
 
 export function openOidcTransaction(
   cookieValue: string | null | undefined,
-  options: { secret: string; nowEpochSeconds?: number },
+  options: { transactionKey: string; nowEpochSeconds?: number },
 ): OidcTransaction {
-  const raw = String(cookieValue ?? "");
-  const separator = raw.lastIndexOf(".");
-  if (separator <= 0 || separator === raw.length - 1) {
+  const parts = String(cookieValue ?? "").split(".");
+  if (parts.length !== 4 || parts[0] !== TRANSACTION_VERSION) {
     throw new OidcTransactionError("OIDC_TRANSACTION_INVALID");
   }
-  const payloadB64 = raw.slice(0, separator);
-  const provided = Buffer.from(raw.slice(separator + 1), "utf-8");
-  const expected = Buffer.from(signatureForPayload(payloadB64, options.secret), "utf-8");
-  if (provided.length !== expected.length || !timingSafeEqual(provided, expected)) {
+  const iv = base64UrlDecode(parts[1]);
+  const ciphertext = base64UrlDecode(parts[2]);
+  const tag = base64UrlDecode(parts[3]);
+  if (iv.length !== NONCE_BYTES || tag.length !== TAG_BYTES || ciphertext.length === 0) {
+    throw new OidcTransactionError("OIDC_TRANSACTION_INVALID");
+  }
+
+  let plaintext: Buffer;
+  try {
+    const decipher = createDecipheriv(
+      "aes-256-gcm",
+      transactionKey(options.transactionKey),
+      iv,
+    );
+    decipher.setAAD(TRANSACTION_AAD);
+    decipher.setAuthTag(tag);
+    plaintext = Buffer.concat([decipher.update(ciphertext), decipher.final()]);
+  } catch {
+    // Bad tag, wrong key or a tampered body are indistinguishable on purpose.
     throw new OidcTransactionError("OIDC_TRANSACTION_INVALID");
   }
 
   let payload: Record<string, unknown>;
   try {
-    payload = JSON.parse(base64UrlDecode(payloadB64).toString("utf-8")) as Record<string, unknown>;
+    payload = JSON.parse(plaintext.toString("utf-8")) as Record<string, unknown>;
   } catch {
-    throw new OidcTransactionError("OIDC_TRANSACTION_INVALID");
-  }
-  if (payload.v !== TRANSACTION_VERSION) {
     throw new OidcTransactionError("OIDC_TRANSACTION_INVALID");
   }
 
@@ -170,7 +226,12 @@ export function openOidcTransaction(
   if (!state || !nonce || !codeVerifier) {
     throw new OidcTransactionError("OIDC_TRANSACTION_INVALID");
   }
-  return { state, nonce, codeVerifier, returnTo: normalizeReturnTo(String(payload.returnTo ?? "/")) };
+  return {
+    state,
+    nonce,
+    codeVerifier,
+    returnTo: normalizeReturnTo(String(payload.returnTo ?? "/")),
+  };
 }
 
 /**
