@@ -18,7 +18,8 @@ import pytest
 from fastapi.testclient import TestClient
 from sqlmodel import Session, select
 
-from src.models import User
+from backend_app.schemas import AuthUserView
+from src.models import User, UserRole
 from src.saas.identity_binding import (
     EXTERNAL_IDENTITY_INACTIVE,
     EXTERNAL_IDENTITY_UNBOUND,
@@ -86,6 +87,8 @@ def _bind(engine, *, subject: str, issuer: str = ISSUER, is_active: bool = True)
         user = User(
             username=f"bound-{subject[-8:]}",
             password_hash="hash-not-used-here",
+            display_name=f"Bound {subject[-8:]}",
+            role=UserRole.MEMBER,
             issuer=issuer,
             external_subject=subject,
             is_active=is_active,
@@ -111,7 +114,14 @@ def test_a_verified_pair_resolves_to_the_bound_account(client, isolated_db) -> N
     )
 
     assert response.status_code == 200, response.text
-    assert response.json() == {"user_id": user_id}
+    body = response.json()
+    # The projection is /v1/auth/me's, field for field: the BFF feeds it straight
+    # into its session mint, so a parallel shape here would be a second contract to
+    # keep in sync. The id is the bound row's, not anything the caller supplied.
+    assert set(body) == {"user"}
+    assert set(body["user"]) == set(AuthUserView.model_fields)
+    assert body["user"]["id"] == user_id
+    assert body["user"]["username"]
 
 
 def test_an_unbound_subject_is_refused_and_provisions_nothing(
@@ -191,6 +201,7 @@ def test_an_unsigned_request_never_reaches_the_resolver(client, isolated_db) -> 
 
     assert response.status_code in {401, 403}
     assert "user_id" not in response.text
+    assert "user" not in response.json()
 
 
 def test_a_wrong_service_token_is_refused(client, isolated_db) -> None:
@@ -204,6 +215,7 @@ def test_a_wrong_service_token_is_refused(client, isolated_db) -> None:
 
     assert response.status_code in {401, 403}
     assert "user_id" not in response.text
+    assert "user" not in response.json()
 
 
 def test_the_route_fails_closed_when_service_auth_is_not_configured(
@@ -218,6 +230,38 @@ def test_the_route_fails_closed_when_service_auth_is_not_configured(
     )
 
     assert response.status_code == 503
+
+
+def test_a_bound_account_without_a_display_name_still_mints(
+    client, isolated_db
+) -> None:
+    """``display_name`` is nullable, but the BFF cannot mint a session without one.
+
+    The exchange falls back to the username instead of refusing an account that
+    exists, and the substitution is visible in the projection rather than silent.
+    """
+
+    with Session(isolated_db) as session:
+        user = User(
+            username="bound-nameless",
+            password_hash="hash-not-used-here",
+            issuer=ISSUER,
+            external_subject="subject-nameless",
+            is_active=True,
+        )
+        session.add(user)
+        session.commit()
+        session.refresh(user)
+        user_id = int(user.id or 0)
+
+    response = _post(
+        client,
+        {"issuer": ISSUER, "subject": "subject-nameless", "email_verified": True},
+    )
+
+    assert response.status_code == 200, response.text
+    assert response.json()["user"]["id"] == user_id
+    assert response.json()["user"]["display_name"] == "bound-nameless"
 
 
 def test_the_issuer_is_part_of_the_lookup(client, isolated_db) -> None:
