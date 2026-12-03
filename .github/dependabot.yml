@@ -5,3 +5,50 @@ updates:
     schedule:
       interval: "weekly"
     open-pull-requests-limit: 10
+
+  # npm, one entry per lockfile. These are independent installs - the workspace
+  # root, and the BFF installed standalone in CI (`npm ci --prefix spa-bff`) - and
+  # the root and member lockfiles have drifted apart before, so each lockfile gets
+  # its own update stream rather than being updated through the root and left stale.
+  #
+  # Direct dependencies are pinned exactly, so an update lands as a visible manifest
+  # diff instead of a lockfile-only change no reviewer reads. These entries are what
+  # keeps that pinning from becoming a freeze.
+  - package-ecosystem: "npm"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    open-pull-requests-limit: 5
+    groups:
+      npm-root:
+        patterns:
+          - "*"
+        update-types:
+          - "minor"
+          - "patch"
+
+  - package-ecosystem: "npm"
+    directory: "/spa-web"
+    schedule:
+      interval: "weekly"
+    open-pull-requests-limit: 5
+    groups:
+      npm-spa-web:
+        patterns:
+          - "*"
+        update-types:
+          - "minor"
+          - "patch"
+
+  - package-ecosystem: "npm"
+    directory: "/spa-bff"
+    schedule:
+      interval: "weekly"
+    open-pull-requests-limit: 5
+    groups:
+      npm-spa-bff:
+        patterns:
+          - "*"
+        update-types:
+          - "minor"
+          - "patch"
