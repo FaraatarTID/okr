@@ -185,6 +185,33 @@ database and adopts a legacy one without Alembic tracking.
 2. **Production shape.** Re-run the counts above against production when it
    exists; the numbers recorded here are the alpha environment's.
 3. **T24.** Carry the exchange over the signed hop, add the BFF mint gate - which
-   is what actually closes D9 - and ship D4's controls with it. This change
-   deliberately adds no route, so the operation manifest, the BFF allowlist and
-   the auth matrix are unchanged.
+   is what actually closes D9 - and ship D4's controls with it. The signed-hop
+   route now exists (`POST /v1/internal/identity/exchange`) and the BFF client
+   and login transaction are in place; the `/session/oidc/*` routes stay
+   unregistered until they can land with the verifier and D4's controls in the
+   same change, so no login path is exposed before it can be checked.
+
+## The OIDC login path
+
+The BFF half of the exchange is built so far; the routes are deliberately not
+registered yet. Three properties of the pieces that exist:
+
+- **The transaction is sealed, not stored.** `oidc-transaction.ts` carries
+  state, nonce and the RFC 7636 S256 verifier in one HMAC-signed cookie scoped to
+  `Path=/session/oidc`, `HttpOnly`, `SameSite=Lax`. `Lax` is required rather than
+  incidental: the IdP returns by top-level GET, and `Strict` would drop the cookie
+  on every login. The return path is normalized to a same-origin absolute path, so
+  `//host`, `/\host`, absolute URLs and control characters all collapse to `/`;
+  an open redirect on the login return path is the cheapest phish available.
+- **`email_verified` crosses the hop un-coerced.** The BFF forwards the claim
+  exactly as the token asserted it, including its absence. A BFF that normalized
+  `"true"` to `true`, or a missing claim to `true`, would defeat the backend gate
+  before it ran. The client test pins this by asserting the raw string on the wire
+  and that an absent claim produces no key at all.
+- **Non-oracle is a property of the whole path.** The exchange endpoint is already
+  non-oracle, but the callback decides what the browser learns. Binding refusals
+  (`EXTERNAL_IDENTITY_UNBOUND`, inactive, unknown account) must collapse to one
+  generic login failure at the browser boundary, with the distinct code kept in
+  logs and audit; only the claim-gate refusals may surface as an actionable
+  message, because `email_verified` is a property of the token, not of the
+  account. This belongs in the callback's acceptance tests, not just here.
