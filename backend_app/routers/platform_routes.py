@@ -23,7 +23,10 @@ from backend_app.schemas import (
     ReadQueryRequest,
     ReadQueryResponse,
 )
-from src.services.app_shell_runtime import serialize_user
+from backend_app.session_projection import (
+    SessionProjectionError,
+    build_session_projection,
+)
 from src.observability import record_timing
 from src.saas.identity_contract import enforce_enterprise_login_policy
 
@@ -94,7 +97,18 @@ def register_platform_routes(router: APIRouter, main: Any) -> None:
             client_ip=client_ip,
         )
         output = dict(auth or {})
-        output["user"] = serialize_user((auth or {}).get("user"))
+        authenticated_user = (auth or {}).get("user")
+        if authenticated_user:
+            try:
+                output["user"] = build_session_projection(authenticated_user)
+            except SessionProjectionError as exc:
+                # A row that cannot produce a projection is an internal fault, not a
+                # credential failure: say "unavailable" rather than 500 on a stack.
+                raise HTTPException(
+                    status_code=503, detail="Session projection unavailable."
+                ) from exc
+        else:
+            output["user"] = None
         return output
 
     @router.get(
@@ -105,7 +119,7 @@ def register_platform_routes(router: APIRouter, main: Any) -> None:
     def api_get_current_user(
         x_okr_actor: Optional[str] = Header(default=None),
         x_okr_token_version: Optional[str] = Header(default=None),
-    ) -> dict:
+    ) -> AuthSessionResponse:
         actor = main._resolve_actor(header_actor=x_okr_actor, payload_actor=None)
         if not actor:
             raise HTTPException(status_code=401, detail="No active session.")
@@ -117,28 +131,12 @@ def register_platform_routes(router: APIRouter, main: Any) -> None:
             ).first()
             if not user:
                 raise HTTPException(status_code=401, detail="User not found.")
-            user_data = {
-                "actor_id": user.id,
-                "username": user.username,
-                "display_name": getattr(user, "display_name", "") or "",
-                "role": getattr(user, "role", "member"),
-                "team_id": getattr(user, "team_id", None),
-                "manager_id": getattr(user, "manager_id", None),
-                "must_change_password": bool(
-                    getattr(user, "must_change_password", False)
-                ),
-                "token_version": getattr(user, "token_version", 1),
-            }
-        return {
-            "id": user_data.get("actor_id"),
-            "username": actor,
-            "display_name": user_data.get("display_name", ""),
-            "role": user_data.get("role", "member"),
-            "team_id": user_data.get("team_id"),
-            "manager_id": user_data.get("manager_id"),
-            "must_change_password": user_data.get("must_change_password", False),
-            "token_version": user_data.get("token_version"),
-        }
+        # Built by the shared projection, not by hand: the same rule that names a
+        # display-name-less account by its username applies here, at login and at
+        # the exchange, so the three responses cannot drift apart again.
+        return AuthSessionResponse.model_validate(
+            build_session_projection(user).model_dump()
+        )
 
     @router.post(
         "/v1/auth/change-password",

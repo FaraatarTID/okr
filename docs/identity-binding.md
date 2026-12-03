@@ -219,14 +219,17 @@ registered yet. The properties of the pieces that exist:
   and no window for the account to change between resolution and mint. `role` and
   `token_version` come from the row, never from the ID token, so an identity
   provider cannot assert its own privilege. Refusals still carry a bare code.
-- **A bound row may have no display name.** `display_name` is nullable while the
-  projection requires one and the BFF refuses to mint without it, so the exchange
-  substitutes the username - visible in the projection, not silent, and better
-  than refusing an account that exists over a cosmetic column. The password-login
-  path shares the nullable column and does **not** substitute: for a user with a
-  NULL display name, `/v1/auth/login` and `/v1/auth/me` raise a response-validation
-  error. That inconsistency is pre-existing, recorded here rather than fixed from
-  inside the exchange.
+- **A row without a display name is named by its username.** `display_name` is
+  nullable and the BFF refuses to mint a session without one, so the rule lives in
+  one builder, `backend_app/session_projection.py`, used by `/v1/auth/login`,
+  `/v1/auth/me` and the exchange. The three routes used to disagree: login passed
+  the raw serializer through and failed `AuthUserView` validation (a 500 on a valid
+  credential), `me` substituted an empty string (which validates but the BFF then
+  refuses), and only the exchange substituted the username. The username is
+  deterministic, unique and always present; a row that has none is refused rather
+  than projected. `tests/test_session_projection.py` pins the rule on the builder
+  and asserts login and me return the same projection; removing the fallback makes
+  six of those tests fail.
 - **Non-oracle is a property of the whole path.** The exchange endpoint is already
   non-oracle, but the callback decides what the browser learns. Binding refusals
   (`EXTERNAL_IDENTITY_UNBOUND`, inactive, unknown account) must collapse to one
