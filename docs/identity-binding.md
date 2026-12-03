@@ -194,20 +194,39 @@ database and adopts a legacy one without Alembic tracking.
 ## The OIDC login path
 
 The BFF half of the exchange is built so far; the routes are deliberately not
-registered yet. Three properties of the pieces that exist:
+registered yet. The properties of the pieces that exist:
 
 - **The transaction is sealed, not stored.** `oidc-transaction.ts` carries
   state, nonce and the RFC 7636 S256 verifier in one HMAC-signed cookie scoped to
-  `Path=/session/oidc`, `HttpOnly`, `SameSite=Lax`. `Lax` is required rather than
-  incidental: the IdP returns by top-level GET, and `Strict` would drop the cookie
-  on every login. The return path is normalized to a same-origin absolute path, so
-  `//host`, `/\host`, absolute URLs and control characters all collapse to `/`;
-  an open redirect on the login return path is the cheapest phish available.
+  `Path=/api/session/oidc`, `HttpOnly`, `SameSite=Lax`. The path is the public
+  one, not the BFF's `/session/oidc`: cookies live on the spa-web origin and the
+  browser only ever requests the passthroughs, so an internal path would be stored
+  and never sent. `Lax` is required rather than incidental: the IdP returns by
+  top-level GET, and `Strict` would drop the cookie on every login. The return
+  path is normalized to a same-origin absolute path after percent-decoding, so
+  `//host`, `/\host`, `/%2fevil`, absolute URLs and control characters all
+  collapse to `/`; an open redirect on the login return path is the cheapest phish
+  available. It is also sealed inside the signed payload, so a query parameter
+  cannot steer the callback.
 - **`email_verified` crosses the hop un-coerced.** The BFF forwards the claim
   exactly as the token asserted it, including its absence. A BFF that normalized
   `"true"` to `true`, or a missing claim to `true`, would defeat the backend gate
   before it ran. The client test pins this by asserting the raw string on the wire
   and that an absent claim produces no key at all.
+- **The exchange returns the `me` projection, not just an id.** The success payload
+  is `{"user": AuthUserView}` - the same shape `/v1/auth/me` serves - so the BFF
+  feeds it straight into `normalizeSessionUser` and the mint with no second lookup
+  and no window for the account to change between resolution and mint. `role` and
+  `token_version` come from the row, never from the ID token, so an identity
+  provider cannot assert its own privilege. Refusals still carry a bare code.
+- **A bound row may have no display name.** `display_name` is nullable while the
+  projection requires one and the BFF refuses to mint without it, so the exchange
+  substitutes the username - visible in the projection, not silent, and better
+  than refusing an account that exists over a cosmetic column. The password-login
+  path shares the nullable column and does **not** substitute: for a user with a
+  NULL display name, `/v1/auth/login` and `/v1/auth/me` raise a response-validation
+  error. That inconsistency is pre-existing, recorded here rather than fixed from
+  inside the exchange.
 - **Non-oracle is a property of the whole path.** The exchange endpoint is already
   non-oracle, but the callback decides what the browser learns. Binding refusals
   (`EXTERNAL_IDENTITY_UNBOUND`, inactive, unknown account) must collapse to one

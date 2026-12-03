@@ -7,6 +7,7 @@
  */
 
 import type { BffConfig } from "./config.js";
+import { normalizeSessionUser, type SessionUser } from "./session.js";
 import { buildBackendSecurityHeaders } from "./signing.js";
 
 export const IDENTITY_EXCHANGE_PATH = "/v1/internal/identity/exchange";
@@ -45,7 +46,7 @@ export async function exchangeVerifiedIdentity(
   config: BffConfig,
   input: { issuer: string; subject: string; emailVerified: unknown },
   fetchFn: typeof fetch = globalThis.fetch,
-): Promise<{ userId: number }> {
+): Promise<{ user: SessionUser }> {
   const method = "POST";
   const bodyBytes = new TextEncoder().encode(
     JSON.stringify({
@@ -106,12 +107,16 @@ export async function exchangeVerifiedIdentity(
     throw new IdentityExchangeUnavailableError(response.status);
   }
 
-  const userId =
+  const rawUser =
     payload && typeof payload === "object"
-      ? (payload as Record<string, unknown>).user_id
+      ? (payload as Record<string, unknown>).user
       : undefined;
-  if (typeof userId !== "number" || !Number.isFinite(userId) || userId <= 0) {
+  // The backend returns /v1/auth/me's projection, so the one normalizer that
+  // already guards the password-login path guards this one too. A projection this
+  // BFF cannot validate is a failure, not a partial session.
+  const user = normalizeSessionUser(rawUser);
+  if (!user) {
     throw new IdentityExchangeUnavailableError(response.status);
   }
-  return { userId };
+  return { user };
 }

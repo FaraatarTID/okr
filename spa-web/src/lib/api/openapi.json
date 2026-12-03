@@ -2147,14 +2147,14 @@
         "type": "object"
       },
       "InternalIdentityExchangeResponse": {
+        "description": "The bound account, in the same shape ``/v1/auth/me`` returns.\n\nReusing ``AuthUserView`` is deliberate: the BFF feeds this straight into its\nsession mint, so there is no second lookup, no parallel projection, and no\nwindow in which the account could change between resolution and mint. ``role``\nand ``token_version`` are the database row's values - never the ID token's - so\nan identity provider cannot assert its own privilege. The projection appears\nonly on success; refusals still carry a bare code.",
         "properties": {
-          "user_id": {
-            "title": "User Id",
-            "type": "integer"
+          "user": {
+            "$ref": "#/components/schemas/AuthUserView"
           }
         },
         "required": [
-          "user_id"
+          "user"
         ],
         "title": "InternalIdentityExchangeResponse",
         "type": "object"

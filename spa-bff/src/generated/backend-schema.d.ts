@@ -1618,10 +1618,19 @@ export interface components {
             /** Subject */
             subject: string;
         };
-        /** InternalIdentityExchangeResponse */
+        /**
+         * InternalIdentityExchangeResponse
+         * @description The bound account, in the same shape ``/v1/auth/me`` returns.
+         *
+         *     Reusing ``AuthUserView`` is deliberate: the BFF feeds this straight into its
+         *     session mint, so there is no second lookup, no parallel projection, and no
+         *     window in which the account could change between resolution and mint. ``role``
+         *     and ``token_version`` are the database row's values - never the ID token's - so
+         *     an identity provider cannot assert its own privilege. The projection appears
+         *     only on success; refusals still carry a bare code.
+         */
         InternalIdentityExchangeResponse: {
-            /** User Id */
-            user_id: number;
+            user: components["schemas"]["AuthUserView"];
         };
         /** InternalSessionRegisterRequest */
         InternalSessionRegisterRequest: {
