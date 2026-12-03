@@ -34,6 +34,12 @@ export interface BffOidcConfig {
   jwksUri: string;
   scope: string;
   transactionTtlSeconds: number;
+  /**
+   * Dedicated key for the encrypted login transaction. Not the session secret and
+   * not the client secret: the transaction carries the PKCE verifier, and rotating
+   * this key should invalidate only short-lived login attempts.
+   */
+  transactionKey: string;
 }
 
 export interface BffRateLimitConfig {
@@ -331,6 +337,7 @@ export function readOidcConfig(
   const authorizeEndpoint = String(env.OKR_OIDC_AUTHORIZE_ENDPOINT ?? "").trim();
   const tokenEndpoint = String(env.OKR_OIDC_TOKEN_ENDPOINT ?? "").trim();
   const jwksUri = String(env.OKR_OIDC_JWKS_URI ?? "").trim();
+  const transactionKey = String(env.OKR_OIDC_TRANSACTION_KEY ?? "").trim();
 
   const required = {
     issuer,
@@ -340,6 +347,7 @@ export function readOidcConfig(
     authorizeEndpoint,
     tokenEndpoint,
     jwksUri,
+    transactionKey,
   };
   const configured = Object.values(required).filter(Boolean).length;
   if (configured === 0) {
@@ -369,6 +377,7 @@ export function readOidcConfig(
       DEFAULT_OIDC_TRANSACTION_TTL_SECONDS,
       "OKR_OIDC_TRANSACTION_TTL_SECONDS",
     ),
+    transactionKey,
   };
 }
 

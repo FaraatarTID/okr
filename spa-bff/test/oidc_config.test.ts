@@ -10,6 +10,7 @@ const COMPLETE_OIDC = {
   OKR_OIDC_AUTHORIZE_ENDPOINT: "https://idp.example.com/realms/okr/protocol/openid-connect/auth",
   OKR_OIDC_TOKEN_ENDPOINT: "https://idp.example.com/realms/okr/protocol/openid-connect/token",
   OKR_OIDC_JWKS_URI: "https://idp.example.com/realms/okr/protocol/openid-connect/certs",
+  OKR_OIDC_TRANSACTION_KEY: "a-dedicated-transaction-encryption-key",
 };
 
 describe("oidc config", () => {

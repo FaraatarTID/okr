@@ -11,14 +11,14 @@ import {
   sealOidcTransaction,
 } from "../src/oidc-transaction.js";
 
-const SECRET = "test-transaction-secret";
+const KEY = "test-transaction-key";
 
 function sealed(overrides: { returnTo?: string } = {}, nowEpochSeconds = 1_700_000_000) {
   const transaction = createOidcTransaction(overrides);
   return {
     transaction,
     value: sealOidcTransaction(transaction, {
-      secret: SECRET,
+      transactionKey: KEY,
       nowEpochSeconds,
       ttlSeconds: 600,
     }),
@@ -30,12 +30,44 @@ describe("oidc transaction", () => {
     const { transaction, value } = sealed({ returnTo: "/goals?tab=week" });
 
     const opened = openOidcTransaction(value, {
-      secret: SECRET,
+      transactionKey: KEY,
       nowEpochSeconds: 1_700_000_010,
     });
 
     expect(opened).toEqual(transaction);
     expect(opened.returnTo).toBe("/goals?tab=week");
+  });
+
+  it("does not expose the PKCE verifier in the cookie value", () => {
+    const { transaction, value } = sealed();
+
+    // The D2 edge case is that a stolen cookie must not yield the verifier, and
+    // signing alone did not satisfy it: the payload was readable base64.
+    expect(value).not.toContain(transaction.codeVerifier);
+    expect(value).not.toContain("codeVerifier");
+    const ciphertext = value.split(".")[2];
+    const readable = Buffer.from(
+      ciphertext.replace(/-/g, "+").replace(/_/g, "/"),
+      "base64",
+    ).toString("utf-8");
+    expect(readable).not.toContain(transaction.codeVerifier);
+    expect(readable).not.toContain("state");
+  });
+
+  it("uses a fresh nonce per seal, so two cookies differ but open alike", () => {
+    const transaction = createOidcTransaction();
+    const options = { transactionKey: KEY, nowEpochSeconds: 1_700_000_000, ttlSeconds: 600 };
+    const first = sealOidcTransaction(transaction, options);
+    const second = sealOidcTransaction(transaction, options);
+
+    expect(first).not.toBe(second);
+    expect(first.split(".")[1]).not.toBe(second.split(".")[1]);
+    expect(
+      openOidcTransaction(first, { transactionKey: KEY, nowEpochSeconds: 1_700_000_001 }),
+    ).toEqual(transaction);
+    expect(
+      openOidcTransaction(second, { transactionKey: KEY, nowEpochSeconds: 1_700_000_001 }),
+    ).toEqual(transaction);
   });
 
   it("derives the S256 challenge from the RFC 7636 test vector", () => {
@@ -44,38 +76,37 @@ describe("oidc transaction", () => {
     ).toBe("E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM");
   });
 
-  it("rejects a payload whose signature was swapped for another transaction's", () => {
-    const first = sealed();
-    const second = sealed();
-    const firstPayload = first.value.slice(0, first.value.lastIndexOf("."));
-    const secondSignature = second.value.slice(second.value.lastIndexOf(".") + 1);
-
-    expect(() =>
-      openOidcTransaction(`${firstPayload}.${secondSignature}`, { secret: SECRET }),
-    ).toThrow(OidcTransactionError);
-  });
-
-  it("rejects a transaction sealed with a different secret", () => {
+  it("rejects a transaction sealed with a different key", () => {
     const other = sealOidcTransaction(createOidcTransaction(), {
-      secret: "a-different-secret",
+      transactionKey: "a-different-key",
       ttlSeconds: 600,
     });
 
-    expect(() => openOidcTransaction(other, { secret: SECRET })).toThrow(
+    expect(() => openOidcTransaction(other, { transactionKey: KEY })).toThrow(
       /OIDC_TRANSACTION_INVALID/,
     );
   });
 
-  it("binds returnTo into the signature, so a query param cannot steer the callback", () => {
-    const { value } = sealed({ returnTo: "/goals" });
-    const [payloadB64, signature] = value.split(".");
-    const payload = JSON.parse(
-      Buffer.from(payloadB64.replace(/-/g, "+").replace(/_/g, "/"), "base64").toString("utf-8"),
-    ) as Record<string, unknown>;
-    payload.returnTo = "//evil.example";
-    const forged = Buffer.from(JSON.stringify(payload), "utf-8").toString("base64url");
+  it("fails closed when the ciphertext is tampered with", () => {
+    const { value } = sealed();
+    const parts = value.split(".");
+    const bytes = Buffer.from(parts[2].replace(/-/g, "+").replace(/_/g, "/"), "base64");
+    bytes[0] = bytes[0] ^ 0xff;
+    parts[2] = bytes.toString("base64url");
 
-    expect(() => openOidcTransaction(`${forged}.${signature}`, { secret: SECRET })).toThrow(
+    expect(() => openOidcTransaction(parts.join("."), { transactionKey: KEY })).toThrow(
+      /OIDC_TRANSACTION_INVALID/,
+    );
+  });
+
+  it("fails closed when the authentication tag is tampered with", () => {
+    const { value } = sealed();
+    const parts = value.split(".");
+    const tag = Buffer.from(parts[3].replace(/-/g, "+").replace(/_/g, "/"), "base64");
+    tag[0] = tag[0] ^ 0xff;
+    parts[3] = tag.toString("base64url");
+
+    expect(() => openOidcTransaction(parts.join("."), { transactionKey: KEY })).toThrow(
       /OIDC_TRANSACTION_INVALID/,
     );
   });
@@ -84,18 +115,27 @@ describe("oidc transaction", () => {
     const { value } = sealed();
 
     expect(() =>
-      openOidcTransaction(value, { secret: SECRET, nowEpochSeconds: 1_700_000_601 }),
+      openOidcTransaction(value, { transactionKey: KEY, nowEpochSeconds: 1_700_000_601 }),
     ).toThrow(/OIDC_TRANSACTION_EXPIRED/);
   });
 
-  it.each([[""], ["no-separator"], ["."], ["payload."]])(
+  it.each([[""], ["no-separator"], ["v1.only.three"], ["v2.a.b.c"], ["v1.a.b.c"]])(
     "rejects the malformed cookie %p",
     (value) => {
-      expect(() => openOidcTransaction(value, { secret: SECRET })).toThrow(
+      expect(() => openOidcTransaction(value, { transactionKey: KEY })).toThrow(
         OidcTransactionError,
       );
     },
   );
+
+  it("refuses to seal without a configured key", () => {
+    expect(() =>
+      sealOidcTransaction(createOidcTransaction(), {
+        transactionKey: "",
+        ttlSeconds: 600,
+      }),
+    ).toThrow(OidcTransactionError);
+  });
 
   it("does not reuse state, nonce or verifier between logins", () => {
     const first = createOidcTransaction();
@@ -125,8 +165,6 @@ describe("return path", () => {
     ["https://evil.example/login", "absolute URL"],
     ["javascript:alert(1)", "script URL"],
     ["/goals\u0000", "control character"],
-    // The literal string starts with a single slash and passes a naive check;
-    // the decoded value is protocol-relative, which is what the browser follows.
     ["/%2fevil.example", "encoded second slash"],
     ["/%5Cevil.example", "encoded backslash"],
     ["/goals%zz", "invalid percent-encoding"],
@@ -136,6 +174,15 @@ describe("return path", () => {
 
   it("keeps an encoded same-origin path byte-identical", () => {
     expect(normalizeReturnTo("/goals%20a?tab=x")).toBe("/goals%20a?tab=x");
+  });
+
+  it("keeps returnTo inside the ciphertext, so a query param cannot steer it", () => {
+    const { value } = sealed({ returnTo: "/goals" });
+
+    // The payload is encrypted and authenticated, so there is no readable field to
+    // edit: any change to the body fails the tag. The forged-cookie attempt is the
+    // tamper test above; this asserts the value never appears in the open.
+    expect(value).not.toContain("/goals");
   });
 });
 

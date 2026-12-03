@@ -196,18 +196,36 @@ database and adopts a legacy one without Alembic tracking.
 The BFF half of the exchange is built so far; the routes are deliberately not
 registered yet. The properties of the pieces that exist:
 
-- **The transaction is sealed, not stored.** `oidc-transaction.ts` carries
-  state, nonce and the RFC 7636 S256 verifier in one HMAC-signed cookie scoped to
-  `Path=/api/session/oidc`, `HttpOnly`, `SameSite=Lax`. The path is the public
-  one, not the BFF's `/session/oidc`: cookies live on the spa-web origin and the
-  browser only ever requests the passthroughs, so an internal path would be stored
-  and never sent. `Lax` is required rather than incidental: the IdP returns by
-  top-level GET, and `Strict` would drop the cookie on every login. The return
-  path is normalized to a same-origin absolute path after percent-decoding, so
-  `//host`, `/\host`, `/%2fevil`, absolute URLs and control characters all
+- **The transaction is encrypted, not merely signed.** `oidc-transaction.ts`
+  carries state, nonce and the RFC 7636 S256 verifier in one AES-256-GCM cookie
+  scoped to `Path=/api/session/oidc`, `HttpOnly`, `SameSite=Lax`. Signing alone did
+  not meet the D2 edge case: an HMAC proves the payload was not edited but leaves
+  it readable, so a stolen cookie yielded the verifier. Now a fresh random 96-bit
+  nonce is generated per seal (GCM fails catastrophically on reuse), the purpose is
+  bound as AAD, the tag replaces the HMAC, and bad tag, wrong key or truncation all
+  throw one `OIDC_TRANSACTION_INVALID` so the caller fails closed and clears the
+  cookie. The key is dedicated (`OKR_OIDC_TRANSACTION_KEY`), never the session or
+  client secret, so rotation invalidates only short-lived login attempts. The path
+  is the public one, not the BFF's `/session/oidc`: cookies live on the spa-web
+  origin and the browser only ever requests the passthroughs, so an internal path
+  would be stored and never sent. `Lax` is required rather than incidental: the IdP
+  returns by top-level GET, and `Strict` would drop the cookie on every login. The
+  return path is normalized to a same-origin absolute path after percent-decoding,
+  so `//host`, `/\host`, `/%2fevil`, absolute URLs and control characters all
   collapse to `/`; an open redirect on the login return path is the cheapest phish
-  available. It is also sealed inside the signed payload, so a query parameter
-  cannot steer the callback.
+  available. It is also inside the ciphertext, so a query parameter cannot steer
+  the callback.
+- **The callback is cross-site by protocol, and is exempt from origin rejection.**
+  That is the third member of this family, after `SameSite=Lax` and the public
+  cookie path. The IdP's redirect back is a cross-site top-level GET, so
+  `Sec-Fetch-Site: cross-site` arrives on a legitimate login; wiring the D4 origin
+  guard onto `/api/session/oidc/callback` would break every login. Origin rejection
+  applies to `/api/session/oidc/authorize` (same-origin initiation from the SPA) and
+  to login and logout. The callback's CSRF defence is the single-use `state` bound
+  to the transaction cookie: a forged callback fails because the query `state` does
+  not match the cookie's, or there is no cookie at all. The acceptance test is that
+  a cross-site GET with a valid `state` succeeds while a mismatched or absent
+  `state` fails closed.
 - **`email_verified` crosses the hop un-coerced.** The BFF forwards the claim
   exactly as the token asserted it, including its absence. A BFF that normalized
   `"true"` to `true`, or a missing claim to `true`, would defeat the backend gate
