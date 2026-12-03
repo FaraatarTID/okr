@@ -273,3 +273,22 @@ mechanism rather than the outcome:
    browser failure with the distinct code in the log, and the claim refusal stays
    specific and actionable. Collapse tested without its exception would let the
    actionable "verify your email" path be swallowed by the generic one.
+
+Two composition points the routes must also be tested on, because the unit proofs
+do not reach them:
+
+- **The verifier is in front of claim trust, and the test proves it by end-to-end
+  rejection.** The D1 verifier's own tests prove the verifier works; they do not
+  prove the callback calls it. "Imported" is not "invoked". A callback driven with
+  a bad-signature ID token, an `alg: none` token and an HS* token must fail the
+  whole path closed - that is what places the verifier before the claims rather
+  than beside them.
+- **The logout CSRF gate needs its client half in the same change.** A BFF that
+  requires `X-XSRF-TOKEN` on `/session/logout` while the SPA client does not send it
+  fails logout for every user; the backend-proxy calls already send it, and the
+  session-logout client call must be updated in the same PR. A gate whose client
+  half is missing is an outage, not a control.
+- **Dark now means config-gated, not unregistered.** The guardrail moved when the
+  routes landed: with `config.oidc` unset, `/api/session/oidc/*` must report
+  disabled rather than present a login surface. The all-or-nothing config is the
+  exposure boundary, so it is the thing the test pins.
