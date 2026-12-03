@@ -19,7 +19,7 @@
     "check:gen:api": "node scripts/check-generated-api.mjs"
   },
   "devDependencies": {
-    "@types/node": "24.10.13",
+    "@types/node": "26.6.11",
     "openapi-typescript": "7.13.0",
     "tsx": "4.22.4",
     "typescript": "5.9.3",
