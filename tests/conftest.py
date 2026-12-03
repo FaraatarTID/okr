@@ -12,6 +12,10 @@ os.environ["OKR_BACKEND_API_URL"] = ""
 os.environ["OKR_BACKEND_ENFORCE_REQUEST_SIGNING"] = "false"
 os.environ["OKR_BACKEND_ENFORCE_TOKEN"] = "false"
 os.environ["OKR_DATA_ACCESS_MODE"] = "database"
+# Declare the test garden explicitly. Runtime checks now fail closed - anything that
+# is not an explicit development-ish name is treated as production - so the suite
+# says what it is instead of inheriting a permissive default.
+os.environ["OKR_ENV"] = "test"
 os.environ["OKR_ENFORCE_STRONG_PASSWORD_POLICY"] = "false"
 os.environ["OKR_STRICT_RUNTIME_PREFLIGHT"] = "false"
 os.environ["ALLOW_EXTERNAL_AI"] = "false"

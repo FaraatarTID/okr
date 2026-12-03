@@ -8,6 +8,23 @@ Overview
 
 - The app reads configuration from environment variables.
 
+Runtime environment
+
+- `OKR_ENV` (alias `OKR_RUNTIME_ENV`) declares what the runtime is. It fails closed:
+  only an explicit development name opts into relaxed behaviour.
+  - Relaxed: `development`, `dev`, `local`, `test`, `testing`.
+  - Everything else - unset, empty, `staging`, `prd`, `prerelease`, or anything
+    unrecognised - is treated as **production**.
+- In production the bootstrap administrator password is mandatory and must satisfy the
+  strong password policy (`OKR_BOOTSTRAP_ADMIN_PASSWORD`); a placeholder or a weak value
+  stops startup rather than falling back. The relaxed path, where the fallback `admin`
+  exists, is reachable only through one of the development names above.
+- `OKR_DEPLOYMENT_PROFILE=single_tenant_saas`, `saas` or `control_plane`, and
+  `OKR_SAAS_MODE=true`, are production regardless of `OKR_ENV`: a customer-facing install
+  must not be weaker than production because of an environment label.
+- `OKR_ENFORCE_STRONG_PASSWORD_POLICY` defaults to the answer of that same question, so it
+  is `true` in production and must be set explicitly to relax it.
+
 Database
 
 - Environment variables:

@@ -5,24 +5,54 @@ from __future__ import annotations
 import os
 from typing import Optional
 
-from src.config_runtime import get_bool_config
+from src.config_runtime import get_bool_config, get_config_value
 
 
-_PRODUCTION_ENV_NAMES = {"prod", "production"}
+# Environments that opt in to relaxed behaviour. Everything else - an unknown name,
+# a misspelling, or an unset variable in a container - is treated as production.
+_DEVELOPMENT_ENV_NAMES = {"development", "dev", "local", "test", "testing"}
+
+# Customer-facing deployment profiles. The profile wins over the environment name,
+# because a single-tenant install is production even when it was labelled otherwise.
+_STRICT_DEPLOYMENT_PROFILES = {"single_tenant_saas", "saas", "control_plane"}
+
+_DEFAULT_ENV_NAME = "production"
 _STRONG_PASSWORD_MIN_LENGTH = 12
+
+
+def deployment_profile_name() -> str:
+    return str(get_config_value("OKR_DEPLOYMENT_PROFILE", "")).strip().lower()
 
 
 def runtime_env_name() -> str:
     return (
-        str(os.getenv("OKR_ENV", os.getenv("OKR_RUNTIME_ENV", "development")))
+        str(os.getenv("OKR_ENV", os.getenv("OKR_RUNTIME_ENV", _DEFAULT_ENV_NAME)))
         .strip()
         .lower()
-        or "development"
+        or _DEFAULT_ENV_NAME
     )
 
 
 def is_production_runtime() -> bool:
-    return runtime_env_name() in _PRODUCTION_ENV_NAMES
+    """True unless the runtime explicitly declared a development environment.
+
+    This fails closed on purpose. The previous rule named the production
+    environments and treated everything else as development, so an unset `OKR_ENV`
+    in a container - the compose default is `OKR_ENV=${OKR_ENV:-}` - and any
+    unrecognised label such as `staging`, `prd` or `prerelease` silently got the
+    bootstrap administrator password `admin` and no password policy at all.
+
+    Now the relaxed path has to be asked for by name: `OKR_ENV=development`,
+    `dev`, `local`, `test` or `testing`. A customer-facing deployment profile or
+    `OKR_SAAS_MODE=true` overrides even that, so a single-tenant install cannot be
+    weaker than a production one by choosing an environment label.
+    """
+
+    if deployment_profile_name() in _STRICT_DEPLOYMENT_PROFILES:
+        return True
+    if get_bool_config("OKR_SAAS_MODE", False):
+        return True
+    return runtime_env_name() not in _DEVELOPMENT_ENV_NAMES
 
 
 def strong_password_requirements_met(password: str) -> bool:

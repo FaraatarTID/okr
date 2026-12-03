@@ -29,7 +29,7 @@ services:
       - OKR_DATABASE_URL=${OKR_DATABASE_URL-postgresql+psycopg://okr:okr_dev_password@postgres:5432/okr}
       - OKR_DATA_ACCESS_MODE=${OKR_DATA_ACCESS_MODE-database}
       - OKR_DEV_DISPOSABLE=${OKR_DEV_DISPOSABLE:-}
-      - OKR_ENV=${OKR_ENV:-}
+      - OKR_ENV=${OKR_ENV:-production}
       - OKR_ALLOW_NON_SUPABASE_DB=${OKR_ALLOW_NON_SUPABASE_DB:-false}
       - OKR_DEPLOYMENT_PROFILE=${OKR_DEPLOYMENT_PROFILE-on_premise}
       - OKR_RELEASE_VERSION=${OKR_RELEASE_VERSION:-local}
@@ -89,7 +89,7 @@ services:
       - OKR_DATABASE_URL=${OKR_DATABASE_URL-postgresql+psycopg://okr:okr_dev_password@postgres:5432/okr}
       - OKR_DATA_ACCESS_MODE=${OKR_DATA_ACCESS_MODE-database}
       - OKR_DEV_DISPOSABLE=${OKR_DEV_DISPOSABLE:-}
-      - OKR_ENV=${OKR_ENV:-}
+      - OKR_ENV=${OKR_ENV:-production}
       - OKR_ALLOW_NON_SUPABASE_DB=${OKR_ALLOW_NON_SUPABASE_DB:-false}
       - OKR_DEPLOYMENT_PROFILE=${OKR_DEPLOYMENT_PROFILE-on_premise}
       - OKR_RELEASE_VERSION=${OKR_RELEASE_VERSION:-local}
