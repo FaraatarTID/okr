@@ -17,6 +17,23 @@ export interface BffConfig {
    * caller that builds a config by hand gets `DEFAULT_RATE_LIMIT`. See `rate-limit.ts`.
    */
   rateLimit?: BffRateLimitConfig;
+  /**
+   * OIDC login, landed dark: absent unless every required value is configured, so the
+   * routes answer 404 instead of half-working. See `oidc-routes.ts`.
+   */
+  oidc?: BffOidcConfig;
+}
+
+export interface BffOidcConfig {
+  issuer: string;
+  clientId: string;
+  clientSecret: string;
+  redirectUri: string;
+  authorizeEndpoint: string;
+  tokenEndpoint: string;
+  jwksUri: string;
+  scope: string;
+  transactionTtlSeconds: number;
 }
 
 export interface BffRateLimitConfig {
@@ -44,6 +61,8 @@ const DEFAULT_HOST = "0.0.0.0";
 const DEFAULT_PORT = 3001;
 const DEFAULT_TIMEOUT_MS = 20_000;
 const DEFAULT_SESSION_TTL_SECONDS = 28_800;
+const DEFAULT_OIDC_TRANSACTION_TTL_SECONDS = 600;
+const DEFAULT_OIDC_SCOPE = "openid email profile";
 const PRODUCTION_ENVS = new Set(["prod", "production"]);
 
 const INSECURE_BACKEND_VALUES = new Set([
@@ -294,6 +313,65 @@ function normalizeBackendUrl(raw: string): string {
   return normalized;
 }
 
+/**
+ * OIDC settings, all-or-nothing.
+ *
+ * A partially configured deployment is a startup error rather than a route that
+ * half-works: an authorize endpoint without a verifier would expose a login that
+ * cannot check the token it receives, which is the failure mode this slice exists
+ * to prevent. With nothing configured the routes stay 404 and OIDC is simply off.
+ */
+export function readOidcConfig(
+  env: NodeJS.ProcessEnv = process.env,
+): BffOidcConfig | undefined {
+  const issuer = String(env.OKR_OIDC_ISSUER ?? "").trim();
+  const clientId = String(env.OKR_OIDC_CLIENT_ID ?? "").trim();
+  const clientSecret = String(env.OKR_OIDC_CLIENT_SECRET ?? "").trim();
+  const redirectUri = String(env.OKR_OIDC_REDIRECT_URI ?? "").trim();
+  const authorizeEndpoint = String(env.OKR_OIDC_AUTHORIZE_ENDPOINT ?? "").trim();
+  const tokenEndpoint = String(env.OKR_OIDC_TOKEN_ENDPOINT ?? "").trim();
+  const jwksUri = String(env.OKR_OIDC_JWKS_URI ?? "").trim();
+
+  const required = {
+    issuer,
+    clientId,
+    clientSecret,
+    redirectUri,
+    authorizeEndpoint,
+    tokenEndpoint,
+    jwksUri,
+  };
+  const configured = Object.values(required).filter(Boolean).length;
+  if (configured === 0) {
+    return undefined;
+  }
+  const missing = Object.entries(required)
+    .filter(([, value]) => !value)
+    .map(([key]) => `OKR_OIDC_${key.replace(/[A-Z]/g, (char) => `_${char}`).toUpperCase()}`);
+  if (missing.length > 0) {
+    throw new Error(
+      `OIDC is partially configured; missing ${missing.join(", ")}. ` +
+        "Set every OKR_OIDC_* value or none of them.",
+    );
+  }
+
+  return {
+    issuer,
+    clientId,
+    clientSecret,
+    redirectUri,
+    authorizeEndpoint,
+    tokenEndpoint,
+    jwksUri,
+    scope: String(env.OKR_OIDC_SCOPE ?? DEFAULT_OIDC_SCOPE).trim() || DEFAULT_OIDC_SCOPE,
+    transactionTtlSeconds: parsePositiveInt(
+      env.OKR_OIDC_TRANSACTION_TTL_SECONDS,
+      DEFAULT_OIDC_TRANSACTION_TTL_SECONDS,
+      "OKR_OIDC_TRANSACTION_TTL_SECONDS",
+    ),
+  };
+}
+
 export function readConfig(env: NodeJS.ProcessEnv = process.env): BffConfig {
   const backendApiUrl = normalizeBackendUrl(requireNonEmpty(env.OKR_BACKEND_API_URL, "OKR_BACKEND_API_URL"));
   const backendServiceToken = requireNonEmpty(
@@ -345,6 +423,7 @@ export function readConfig(env: NodeJS.ProcessEnv = process.env): BffConfig {
         "BFF_RATE_LIMIT_MAX_KEYS",
       ),
     },
+    oidc: readOidcConfig(env),
   };
 
   validateProductionConfig(config, env);
