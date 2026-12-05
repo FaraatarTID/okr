@@ -29,6 +29,13 @@ Runtime environment
 - `OKR_ENFORCE_STRONG_PASSWORD_POLICY` defaults to the answer of that same question, so it
   is `true` in production and must be set explicitly to relax it.
 
+- Precedence is deliberate: `OKR_ENV` then `OKR_RUNTIME_ENV`, then `NODE_ENV`. An explicit
+  `OKR_ENV=development` therefore beats `NODE_ENV=production`; the deployment profile and
+  `OKR_SAAS_MODE` still override both. `tests/fixtures/runtime_env_verdicts.json` records
+  every combination, and both the Python and BFF suites read it.
+- `OKR_DEPLOYMENT_PROFILE=on_premise` is **not** forced to production. A single-host
+  compose install is production only because `OKR_ENV` is unset; declaring
+  `OKR_ENV=development` is the opt-out for a disposable local stack.
 - Existing installs: an `admin` row whose stored password is one of the historical
   placeholders, or the old fallback `admin`, is rewritten to the configured bootstrap
   password at startup and flagged `must_change_password`. The flag alone was advisory,

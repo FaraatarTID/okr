@@ -640,6 +640,9 @@ jobs:
       - name: Workflow security gate (zizmor)
         run: uv run --with "zizmor==1.33.1" zizmor .github/workflows/ --offline
 
+      - name: Runtime Environment Reader Gate
+        run: python scripts/check_runtime_env_readers.py
+
   deployment-topology-quality:
     name: Deployment topology quality
     runs-on: ubuntu-latest
