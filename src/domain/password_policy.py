@@ -38,7 +38,14 @@ def resolve_runtime_environment() -> str:
     primary = _environment_value("OKR_ENV")
     alias = _environment_value("OKR_RUNTIME_ENV")
     if primary and alias and primary != alias:
-        return _DEFAULT_ENV_NAME
+        # Two names disagreeing fails closed only when they disagree about what the
+        # runtime is. "test" and "dev" are both development, so picking either is
+        # safe; development against production is the pair that cannot be guessed.
+        if is_development_environment_name(primary) != is_development_environment_name(
+            alias
+        ):
+            return _DEFAULT_ENV_NAME
+        return primary
     for candidate in (primary, alias, _environment_value("NODE_ENV")):
         if candidate:
             return candidate

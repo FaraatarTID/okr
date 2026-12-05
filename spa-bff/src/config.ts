@@ -81,7 +81,13 @@ function resolveRuntimeEnvironment(env: NodeJS.ProcessEnv): string {
   const alias = String(env.OKR_RUNTIME_ENV ?? "").trim().toLowerCase();
   // Two names disagreeing is a misconfiguration, so the strict reading wins.
   if (primary && alias && primary !== alias) {
-    return "production";
+    // Fail closed only when the names disagree about what the runtime is: "test" and
+    // "dev" are both development, so either is safe; development against production
+    // is the pair that cannot be guessed.
+    if (DEVELOPMENT_ENVS.has(primary) !== DEVELOPMENT_ENVS.has(alias)) {
+      return "production";
+    }
+    return primary;
   }
   return (
     primary || alias || String(env.NODE_ENV ?? "").trim().toLowerCase() || "production"

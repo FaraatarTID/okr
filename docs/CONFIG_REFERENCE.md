@@ -13,6 +13,10 @@ Runtime environment
 - `OKR_ENV` (alias `OKR_RUNTIME_ENV`) declares what the runtime is. It fails closed:
   only an explicit development name opts into relaxed behaviour.
   - Relaxed: `development`, `dev`, `local`, `test`, `testing`.
+- `OKR_ENV` and its alias `OKR_RUNTIME_ENV` are compared by what they mean, not by
+  spelling: `test` alongside `dev` is not a conflict, because both are development.
+  A pair that disagrees about the verdict - one development name and one anything
+  else - resolves to production.
   - Everything else - unset, empty, `staging`, `prd`, `prerelease`, or anything
     unrecognised - is treated as **production**.
 - In production the bootstrap administrator password is mandatory and must satisfy the

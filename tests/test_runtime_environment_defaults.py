@@ -220,3 +220,20 @@ def test_the_startup_error_names_the_missing_variable_and_the_escape_hatch(
         resolve_bootstrap_admin_password_from_crud(crud_module=crud_module)
     assert "OKR_BOOTSTRAP_ADMIN_PASSWORD" in str(placeholder.value)
     assert "OKR_ENV=development" in str(placeholder.value)
+
+
+def test_two_development_names_are_not_a_conflict(clean_environment):
+    # CI exports OKR_RUNTIME_ENV=dev; the suite exports OKR_ENV=test. Both say the same
+    # thing about the runtime, so the pair is not ambiguous.
+    clean_environment.setenv("OKR_ENV", "test")
+    clean_environment.setenv("OKR_RUNTIME_ENV", "dev")
+
+    assert runtime_env_name() == "test"
+    assert is_production_runtime() is False
+
+
+def test_a_development_against_production_pair_still_fails_closed(clean_environment):
+    clean_environment.setenv("OKR_ENV", "test")
+    clean_environment.setenv("OKR_RUNTIME_ENV", "staging")
+
+    assert is_production_runtime() is True
