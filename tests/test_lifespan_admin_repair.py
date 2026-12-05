@@ -10,6 +10,8 @@ state; the repair itself runs for real against the isolated database.
 
 from __future__ import annotations
 
+import json
+
 from fastapi.testclient import TestClient
 
 
@@ -40,6 +42,17 @@ def test_the_lifespan_repairs_a_placeholder_admin(isolated_db, monkeypatch):
         )
         session.commit()
 
+    from src import crud
+
+    captured: list[dict] = []
+    original_audit_log = crud.audit_log
+
+    def _capture(*args, **kwargs):
+        captured.append({"args": args, "kwargs": kwargs})
+        return original_audit_log(*args, **kwargs)
+
+    monkeypatch.setattr(crud, "audit_log", _capture)
+
     import backend_app.main as backend_main
 
     monkeypatch.setattr(backend_main, "init_database", lambda: None, raising=True)
@@ -58,3 +71,72 @@ def test_the_lifespan_repairs_a_placeholder_admin(isolated_db, monkeypatch):
         )
         assert admin.must_change_password is True
         assert admin.token_version == 2
+
+
+def test_the_repair_audit_event_names_the_user_and_carries_no_secret(
+    isolated_db, monkeypatch
+):
+    """Operators have to be able to see the repair happened, and to whom."""
+
+    from src.crud import (
+        User,
+        UserRole,
+        get_session_context,
+        hash_password,
+    )
+
+    monkeypatch.setenv("OKR_ENV", "test")
+    monkeypatch.delenv("OKR_RUNTIME_ENV", raising=False)
+    password = "ConfiguredAdminPassword!2026"
+    monkeypatch.setenv("OKR_BOOTSTRAP_ADMIN_PASSWORD", password)
+
+    with get_session_context() as session:
+        session.add(
+            User(
+                username="admin",
+                password_hash=hash_password("admin"),
+                must_change_password=False,
+                password_changed_at=None,
+                display_name="Administrator",
+                role=UserRole.ADMIN,
+            )
+        )
+        session.commit()
+
+    from src import crud
+
+    captured: list[dict] = []
+    original_audit_log = crud.audit_log
+
+    def _capture(*args, **kwargs):
+        captured.append({"args": args, "kwargs": kwargs})
+        return original_audit_log(*args, **kwargs)
+
+    monkeypatch.setattr(crud, "audit_log", _capture)
+
+    import backend_app.main as backend_main
+
+    monkeypatch.setattr(backend_main, "init_database", lambda: None, raising=True)
+    monkeypatch.setattr(
+        backend_main, "validate_runtime_preflight", lambda: None, raising=True
+    )
+
+    with TestClient(backend_main.create_app()):
+        pass
+
+    repairs = [
+        call
+        for call in captured
+        if (call["kwargs"].get("details") or {}).get(
+            "placeholder_bootstrap_password_reset"
+        )
+    ]
+    assert repairs, "expected a placeholder_bootstrap_password_reset audit event"
+
+    details = repairs[0]["kwargs"]["details"]
+    assert isinstance(details.get("user_id"), int)
+
+    serialized = json.dumps(details)
+    assert password not in serialized
+    assert "$2b$" not in serialized
+    assert "password_hash" not in serialized

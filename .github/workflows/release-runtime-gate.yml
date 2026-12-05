@@ -36,6 +36,33 @@ jobs:
 
           printf "%s" "${OKR_RUNTIME_ENV_DOTENV}" > /tmp/okr-runtime-gate/runtime.env
 
+      - name: Setup Python dependencies
+        uses: ./.github/actions/setup-python-dependencies
+
+      # A release gate has no reason to run relaxed, and the secret is unreadable in
+      # review. This asserts the rule's verdict without printing any value. Parsed with
+      # the standard library rather than dotenv so the assertion cannot be skipped for a
+      # missing helper.
+      - name: Assert release runtime resolves to production
+        run: |
+          python - <<'PY'
+          import os
+          from pathlib import Path
+
+          from src.domain.password_policy import is_production_runtime
+
+          for raw in Path("/tmp/okr-runtime-gate/runtime.env").read_text().splitlines():
+              line = raw.strip()
+              if not line or line.startswith("#") or "=" not in line:
+                  continue
+              key, value = line.split("=", 1)
+              os.environ[key.strip()] = value.strip().strip("\"'")
+
+          verdict = "production" if is_production_runtime() else "development"
+          print(f"release runtime verdict: {verdict}")
+          raise SystemExit(0 if verdict == "production" else 1)
+          PY
+
       - name: Runtime Deploy Config Gate
         run: |
           python scripts/check_deploy_config.py \

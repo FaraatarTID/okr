@@ -80,3 +80,8 @@ The repository evidence gate is already satisfied. Fresh validation command outp
 - Topology review complete
 
 This is the final operational slice before release signoff.
+Security change: runtime environment
+
+An unset, empty or unrecognised `OKR_ENV` is now treated as production, as is any `single_tenant_saas` / `saas` / `control_plane` profile or `OKR_SAAS_MODE=true`. Deployments labelled `staging`, `qa`, `prerelease` or similar will stop at startup until `OKR_BOOTSTRAP_ADMIN_PASSWORD` is set to a strong value. Local and disposable stacks must declare `OKR_ENV=development` (or `dev`, `local`, `test`).
+
+On startup, an existing administrator account still using a placeholder or the legacy default password is rewritten to the configured bootstrap password, flagged `must_change_password`, and has its sessions revoked through `token_version`.
