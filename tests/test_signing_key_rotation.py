@@ -19,6 +19,8 @@ from types import SimpleNamespace
 
 from fastapi.testclient import TestClient
 
+from src.utils.crypto_utils import canonical_query_string
+
 _CURRENT_SECRET = "current-signing-secret-0123456789abcdef"
 _PREVIOUS_SECRET = "previous-signing-secret-fedcba9876543210"
 _SESSION_ID = "signing-key-rotation-session"
@@ -33,12 +35,14 @@ def _sign_request(
     timestamp: str,
     nonce: str,
     body: bytes,
+    query: str = "",
 ) -> str:
     body_digest = hashlib.sha256(body or b"").hexdigest()
     payload = "\n".join(
         [
             method.upper(),
             path,
+            f"query:{canonical_query_string(query).encode().hex()}",
             timestamp,
             nonce,
             body_digest,

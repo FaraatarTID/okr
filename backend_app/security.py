@@ -30,6 +30,7 @@ def _expected_signature(
     nonce: str,
     body: bytes,
     secret: str,
+    query: str = "",
     session_id: str | None = None,
     session_actor: str | None = None,
 ) -> str:
@@ -39,6 +40,7 @@ def _expected_signature(
         timestamp=timestamp,
         nonce=nonce,
         body_digest=body_digest_hex(body),
+        query=query,
         session_id=session_id,
         session_actor=session_actor,
     )
@@ -126,6 +128,7 @@ async def _verify_request_signature(
         expected = _expected_signature(
             method=request.method,
             path=str(request.url.path or "/"),
+            query=str(request.url.query or ""),
             timestamp=timestamp_raw,
             nonce=nonce,
             body=body,

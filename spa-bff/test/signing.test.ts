@@ -16,7 +16,7 @@ describe("signing helpers", () => {
       nonce: "abc123",
       bodyDigest: "deadbeef",
     });
-    expect(payload).toBe("POST\n/v1/read/query\n1700000000\nabc123\ndeadbeef");
+    expect(payload).toBe("POST\n/v1/read/query\nquery:\n1700000000\nabc123\ndeadbeef");
   });
 
   it("matches the backend canonical format when session assertions are present", () => {
@@ -30,7 +30,21 @@ describe("signing helpers", () => {
       sessionActor: "19",
     });
     expect(payload).toBe(
-      "POST\n/v1/read/query\n1700000000\nabc123\ndeadbeef\nsession_id:7369642d3432\nsession_actor:3139",
+      "POST\n/v1/read/query\nquery:\n1700000000\nabc123\ndeadbeef\nsession_id:7369642d3432\nsession_actor:3139",
+    );
+  });
+
+  it("signs the canonical query after the path", () => {
+    const payload = canonicalSigningPayload({
+      method: "GET",
+      path: "/v1/jobs",
+      query: "?status=queued&limit=10",
+      timestamp: "1700000000",
+      nonce: "abc123",
+      bodyDigest: "deadbeef",
+    });
+    expect(payload.split("\n")[2]).toBe(
+      `query:${Buffer.from("limit=10&status=queued", "utf-8").toString("hex")}`,
     );
   });
 

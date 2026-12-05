@@ -27,6 +27,8 @@ from datetime import datetime, timedelta, timezone
 
 import pytest
 
+from src.utils.crypto_utils import canonical_query_string
+
 
 pytestmark = pytest.mark.integration
 
@@ -273,10 +275,12 @@ def _cookie_pair(headers: dict[str, str]) -> str:
 def _signed_service_headers(path: str, body: bytes) -> dict[str, str]:
     timestamp = str(int(time.time()))
     nonce = f"t23-{uuid.uuid4().hex}"
+    query = path.split("?", 1)[1] if "?" in path else ""
     message = "\n".join(
         [
             "POST",
             path,
+            f"query:{canonical_query_string(query).encode().hex()}",
             timestamp,
             nonce,
             hashlib.sha256(body).hexdigest(),

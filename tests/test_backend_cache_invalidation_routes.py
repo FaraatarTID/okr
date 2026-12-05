@@ -8,6 +8,8 @@ import pytest
 from fastapi.testclient import TestClient
 from tests._security_state_schema import build_database_store
 
+from src.utils.crypto_utils import canonical_query_string
+
 
 SECRET = "cache-invalidation-test-signing-secret"
 TOKEN = "cache-invalidation-test-service-token"
@@ -18,12 +20,14 @@ PATH = "/v1/internal/cache-invalidation"
 def _request(client, method, path, *, body=b"", nonce=None, headers=None):
     timestamp = str(int(time.time()))
     request_nonce = nonce or f"nonce-{time.time_ns()}"
+    query = path.split("?", 1)[1] if "?" in path else ""
     signature = hmac.new(
         SECRET.encode(),
         "\n".join(
             [
                 method.upper(),
                 path,
+                f"query:{canonical_query_string(query).encode().hex()}",
                 timestamp,
                 request_nonce,
                 hashlib.sha256(body).hexdigest(),
