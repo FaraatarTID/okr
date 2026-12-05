@@ -41,8 +41,9 @@ Runtime environment
   `OKR_ENV=development` is the opt-out for a disposable local stack.
 - Existing installs: an `admin` row whose stored password is one of the historical
   placeholders, or the old fallback `admin`, is rewritten to the configured bootstrap
-  password at startup and flagged `must_change_password`. The flag alone was advisory,
-  so the stored hash is what triggers the rewrite.
+  password at startup and flagged `must_change_password`. The stored hash is what
+  triggers the rewrite; the flag it sets is enforced, so that administrator has to
+  rotate the password before any other route answers (see `docs/ADMIN_GUIDE.md`).
 
 Database
 
