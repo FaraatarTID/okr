@@ -343,7 +343,7 @@ async def resolve_actor_scope(
             status_code=401, detail="Valid session token version required."
         )
     try:
-        return await run_in_threadpool(
+        scope = await run_in_threadpool(
             _resolve_current_actor_scope,
             actor_header,
             parsed_version,
@@ -354,6 +354,22 @@ async def resolve_actor_scope(
         raise HTTPException(
             status_code=503, detail="Current account state is unavailable."
         ) from exc
+
+    # Password rotation is enforced here, at the one gate every protected route binds:
+    # a per-handler check cannot work, because this dependency resolves the scope and
+    # would refuse the flagged account before the handler - including the handlers that
+    # must stay reachable to display the flag and to clear it. Only those two are let
+    # through; every other route is refused, reads included.
+    if (
+        scope
+        and bool(scope.get("must_change_password", False))
+        and not scope_resolution.password_rotation_allowed_for_path(route_path)
+    ):
+        raise HTTPException(
+            status_code=403, detail=scope_resolution.ROTATION_REQUIRED_CODE
+        )
+
+    return scope
 
 
 async def verify_session(

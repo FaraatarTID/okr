@@ -58,6 +58,25 @@ def _resolve_actor(
     )
 
 
+#: Error code a client must treat as "change the password, then retry".
+ROTATION_REQUIRED_CODE = "PASSWORD_CHANGE_REQUIRED"
+
+#: Routes a flagged account may still reach: the projection that tells the SPA why it
+#: is blocked, and the route that clears the flag. The shared auth dependency enforces
+#: the rotation gate before any handler runs, so the exemption has to be declared here
+#: and honoured there - a handler-level exemption alone is unreachable and locks the
+#: account out of the very route that would unblock it.
+ROTATION_EXEMPT_PATHS = frozenset({"/v1/auth/me", "/v1/auth/change-password"})
+
+
+def password_rotation_allowed_for_path(path: str) -> bool:
+    """True when ``path`` stays reachable while ``must_change_password`` is set."""
+    normalized = str(path or "").rstrip("/")
+    if normalized.startswith("/api/"):
+        normalized = normalized.removeprefix("/api")
+    return normalized in ROTATION_EXEMPT_PATHS
+
+
 def _resolve_actor_scope(
     session: Session, actor_username: str, token_version: Optional[int] = None
 ) -> dict[str, Any]:
@@ -159,6 +178,10 @@ def _resolve_actor_scope(
         "actor_id": actor_id_int,
         "actor_username": str(actor.username),
         "display_name": str(getattr(actor, "display_name", None) or ""),
+        # Carried so the shared auth dependency can enforce password rotation at the
+        # one point every protected route passes through, instead of each handler
+        # re-reading the row and re-deciding the policy.
+        "must_change_password": bool(getattr(actor, "must_change_password", False)),
         "manager_id": (
             int(getattr(actor, "manager_id"))
             if getattr(actor, "manager_id", None) is not None

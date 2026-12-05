@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import os
+import secrets
 import time
 from dataclasses import dataclass
 from http.cookiejar import CookieJar
@@ -158,7 +159,7 @@ def smoke_env() -> _SmokeConfig:
     return _SmokeConfig(bff_url=bff_url.rstrip("/"), web_url=web_url.rstrip("/"))
 
 
-def _do_login(client: OpenerDirector, *, bff_url: str) -> str:
+def _do_login(client: OpenerDirector, *, bff_url: str) -> tuple[str, dict]:
     username = os.getenv("TOP10_SMOKE_USERNAME", "admin").strip()
     password = os.getenv("TOP10_SMOKE_PASSWORD", "").strip()
     if not password:
@@ -200,10 +201,53 @@ def _do_login(client: OpenerDirector, *, bff_url: str) -> str:
             f"Session validation failed with status {me_status}: {me_payload}"
         )
 
-    actor = str((me_payload.get("user") or {}).get("username") or "").strip()
+    user = me_payload.get("user") or {}
+    actor = str(user.get("username") or "").strip()
     if not actor:
         raise RuntimeError(f"session/me did not return a username: {me_payload}")
-    return actor
+    return actor, user
+
+
+def _clear_rotation_required(
+    client: OpenerDirector,
+    *,
+    bff_url: str,
+    actor: str,
+    csrf_token: str,
+    user: dict,
+) -> None:
+    """Rotate the first-boot password when the account is flagged.
+
+    The bootstrap administrator is minted with ``must_change_password`` set, and the
+    backend now enforces it on every route except ``/auth/me`` and
+    ``/auth/change-password``. A smoke run must therefore behave like a real first
+    login - read the flag, rotate, then continue - or every later call is a 403.
+    """
+    if not bool(user.get("must_change_password")):
+        return
+
+    current_password = os.getenv("TOP10_SMOKE_PASSWORD", "").strip()
+    rotated_password = f"Rotated!{secrets.token_urlsafe(18)}"
+    try:
+        status, payload = _request_json(
+            client,
+            method="POST",
+            url=f"{bff_url}/api/backend/v1/auth/change-password",
+            headers={"x-okr-actor": actor, "x-xsrf-token": csrf_token},
+            payload={
+                "current_password": current_password,
+                "new_password": rotated_password,
+            },
+        )
+    except HTTPError as exc:
+        error_payload = _error_payload_from_http_error(exc)
+        raise RuntimeError(
+            f"First-login password rotation failed with status {exc.code}: {error_payload}"
+        ) from exc
+    if status != 200 or not bool(payload.get("updated")):
+        raise RuntimeError(
+            f"First-login password rotation failed with status {status}: {payload}"
+        )
 
 
 def _run_read_query(
@@ -337,8 +381,19 @@ def test_full_stack_smoke(smoke_env: _SmokeConfig) -> None:
     if not _wait_for_ok(client, url=f"{web_url}", timeout_seconds=40):
         raise RuntimeError(f"Web service did not become ready: {web_url}")
 
-    actor = _do_login(client, bff_url=bff_url)
+    actor, user = _do_login(client, bff_url=bff_url)
     csrf_token = _csrf_token_from_cookie(cookie_jar)
+    if not csrf_token:
+        raise RuntimeError(
+            "CSRF cookie missing after login. Cannot run state-changing smoke endpoints."
+        )
+    _clear_rotation_required(
+        client,
+        bff_url=bff_url,
+        actor=actor,
+        csrf_token=csrf_token,
+        user=user,
+    )
 
     read_payload = _run_read_query(
         client,
@@ -348,10 +403,6 @@ def test_full_stack_smoke(smoke_env: _SmokeConfig) -> None:
     )
     if not isinstance(read_payload.get("user"), dict):
         raise RuntimeError(f"Invalid read payload: {read_payload}")
-    if not csrf_token:
-        raise RuntimeError(
-            "CSRF cookie missing after login. Cannot run state-changing smoke endpoints."
-        )
 
     job_payload = _run_job_smoke(
         client,
