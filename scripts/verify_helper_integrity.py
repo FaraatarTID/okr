@@ -38,7 +38,12 @@ TARGETS: dict[Path, list[str]] = {
 
 EXPECTED_CALLABLE_SIGNATURES: dict[Path, dict[str, list[str]]] = {
     ROOT / "backend_app" / "main.py": {
-        "_resolve_actor_scope": ["session", "actor_username", "token_version"],
+        "_resolve_actor_scope": [
+            "session",
+            "actor_username",
+            "token_version",
+            "allow_password_change_required",
+        ],
         "_resolve_scope_for_actor": ["actor", "token_version"],
         "_resolve_effective_cycle_id_for_scope": [
             "scope",
@@ -68,7 +73,12 @@ EXPECTED_CALLABLE_SIGNATURES: dict[Path, dict[str, list[str]]] = {
         "register_main_routers": ["app", "main_module"],
     },
     ROOT / "backend_app" / "main_runtime_helpers.py": {
-        "_resolve_actor_scope": ["session", "actor_username", "token_version"],
+        "_resolve_actor_scope": [
+            "session",
+            "actor_username",
+            "token_version",
+            "allow_password_change_required",
+        ],
         "_resolve_scope_for_actor": ["actor", "token_version"],
         "_resolve_effective_cycle_id_for_scope": [
             "scope",

@@ -11,6 +11,7 @@ import pytest
 from fastapi import HTTPException
 
 from src.crud import User, UserRole, get_session_context, hash_password
+from tests import _test_credentials
 
 from backend_app.scope_resolution import (
     ROTATION_REQUIRED_CODE,
@@ -32,7 +33,14 @@ def _user(password_hash, *, must_change: bool) -> User:
 
 def test_a_flagged_user_is_refused_with_the_rotation_code(isolated_db) -> None:
     with get_session_context() as session:
-        session.add(_user(hash_password("placeholder-value"), must_change=True))
+        session.add(
+            _user(
+                hash_password(
+                    _test_credentials.credential_password("enforcement", length=32)
+                ),
+                must_change=True,
+            )
+        )
         session.commit()
 
         with pytest.raises(HTTPException) as excinfo:
@@ -44,7 +52,14 @@ def test_a_flagged_user_is_refused_with_the_rotation_code(isolated_db) -> None:
 
 def test_the_change_password_route_can_still_resolve_the_actor(isolated_db) -> None:
     with get_session_context() as session:
-        session.add(_user(hash_password("placeholder-value"), must_change=True))
+        session.add(
+            _user(
+                hash_password(
+                    _test_credentials.credential_password("enforcement", length=32)
+                ),
+                must_change=True,
+            )
+        )
         session.commit()
 
         scope = _resolve_actor_scope(
@@ -56,7 +71,14 @@ def test_the_change_password_route_can_still_resolve_the_actor(isolated_db) -> N
 
 def test_an_unflagged_user_is_unaffected(isolated_db) -> None:
     with get_session_context() as session:
-        session.add(_user(hash_password("placeholder-value"), must_change=False))
+        session.add(
+            _user(
+                hash_password(
+                    _test_credentials.credential_password("enforcement", length=32)
+                ),
+                must_change=False,
+            )
+        )
         session.commit()
 
         scope = _resolve_actor_scope(session, "ready")
