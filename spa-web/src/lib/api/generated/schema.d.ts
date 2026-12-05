@@ -2211,6 +2211,14 @@ export interface components {
              */
             week_start_date: string;
         };
+        /** RotationRequiredError */
+        RotationRequiredError: {
+            /**
+             * @description Stable code the client must treat as 'rotate first'.
+             * @enum {string}
+             */
+            detail: "PASSWORD_CHANGE_REQUIRED";
+        };
         /** TaskCreateRequest */
         TaskCreateRequest: {
             /** Actor Username */
@@ -2508,6 +2516,15 @@ export interface operations {
                     };
                 };
             };
+            /** @description The account has a pending password rotation: protected routes answer 403 with the code PASSWORD_CHANGE_REQUIRED until /v1/auth/change-password succeeds. /v1/auth/me stays readable so a client can discover the flag. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RotationRequiredError"];
+                };
+            };
             /** @description Validation Error */
             422: {
                 headers: {
@@ -2550,6 +2567,15 @@ export interface operations {
                     };
                 };
             };
+            /** @description The account has a pending password rotation: protected routes answer 403 with the code PASSWORD_CHANGE_REQUIRED until /v1/auth/change-password succeeds. /v1/auth/me stays readable so a client can discover the flag. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RotationRequiredError"];
+                };
+            };
             /** @description Validation Error */
             422: {
                 headers: {
@@ -2590,6 +2616,15 @@ export interface operations {
                     "application/json": {
                         [key: string]: unknown;
                     };
+                };
+            };
+            /** @description The account has a pending password rotation: protected routes answer 403 with the code PASSWORD_CHANGE_REQUIRED until /v1/auth/change-password succeeds. /v1/auth/me stays readable so a client can discover the flag. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RotationRequiredError"];
                 };
             };
             /** @description Validation Error */
@@ -2654,6 +2689,15 @@ export interface operations {
                     "application/json": components["schemas"]["AdminAiHealthResponse"];
                 };
             };
+            /** @description The account has a pending password rotation: protected routes answer 403 with the code PASSWORD_CHANGE_REQUIRED until /v1/auth/change-password succeeds. /v1/auth/me stays readable so a client can discover the flag. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RotationRequiredError"];
+                };
+            };
             /** @description Validation Error */
             422: {
                 headers: {
@@ -2692,6 +2736,15 @@ export interface operations {
                 };
                 content: {
                     "application/octet-stream": string;
+                };
+            };
+            /** @description The account has a pending password rotation: protected routes answer 403 with the code PASSWORD_CHANGE_REQUIRED until /v1/auth/change-password succeeds. /v1/auth/me stays readable so a client can discover the flag. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RotationRequiredError"];
                 };
             };
             /** @description Validation Error */
@@ -2736,6 +2789,15 @@ export interface operations {
                     "application/json": components["schemas"]["AdminDbRestoreResponse"];
                 };
             };
+            /** @description The account has a pending password rotation: protected routes answer 403 with the code PASSWORD_CHANGE_REQUIRED until /v1/auth/change-password succeeds. /v1/auth/me stays readable so a client can discover the flag. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RotationRequiredError"];
+                };
+            };
             /** @description Validation Error */
             422: {
                 headers: {
@@ -2776,6 +2838,15 @@ export interface operations {
                     };
                 };
             };
+            /** @description The account has a pending password rotation: protected routes answer 403 with the code PASSWORD_CHANGE_REQUIRED until /v1/auth/change-password succeeds. /v1/auth/me stays readable so a client can discover the flag. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RotationRequiredError"];
+                };
+            };
             /** @description Validation Error */
             422: {
                 headers: {
@@ -2812,6 +2883,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AdminPdfHealthResponse"];
+                };
+            };
+            /** @description The account has a pending password rotation: protected routes answer 403 with the code PASSWORD_CHANGE_REQUIRED until /v1/auth/change-password succeeds. /v1/auth/me stays readable so a client can discover the flag. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RotationRequiredError"];
                 };
             };
             /** @description Validation Error */
@@ -2854,6 +2934,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AiAnalyzeNodeResponse"];
+                };
+            };
+            /** @description The account has a pending password rotation: protected routes answer 403 with the code PASSWORD_CHANGE_REQUIRED until /v1/auth/change-password succeeds. /v1/auth/me stays readable so a client can discover the flag. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RotationRequiredError"];
                 };
             };
             /** @description Validation Error */
@@ -2899,6 +2988,15 @@ export interface operations {
                     "application/json": components["schemas"]["AiStrategyPulseResponse"];
                 };
             };
+            /** @description The account has a pending password rotation: protected routes answer 403 with the code PASSWORD_CHANGE_REQUIRED until /v1/auth/change-password succeeds. /v1/auth/me stays readable so a client can discover the flag. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RotationRequiredError"];
+                };
+            };
             /** @description Validation Error */
             422: {
                 headers: {
@@ -2940,6 +3038,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AiTeamCoachResponse"];
+                };
+            };
+            /** @description The account has a pending password rotation: protected routes answer 403 with the code PASSWORD_CHANGE_REQUIRED until /v1/auth/change-password succeeds. /v1/auth/me stays readable so a client can discover the flag. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RotationRequiredError"];
                 };
             };
             /** @description Validation Error */
@@ -2984,6 +3091,15 @@ export interface operations {
                     "application/json": components["schemas"]["AlignmentMutationView"];
                 };
             };
+            /** @description The account has a pending password rotation: protected routes answer 403 with the code PASSWORD_CHANGE_REQUIRED until /v1/auth/change-password succeeds. /v1/auth/me stays readable so a client can discover the flag. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RotationRequiredError"];
+                };
+            };
             /** @description Validation Error */
             422: {
                 headers: {
@@ -3022,6 +3138,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AlignmentDeleteResponse"];
+                };
+            };
+            /** @description The account has a pending password rotation: protected routes answer 403 with the code PASSWORD_CHANGE_REQUIRED until /v1/auth/change-password succeeds. /v1/auth/me stays readable so a client can discover the flag. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RotationRequiredError"];
                 };
             };
             /** @description Validation Error */
@@ -3109,6 +3234,15 @@ export interface operations {
                     "application/json": components["schemas"]["AuthLoginResponse"];
                 };
             };
+            /** @description The account has a pending password rotation: protected routes answer 403 with the code PASSWORD_CHANGE_REQUIRED until /v1/auth/change-password succeeds. /v1/auth/me stays readable so a client can discover the flag. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RotationRequiredError"];
+                };
+            };
             /** @description Validation Error */
             422: {
                 headers: {
@@ -3190,6 +3324,15 @@ export interface operations {
                     "application/json": components["schemas"]["CheckInMutationView"];
                 };
             };
+            /** @description The account has a pending password rotation: protected routes answer 403 with the code PASSWORD_CHANGE_REQUIRED until /v1/auth/change-password succeeds. /v1/auth/me stays readable so a client can discover the flag. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RotationRequiredError"];
+                };
+            };
             /** @description Validation Error */
             422: {
                 headers: {
@@ -3232,6 +3375,15 @@ export interface operations {
                     "application/json": components["schemas"]["CycleMutationView"];
                 };
             };
+            /** @description The account has a pending password rotation: protected routes answer 403 with the code PASSWORD_CHANGE_REQUIRED until /v1/auth/change-password succeeds. /v1/auth/me stays readable so a client can discover the flag. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RotationRequiredError"];
+                };
+            };
             /** @description Validation Error */
             422: {
                 headers: {
@@ -3270,6 +3422,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CycleDeleteResponse"];
+                };
+            };
+            /** @description The account has a pending password rotation: protected routes answer 403 with the code PASSWORD_CHANGE_REQUIRED until /v1/auth/change-password succeeds. /v1/auth/me stays readable so a client can discover the flag. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RotationRequiredError"];
                 };
             };
             /** @description Validation Error */
@@ -3316,6 +3477,15 @@ export interface operations {
                     "application/json": components["schemas"]["CycleMutationView"];
                 };
             };
+            /** @description The account has a pending password rotation: protected routes answer 403 with the code PASSWORD_CHANGE_REQUIRED until /v1/auth/change-password succeeds. /v1/auth/me stays readable so a client can discover the flag. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RotationRequiredError"];
+                };
+            };
             /** @description Validation Error */
             422: {
                 headers: {
@@ -3357,6 +3527,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ExperimentMutationView"];
+                };
+            };
+            /** @description The account has a pending password rotation: protected routes answer 403 with the code PASSWORD_CHANGE_REQUIRED until /v1/auth/change-password succeeds. /v1/auth/me stays readable so a client can discover the flag. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RotationRequiredError"];
                 };
             };
             /** @description Validation Error */
@@ -3404,6 +3583,15 @@ export interface operations {
                     "application/json": components["schemas"]["ExperimentMutationView"];
                 };
             };
+            /** @description The account has a pending password rotation: protected routes answer 403 with the code PASSWORD_CHANGE_REQUIRED until /v1/auth/change-password succeeds. /v1/auth/me stays readable so a client can discover the flag. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RotationRequiredError"];
+                };
+            };
             /** @description Validation Error */
             422: {
                 headers: {
@@ -3447,6 +3635,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ExperimentMutationView"];
+                };
+            };
+            /** @description The account has a pending password rotation: protected routes answer 403 with the code PASSWORD_CHANGE_REQUIRED until /v1/auth/change-password succeeds. /v1/auth/me stays readable so a client can discover the flag. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RotationRequiredError"];
                 };
             };
             /** @description Validation Error */
@@ -3609,6 +3806,15 @@ export interface operations {
                     "application/json": components["schemas"]["JobView"];
                 };
             };
+            /** @description The account has a pending password rotation: protected routes answer 403 with the code PASSWORD_CHANGE_REQUIRED until /v1/auth/change-password succeeds. /v1/auth/me stays readable so a client can discover the flag. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RotationRequiredError"];
+                };
+            };
             /** @description Validation Error */
             422: {
                 headers: {
@@ -3651,6 +3857,15 @@ export interface operations {
                     };
                 };
             };
+            /** @description The account has a pending password rotation: protected routes answer 403 with the code PASSWORD_CHANGE_REQUIRED until /v1/auth/change-password succeeds. /v1/auth/me stays readable so a client can discover the flag. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RotationRequiredError"];
+                };
+            };
             /** @description Validation Error */
             422: {
                 headers: {
@@ -3691,6 +3906,15 @@ export interface operations {
                     "application/json": components["schemas"]["JobView"];
                 };
             };
+            /** @description The account has a pending password rotation: protected routes answer 403 with the code PASSWORD_CHANGE_REQUIRED until /v1/auth/change-password succeeds. /v1/auth/me stays readable so a client can discover the flag. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RotationRequiredError"];
+                };
+            };
             /** @description Validation Error */
             422: {
                 headers: {
@@ -3728,6 +3952,15 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description The account has a pending password rotation: protected routes answer 403 with the code PASSWORD_CHANGE_REQUIRED until /v1/auth/change-password succeeds. /v1/auth/me stays readable so a client can discover the flag. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RotationRequiredError"];
+                };
             };
             /** @description Validation Error */
             422: {
@@ -3769,6 +4002,15 @@ export interface operations {
                     "application/json": components["schemas"]["JobCancelResponse"];
                 };
             };
+            /** @description The account has a pending password rotation: protected routes answer 403 with the code PASSWORD_CHANGE_REQUIRED until /v1/auth/change-password succeeds. /v1/auth/me stays readable so a client can discover the flag. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RotationRequiredError"];
+                };
+            };
             /** @description Validation Error */
             422: {
                 headers: {
@@ -3807,6 +4049,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["JobView"];
+                };
+            };
+            /** @description The account has a pending password rotation: protected routes answer 403 with the code PASSWORD_CHANGE_REQUIRED until /v1/auth/change-password succeeds. /v1/auth/me stays readable so a client can discover the flag. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RotationRequiredError"];
                 };
             };
             /** @description Validation Error */
@@ -3852,6 +4103,15 @@ export interface operations {
                     "application/json": components["schemas"]["NodeMutationView"];
                 };
             };
+            /** @description The account has a pending password rotation: protected routes answer 403 with the code PASSWORD_CHANGE_REQUIRED until /v1/auth/change-password succeeds. /v1/auth/me stays readable so a client can discover the flag. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RotationRequiredError"];
+                };
+            };
             /** @description Validation Error */
             422: {
                 headers: {
@@ -3893,6 +4153,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["NodeMutationView"];
+                };
+            };
+            /** @description The account has a pending password rotation: protected routes answer 403 with the code PASSWORD_CHANGE_REQUIRED until /v1/auth/change-password succeeds. /v1/auth/me stays readable so a client can discover the flag. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RotationRequiredError"];
                 };
             };
             /** @description Validation Error */
@@ -3938,6 +4207,15 @@ export interface operations {
                     "application/json": components["schemas"]["NodeMutationView"];
                 };
             };
+            /** @description The account has a pending password rotation: protected routes answer 403 with the code PASSWORD_CHANGE_REQUIRED until /v1/auth/change-password succeeds. /v1/auth/me stays readable so a client can discover the flag. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RotationRequiredError"];
+                };
+            };
             /** @description Validation Error */
             422: {
                 headers: {
@@ -3981,6 +4259,15 @@ export interface operations {
                     "application/json": components["schemas"]["NodeMutationView"];
                 };
             };
+            /** @description The account has a pending password rotation: protected routes answer 403 with the code PASSWORD_CHANGE_REQUIRED until /v1/auth/change-password succeeds. /v1/auth/me stays readable so a client can discover the flag. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RotationRequiredError"];
+                };
+            };
             /** @description Validation Error */
             422: {
                 headers: {
@@ -4020,6 +4307,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["NodeDeleteResponse"];
+                };
+            };
+            /** @description The account has a pending password rotation: protected routes answer 403 with the code PASSWORD_CHANGE_REQUIRED until /v1/auth/change-password succeeds. /v1/auth/me stays readable so a client can discover the flag. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RotationRequiredError"];
                 };
             };
             /** @description Validation Error */
@@ -4067,6 +4363,15 @@ export interface operations {
                     "application/json": components["schemas"]["NodeMutationView"];
                 };
             };
+            /** @description The account has a pending password rotation: protected routes answer 403 with the code PASSWORD_CHANGE_REQUIRED until /v1/auth/change-password succeeds. /v1/auth/me stays readable so a client can discover the flag. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RotationRequiredError"];
+                };
+            };
             /** @description Validation Error */
             422: {
                 headers: {
@@ -4109,6 +4414,15 @@ export interface operations {
                     "application/json": components["schemas"]["ObjectiveAlignmentLinkMutationView"];
                 };
             };
+            /** @description The account has a pending password rotation: protected routes answer 403 with the code PASSWORD_CHANGE_REQUIRED until /v1/auth/change-password succeeds. /v1/auth/me stays readable so a client can discover the flag. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RotationRequiredError"];
+                };
+            };
             /** @description Validation Error */
             422: {
                 headers: {
@@ -4147,6 +4461,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ObjectiveAlignmentLinkDeleteResponse"];
+                };
+            };
+            /** @description The account has a pending password rotation: protected routes answer 403 with the code PASSWORD_CHANGE_REQUIRED until /v1/auth/change-password succeeds. /v1/auth/me stays readable so a client can discover the flag. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RotationRequiredError"];
                 };
             };
             /** @description Validation Error */
@@ -4191,6 +4514,15 @@ export interface operations {
                     "application/json": components["schemas"]["AtlasSnapshotResponse"];
                 };
             };
+            /** @description The account has a pending password rotation: protected routes answer 403 with the code PASSWORD_CHANGE_REQUIRED until /v1/auth/change-password succeeds. /v1/auth/me stays readable so a client can discover the flag. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RotationRequiredError"];
+                };
+            };
             /** @description Validation Error */
             422: {
                 headers: {
@@ -4231,6 +4563,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["LeadershipMetricsResponse"];
+                };
+            };
+            /** @description The account has a pending password rotation: protected routes answer 403 with the code PASSWORD_CHANGE_REQUIRED until /v1/auth/change-password succeeds. /v1/auth/me stays readable so a client can discover the flag. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RotationRequiredError"];
                 };
             };
             /** @description Validation Error */
@@ -4275,6 +4616,15 @@ export interface operations {
                     "application/json": components["schemas"]["ReadQueryResponse"];
                 };
             };
+            /** @description The account has a pending password rotation: protected routes answer 403 with the code PASSWORD_CHANGE_REQUIRED until /v1/auth/change-password succeeds. /v1/auth/me stays readable so a client can discover the flag. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RotationRequiredError"];
+                };
+            };
             /** @description Validation Error */
             422: {
                 headers: {
@@ -4315,6 +4665,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RetrospectiveMutationView"];
+                };
+            };
+            /** @description The account has a pending password rotation: protected routes answer 403 with the code PASSWORD_CHANGE_REQUIRED until /v1/auth/change-password succeeds. /v1/auth/me stays readable so a client can discover the flag. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RotationRequiredError"];
                 };
             };
             /** @description Validation Error */
@@ -4361,6 +4720,15 @@ export interface operations {
                     "application/json": components["schemas"]["RetroExperimentOutcomeView"];
                 };
             };
+            /** @description The account has a pending password rotation: protected routes answer 403 with the code PASSWORD_CHANGE_REQUIRED until /v1/auth/change-password succeeds. /v1/auth/me stays readable so a client can discover the flag. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RotationRequiredError"];
+                };
+            };
             /** @description Validation Error */
             422: {
                 headers: {
@@ -4401,6 +4769,15 @@ export interface operations {
                     "application/json": {
                         [key: string]: unknown;
                     };
+                };
+            };
+            /** @description The account has a pending password rotation: protected routes answer 403 with the code PASSWORD_CHANGE_REQUIRED until /v1/auth/change-password succeeds. /v1/auth/me stays readable so a client can discover the flag. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RotationRequiredError"];
                 };
             };
             /** @description Validation Error */
@@ -4445,6 +4822,15 @@ export interface operations {
                     };
                 };
             };
+            /** @description The account has a pending password rotation: protected routes answer 403 with the code PASSWORD_CHANGE_REQUIRED until /v1/auth/change-password succeeds. /v1/auth/me stays readable so a client can discover the flag. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RotationRequiredError"];
+                };
+            };
             /** @description Validation Error */
             422: {
                 headers: {
@@ -4487,6 +4873,15 @@ export interface operations {
                     "application/json": components["schemas"]["TeamMutationView"];
                 };
             };
+            /** @description The account has a pending password rotation: protected routes answer 403 with the code PASSWORD_CHANGE_REQUIRED until /v1/auth/change-password succeeds. /v1/auth/me stays readable so a client can discover the flag. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RotationRequiredError"];
+                };
+            };
             /** @description Validation Error */
             422: {
                 headers: {
@@ -4525,6 +4920,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TeamDeleteResponse"];
+                };
+            };
+            /** @description The account has a pending password rotation: protected routes answer 403 with the code PASSWORD_CHANGE_REQUIRED until /v1/auth/change-password succeeds. /v1/auth/me stays readable so a client can discover the flag. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RotationRequiredError"];
                 };
             };
             /** @description Validation Error */
@@ -4571,6 +4975,15 @@ export interface operations {
                     "application/json": components["schemas"]["TeamMutationView"];
                 };
             };
+            /** @description The account has a pending password rotation: protected routes answer 403 with the code PASSWORD_CHANGE_REQUIRED until /v1/auth/change-password succeeds. /v1/auth/me stays readable so a client can discover the flag. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RotationRequiredError"];
+                };
+            };
             /** @description Validation Error */
             422: {
                 headers: {
@@ -4611,6 +5024,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TimerStartResponse"];
+                };
+            };
+            /** @description The account has a pending password rotation: protected routes answer 403 with the code PASSWORD_CHANGE_REQUIRED until /v1/auth/change-password succeeds. /v1/auth/me stays readable so a client can discover the flag. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RotationRequiredError"];
                 };
             };
             /** @description Validation Error */
@@ -4655,6 +5077,15 @@ export interface operations {
                     "application/json": components["schemas"]["TimerStopResponse"];
                 };
             };
+            /** @description The account has a pending password rotation: protected routes answer 403 with the code PASSWORD_CHANGE_REQUIRED until /v1/auth/change-password succeeds. /v1/auth/me stays readable so a client can discover the flag. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RotationRequiredError"];
+                };
+            };
             /** @description Validation Error */
             422: {
                 headers: {
@@ -4695,6 +5126,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["UserMutationView"];
+                };
+            };
+            /** @description The account has a pending password rotation: protected routes answer 403 with the code PASSWORD_CHANGE_REQUIRED until /v1/auth/change-password succeeds. /v1/auth/me stays readable so a client can discover the flag. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RotationRequiredError"];
                 };
             };
             /** @description Validation Error */
@@ -4741,6 +5181,15 @@ export interface operations {
                     "application/json": components["schemas"]["UserMutationView"];
                 };
             };
+            /** @description The account has a pending password rotation: protected routes answer 403 with the code PASSWORD_CHANGE_REQUIRED until /v1/auth/change-password succeeds. /v1/auth/me stays readable so a client can discover the flag. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RotationRequiredError"];
+                };
+            };
             /** @description Validation Error */
             422: {
                 headers: {
@@ -4785,6 +5234,15 @@ export interface operations {
                     "application/json": components["schemas"]["UserPasswordResetResponse"];
                 };
             };
+            /** @description The account has a pending password rotation: protected routes answer 403 with the code PASSWORD_CHANGE_REQUIRED until /v1/auth/change-password succeeds. /v1/auth/me stays readable so a client can discover the flag. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RotationRequiredError"];
+                };
+            };
             /** @description Validation Error */
             422: {
                 headers: {
@@ -4827,6 +5285,15 @@ export interface operations {
                     "application/json": components["schemas"]["WeeklyPlanMutationView"];
                 };
             };
+            /** @description The account has a pending password rotation: protected routes answer 403 with the code PASSWORD_CHANGE_REQUIRED until /v1/auth/change-password succeeds. /v1/auth/me stays readable so a client can discover the flag. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RotationRequiredError"];
+                };
+            };
             /** @description Validation Error */
             422: {
                 headers: {
@@ -4865,6 +5332,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["WorkLogDeleteResponse"];
+                };
+            };
+            /** @description The account has a pending password rotation: protected routes answer 403 with the code PASSWORD_CHANGE_REQUIRED until /v1/auth/change-password succeeds. /v1/auth/me stays readable so a client can discover the flag. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RotationRequiredError"];
                 };
             };
             /** @description Validation Error */

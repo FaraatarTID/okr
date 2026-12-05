@@ -4169,6 +4169,22 @@
         "title": "RetrospectiveMutationView",
         "type": "object"
       },
+      "RotationRequiredError": {
+        "properties": {
+          "detail": {
+            "description": "Stable code the client must treat as 'rotate first'.",
+            "enum": [
+              "PASSWORD_CHANGE_REQUIRED"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "detail"
+        ],
+        "title": "RotationRequiredError",
+        "type": "object"
+      },
       "TaskCreateRequest": {
         "properties": {
           "actor_username": {
@@ -5176,6 +5192,16 @@
             },
             "description": "Successful Response"
           },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RotationRequiredError"
+                }
+              }
+            },
+            "description": "The account has a pending password rotation: protected routes answer 403 with the code PASSWORD_CHANGE_REQUIRED until /v1/auth/change-password succeeds. /v1/auth/me stays readable so a client can discover the flag."
+          },
           "422": {
             "content": {
               "application/json": {
@@ -5344,6 +5370,16 @@
               }
             },
             "description": "Successful Response"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RotationRequiredError"
+                }
+              }
+            },
+            "description": "The account has a pending password rotation: protected routes answer 403 with the code PASSWORD_CHANGE_REQUIRED until /v1/auth/change-password succeeds. /v1/auth/me stays readable so a client can discover the flag."
           },
           "422": {
             "content": {
@@ -5514,6 +5550,16 @@
               }
             },
             "description": "Successful Response"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RotationRequiredError"
+                }
+              }
+            },
+            "description": "The account has a pending password rotation: protected routes answer 403 with the code PASSWORD_CHANGE_REQUIRED until /v1/auth/change-password succeeds. /v1/auth/me stays readable so a client can discover the flag."
           },
           "422": {
             "content": {
@@ -5703,6 +5749,16 @@
             },
             "description": "Successful Response"
           },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RotationRequiredError"
+                }
+              }
+            },
+            "description": "The account has a pending password rotation: protected routes answer 403 with the code PASSWORD_CHANGE_REQUIRED until /v1/auth/change-password succeeds. /v1/auth/me stays readable so a client can discover the flag."
+          },
           "422": {
             "content": {
               "application/json": {
@@ -5869,6 +5925,16 @@
                 }
               }
             }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RotationRequiredError"
+                }
+              }
+            },
+            "description": "The account has a pending password rotation: protected routes answer 403 with the code PASSWORD_CHANGE_REQUIRED until /v1/auth/change-password succeeds. /v1/auth/me stays readable so a client can discover the flag."
           },
           "422": {
             "content": {
@@ -6038,6 +6104,16 @@
             },
             "description": "Successful Response"
           },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RotationRequiredError"
+                }
+              }
+            },
+            "description": "The account has a pending password rotation: protected routes answer 403 with the code PASSWORD_CHANGE_REQUIRED until /v1/auth/change-password succeeds. /v1/auth/me stays readable so a client can discover the flag."
+          },
           "422": {
             "content": {
               "application/json": {
@@ -6198,6 +6274,16 @@
             },
             "description": "Successful Response"
           },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RotationRequiredError"
+                }
+              }
+            },
+            "description": "The account has a pending password rotation: protected routes answer 403 with the code PASSWORD_CHANGE_REQUIRED until /v1/auth/change-password succeeds. /v1/auth/me stays readable so a client can discover the flag."
+          },
           "422": {
             "content": {
               "application/json": {
@@ -6355,6 +6441,16 @@
               }
             },
             "description": "Successful Response"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RotationRequiredError"
+                }
+              }
+            },
+            "description": "The account has a pending password rotation: protected routes answer 403 with the code PASSWORD_CHANGE_REQUIRED until /v1/auth/change-password succeeds. /v1/auth/me stays readable so a client can discover the flag."
           },
           "422": {
             "content": {
@@ -6523,6 +6619,16 @@
               }
             },
             "description": "Successful Response"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RotationRequiredError"
+                }
+              }
+            },
+            "description": "The account has a pending password rotation: protected routes answer 403 with the code PASSWORD_CHANGE_REQUIRED until /v1/auth/change-password succeeds. /v1/auth/me stays readable so a client can discover the flag."
           },
           "422": {
             "content": {
@@ -6708,6 +6814,16 @@
             },
             "description": "Successful Response"
           },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RotationRequiredError"
+                }
+              }
+            },
+            "description": "The account has a pending password rotation: protected routes answer 403 with the code PASSWORD_CHANGE_REQUIRED until /v1/auth/change-password succeeds. /v1/auth/me stays readable so a client can discover the flag."
+          },
           "422": {
             "content": {
               "application/json": {
@@ -6892,6 +7008,16 @@
             },
             "description": "Successful Response"
           },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RotationRequiredError"
+                }
+              }
+            },
+            "description": "The account has a pending password rotation: protected routes answer 403 with the code PASSWORD_CHANGE_REQUIRED until /v1/auth/change-password succeeds. /v1/auth/me stays readable so a client can discover the flag."
+          },
           "422": {
             "content": {
               "application/json": {
@@ -7060,6 +7186,16 @@
             },
             "description": "Successful Response"
           },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RotationRequiredError"
+                }
+              }
+            },
+            "description": "The account has a pending password rotation: protected routes answer 403 with the code PASSWORD_CHANGE_REQUIRED until /v1/auth/change-password succeeds. /v1/auth/me stays readable so a client can discover the flag."
+          },
           "422": {
             "content": {
               "application/json": {
@@ -7226,6 +7362,16 @@
               }
             },
             "description": "Successful Response"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RotationRequiredError"
+                }
+              }
+            },
+            "description": "The account has a pending password rotation: protected routes answer 403 with the code PASSWORD_CHANGE_REQUIRED until /v1/auth/change-password succeeds. /v1/auth/me stays readable so a client can discover the flag."
           },
           "422": {
             "content": {
@@ -7579,6 +7725,16 @@
             },
             "description": "Successful Response"
           },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RotationRequiredError"
+                }
+              }
+            },
+            "description": "The account has a pending password rotation: protected routes answer 403 with the code PASSWORD_CHANGE_REQUIRED until /v1/auth/change-password succeeds. /v1/auth/me stays readable so a client can discover the flag."
+          },
           "422": {
             "content": {
               "application/json": {
@@ -7921,6 +8077,16 @@
             },
             "description": "Successful Response"
           },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RotationRequiredError"
+                }
+              }
+            },
+            "description": "The account has a pending password rotation: protected routes answer 403 with the code PASSWORD_CHANGE_REQUIRED until /v1/auth/change-password succeeds. /v1/auth/me stays readable so a client can discover the flag."
+          },
           "422": {
             "content": {
               "application/json": {
@@ -8089,6 +8255,16 @@
             },
             "description": "Successful Response"
           },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RotationRequiredError"
+                }
+              }
+            },
+            "description": "The account has a pending password rotation: protected routes answer 403 with the code PASSWORD_CHANGE_REQUIRED until /v1/auth/change-password succeeds. /v1/auth/me stays readable so a client can discover the flag."
+          },
           "422": {
             "content": {
               "application/json": {
@@ -8255,6 +8431,16 @@
               }
             },
             "description": "Successful Response"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RotationRequiredError"
+                }
+              }
+            },
+            "description": "The account has a pending password rotation: protected routes answer 403 with the code PASSWORD_CHANGE_REQUIRED until /v1/auth/change-password succeeds. /v1/auth/me stays readable so a client can discover the flag."
           },
           "422": {
             "content": {
@@ -8430,6 +8616,16 @@
               }
             },
             "description": "Successful Response"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RotationRequiredError"
+                }
+              }
+            },
+            "description": "The account has a pending password rotation: protected routes answer 403 with the code PASSWORD_CHANGE_REQUIRED until /v1/auth/change-password succeeds. /v1/auth/me stays readable so a client can discover the flag."
           },
           "422": {
             "content": {
@@ -8614,6 +8810,16 @@
               }
             },
             "description": "Successful Response"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RotationRequiredError"
+                }
+              }
+            },
+            "description": "The account has a pending password rotation: protected routes answer 403 with the code PASSWORD_CHANGE_REQUIRED until /v1/auth/change-password succeeds. /v1/auth/me stays readable so a client can discover the flag."
           },
           "422": {
             "content": {
@@ -8808,6 +9014,16 @@
             },
             "description": "Successful Response"
           },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RotationRequiredError"
+                }
+              }
+            },
+            "description": "The account has a pending password rotation: protected routes answer 403 with the code PASSWORD_CHANGE_REQUIRED until /v1/auth/change-password succeeds. /v1/auth/me stays readable so a client can discover the flag."
+          },
           "422": {
             "content": {
               "application/json": {
@@ -9000,6 +9216,16 @@
               }
             },
             "description": "Successful Response"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RotationRequiredError"
+                }
+              }
+            },
+            "description": "The account has a pending password rotation: protected routes answer 403 with the code PASSWORD_CHANGE_REQUIRED until /v1/auth/change-password succeeds. /v1/auth/me stays readable so a client can discover the flag."
           },
           "422": {
             "content": {
@@ -9557,6 +9783,16 @@
             },
             "description": "Successful Response"
           },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RotationRequiredError"
+                }
+              }
+            },
+            "description": "The account has a pending password rotation: protected routes answer 403 with the code PASSWORD_CHANGE_REQUIRED until /v1/auth/change-password succeeds. /v1/auth/me stays readable so a client can discover the flag."
+          },
           "422": {
             "content": {
               "application/json": {
@@ -9727,6 +9963,16 @@
             },
             "description": "Successful Response"
           },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RotationRequiredError"
+                }
+              }
+            },
+            "description": "The account has a pending password rotation: protected routes answer 403 with the code PASSWORD_CHANGE_REQUIRED until /v1/auth/change-password succeeds. /v1/auth/me stays readable so a client can discover the flag."
+          },
           "422": {
             "content": {
               "application/json": {
@@ -9886,6 +10132,16 @@
         "responses": {
           "204": {
             "description": "Successful Response"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RotationRequiredError"
+                }
+              }
+            },
+            "description": "The account has a pending password rotation: protected routes answer 403 with the code PASSWORD_CHANGE_REQUIRED until /v1/auth/change-password succeeds. /v1/auth/me stays readable so a client can discover the flag."
           },
           "422": {
             "content": {
@@ -10051,6 +10307,16 @@
               }
             },
             "description": "Successful Response"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RotationRequiredError"
+                }
+              }
+            },
+            "description": "The account has a pending password rotation: protected routes answer 403 with the code PASSWORD_CHANGE_REQUIRED until /v1/auth/change-password succeeds. /v1/auth/me stays readable so a client can discover the flag."
           },
           "422": {
             "content": {
@@ -10219,6 +10485,16 @@
             },
             "description": "Successful Response"
           },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RotationRequiredError"
+                }
+              }
+            },
+            "description": "The account has a pending password rotation: protected routes answer 403 with the code PASSWORD_CHANGE_REQUIRED until /v1/auth/change-password succeeds. /v1/auth/me stays readable so a client can discover the flag."
+          },
           "422": {
             "content": {
               "application/json": {
@@ -10385,6 +10661,16 @@
               }
             },
             "description": "Successful Response"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RotationRequiredError"
+                }
+              }
+            },
+            "description": "The account has a pending password rotation: protected routes answer 403 with the code PASSWORD_CHANGE_REQUIRED until /v1/auth/change-password succeeds. /v1/auth/me stays readable so a client can discover the flag."
           },
           "422": {
             "content": {
@@ -10570,6 +10856,16 @@
             },
             "description": "Successful Response"
           },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RotationRequiredError"
+                }
+              }
+            },
+            "description": "The account has a pending password rotation: protected routes answer 403 with the code PASSWORD_CHANGE_REQUIRED until /v1/auth/change-password succeeds. /v1/auth/me stays readable so a client can discover the flag."
+          },
           "422": {
             "content": {
               "application/json": {
@@ -10753,6 +11049,16 @@
               }
             },
             "description": "Successful Response"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RotationRequiredError"
+                }
+              }
+            },
+            "description": "The account has a pending password rotation: protected routes answer 403 with the code PASSWORD_CHANGE_REQUIRED until /v1/auth/change-password succeeds. /v1/auth/me stays readable so a client can discover the flag."
           },
           "422": {
             "content": {
@@ -10938,6 +11244,16 @@
             },
             "description": "Successful Response"
           },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RotationRequiredError"
+                }
+              }
+            },
+            "description": "The account has a pending password rotation: protected routes answer 403 with the code PASSWORD_CHANGE_REQUIRED until /v1/auth/change-password succeeds. /v1/auth/me stays readable so a client can discover the flag."
+          },
           "422": {
             "content": {
               "application/json": {
@@ -11122,6 +11438,16 @@
             },
             "description": "Successful Response"
           },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RotationRequiredError"
+                }
+              }
+            },
+            "description": "The account has a pending password rotation: protected routes answer 403 with the code PASSWORD_CHANGE_REQUIRED until /v1/auth/change-password succeeds. /v1/auth/me stays readable so a client can discover the flag."
+          },
           "422": {
             "content": {
               "application/json": {
@@ -11297,6 +11623,16 @@
               }
             },
             "description": "Successful Response"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RotationRequiredError"
+                }
+              }
+            },
+            "description": "The account has a pending password rotation: protected routes answer 403 with the code PASSWORD_CHANGE_REQUIRED until /v1/auth/change-password succeeds. /v1/auth/me stays readable so a client can discover the flag."
           },
           "422": {
             "content": {
@@ -11482,6 +11818,16 @@
             },
             "description": "Successful Response"
           },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RotationRequiredError"
+                }
+              }
+            },
+            "description": "The account has a pending password rotation: protected routes answer 403 with the code PASSWORD_CHANGE_REQUIRED until /v1/auth/change-password succeeds. /v1/auth/me stays readable so a client can discover the flag."
+          },
           "422": {
             "content": {
               "application/json": {
@@ -11650,6 +11996,16 @@
             },
             "description": "Successful Response"
           },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RotationRequiredError"
+                }
+              }
+            },
+            "description": "The account has a pending password rotation: protected routes answer 403 with the code PASSWORD_CHANGE_REQUIRED until /v1/auth/change-password succeeds. /v1/auth/me stays readable so a client can discover the flag."
+          },
           "422": {
             "content": {
               "application/json": {
@@ -11816,6 +12172,16 @@
               }
             },
             "description": "Successful Response"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RotationRequiredError"
+                }
+              }
+            },
+            "description": "The account has a pending password rotation: protected routes answer 403 with the code PASSWORD_CHANGE_REQUIRED until /v1/auth/change-password succeeds. /v1/auth/me stays readable so a client can discover the flag."
           },
           "422": {
             "content": {
@@ -11985,6 +12351,16 @@
             },
             "description": "Successful Response"
           },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RotationRequiredError"
+                }
+              }
+            },
+            "description": "The account has a pending password rotation: protected routes answer 403 with the code PASSWORD_CHANGE_REQUIRED until /v1/auth/change-password succeeds. /v1/auth/me stays readable so a client can discover the flag."
+          },
           "422": {
             "content": {
               "application/json": {
@@ -12152,6 +12528,16 @@
               }
             },
             "description": "Successful Response"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RotationRequiredError"
+                }
+              }
+            },
+            "description": "The account has a pending password rotation: protected routes answer 403 with the code PASSWORD_CHANGE_REQUIRED until /v1/auth/change-password succeeds. /v1/auth/me stays readable so a client can discover the flag."
           },
           "422": {
             "content": {
@@ -12321,6 +12707,16 @@
             },
             "description": "Successful Response"
           },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RotationRequiredError"
+                }
+              }
+            },
+            "description": "The account has a pending password rotation: protected routes answer 403 with the code PASSWORD_CHANGE_REQUIRED until /v1/auth/change-password succeeds. /v1/auth/me stays readable so a client can discover the flag."
+          },
           "422": {
             "content": {
               "application/json": {
@@ -12488,6 +12884,16 @@
               }
             },
             "description": "Successful Response"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RotationRequiredError"
+                }
+              }
+            },
+            "description": "The account has a pending password rotation: protected routes answer 403 with the code PASSWORD_CHANGE_REQUIRED until /v1/auth/change-password succeeds. /v1/auth/me stays readable so a client can discover the flag."
           },
           "422": {
             "content": {
@@ -12666,6 +13072,16 @@
             },
             "description": "Successful Response"
           },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RotationRequiredError"
+                }
+              }
+            },
+            "description": "The account has a pending password rotation: protected routes answer 403 with the code PASSWORD_CHANGE_REQUIRED until /v1/auth/change-password succeeds. /v1/auth/me stays readable so a client can discover the flag."
+          },
           "422": {
             "content": {
               "application/json": {
@@ -12835,6 +13251,16 @@
             },
             "description": "Successful Response"
           },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RotationRequiredError"
+                }
+              }
+            },
+            "description": "The account has a pending password rotation: protected routes answer 403 with the code PASSWORD_CHANGE_REQUIRED until /v1/auth/change-password succeeds. /v1/auth/me stays readable so a client can discover the flag."
+          },
           "422": {
             "content": {
               "application/json": {
@@ -13001,6 +13427,16 @@
               }
             },
             "description": "Successful Response"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RotationRequiredError"
+                }
+              }
+            },
+            "description": "The account has a pending password rotation: protected routes answer 403 with the code PASSWORD_CHANGE_REQUIRED until /v1/auth/change-password succeeds. /v1/auth/me stays readable so a client can discover the flag."
           },
           "422": {
             "content": {
@@ -13170,6 +13606,16 @@
             },
             "description": "Successful Response"
           },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RotationRequiredError"
+                }
+              }
+            },
+            "description": "The account has a pending password rotation: protected routes answer 403 with the code PASSWORD_CHANGE_REQUIRED until /v1/auth/change-password succeeds. /v1/auth/me stays readable so a client can discover the flag."
+          },
           "422": {
             "content": {
               "application/json": {
@@ -13336,6 +13782,16 @@
               }
             },
             "description": "Successful Response"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RotationRequiredError"
+                }
+              }
+            },
+            "description": "The account has a pending password rotation: protected routes answer 403 with the code PASSWORD_CHANGE_REQUIRED until /v1/auth/change-password succeeds. /v1/auth/me stays readable so a client can discover the flag."
           },
           "422": {
             "content": {
@@ -13512,6 +13968,16 @@
             },
             "description": "Successful Response"
           },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RotationRequiredError"
+                }
+              }
+            },
+            "description": "The account has a pending password rotation: protected routes answer 403 with the code PASSWORD_CHANGE_REQUIRED until /v1/auth/change-password succeeds. /v1/auth/me stays readable so a client can discover the flag."
+          },
           "422": {
             "content": {
               "application/json": {
@@ -13679,6 +14145,16 @@
               }
             },
             "description": "Successful Response"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RotationRequiredError"
+                }
+              }
+            },
+            "description": "The account has a pending password rotation: protected routes answer 403 with the code PASSWORD_CHANGE_REQUIRED until /v1/auth/change-password succeeds. /v1/auth/me stays readable so a client can discover the flag."
           },
           "422": {
             "content": {
@@ -13848,6 +14324,16 @@
             },
             "description": "Successful Response"
           },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RotationRequiredError"
+                }
+              }
+            },
+            "description": "The account has a pending password rotation: protected routes answer 403 with the code PASSWORD_CHANGE_REQUIRED until /v1/auth/change-password succeeds. /v1/auth/me stays readable so a client can discover the flag."
+          },
           "422": {
             "content": {
               "application/json": {
@@ -14015,6 +14501,16 @@
               }
             },
             "description": "Successful Response"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RotationRequiredError"
+                }
+              }
+            },
+            "description": "The account has a pending password rotation: protected routes answer 403 with the code PASSWORD_CHANGE_REQUIRED until /v1/auth/change-password succeeds. /v1/auth/me stays readable so a client can discover the flag."
           },
           "422": {
             "content": {
@@ -14193,6 +14689,16 @@
             },
             "description": "Successful Response"
           },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RotationRequiredError"
+                }
+              }
+            },
+            "description": "The account has a pending password rotation: protected routes answer 403 with the code PASSWORD_CHANGE_REQUIRED until /v1/auth/change-password succeeds. /v1/auth/me stays readable so a client can discover the flag."
+          },
           "422": {
             "content": {
               "application/json": {
@@ -14370,6 +14876,16 @@
             },
             "description": "Successful Response"
           },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RotationRequiredError"
+                }
+              }
+            },
+            "description": "The account has a pending password rotation: protected routes answer 403 with the code PASSWORD_CHANGE_REQUIRED until /v1/auth/change-password succeeds. /v1/auth/me stays readable so a client can discover the flag."
+          },
           "422": {
             "content": {
               "application/json": {
@@ -14538,6 +15054,16 @@
             },
             "description": "Successful Response"
           },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RotationRequiredError"
+                }
+              }
+            },
+            "description": "The account has a pending password rotation: protected routes answer 403 with the code PASSWORD_CHANGE_REQUIRED until /v1/auth/change-password succeeds. /v1/auth/me stays readable so a client can discover the flag."
+          },
           "422": {
             "content": {
               "application/json": {
@@ -14704,6 +15230,16 @@
               }
             },
             "description": "Successful Response"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RotationRequiredError"
+                }
+              }
+            },
+            "description": "The account has a pending password rotation: protected routes answer 403 with the code PASSWORD_CHANGE_REQUIRED until /v1/auth/change-password succeeds. /v1/auth/me stays readable so a client can discover the flag."
           },
           "422": {
             "content": {

@@ -13,6 +13,11 @@ import {
   type BackendOperationRouteId,
   type BffPublicOperationId,
 } from "@/lib/api/generated/operation-routes";
+import {
+  PasswordRotationRequiredError,
+  redirectToForcedPasswordChange,
+  rotationRequiredFromPayload,
+} from "@/lib/api/rotation";
 
 function readableError(value: unknown): string {
   if (typeof value === "string") {
@@ -95,7 +100,7 @@ export async function backendJsonRequest<Operation extends JsonTypedBackendOpera
     body: options.body === undefined ? undefined : JSON.stringify(options.body),
   });
   if (!response.ok) {
-    throw new Error(`${options.label} failed: ${await responseDetail(response)}`);
+    await failRequest(options.label, response);
   }
   return (await response.json()) as BackendSuccessResponse<Operation>;
 }
@@ -113,7 +118,7 @@ export async function backendNoContentRequest<Operation extends NoContentTypedBa
     body: options.body === undefined ? undefined : JSON.stringify(options.body),
   });
   if (!response.ok) {
-    throw new Error(`${options.label} failed: ${await responseDetail(response)}`);
+    await failRequest(options.label, response);
   }
   return undefined as BackendNoContentSuccess<Operation>;
 }
@@ -153,7 +158,7 @@ export async function backendBlobRequest<Operation extends BinaryTypedBackendOpe
     body: options.body === undefined ? undefined : JSON.stringify(options.body),
   });
   if (!response.ok) {
-    throw new Error(`${options.label} failed: ${await responseDetail(response)}`);
+    await failRequest(options.label, response);
   }
   return response.blob();
 }
@@ -183,30 +188,60 @@ function backendUrl(path: string, query: unknown): string {
   return `/api/backend${path}${suffix ? `?${suffix}` : ""}`;
 }
 
-export async function responseDetail(response: Response): Promise<string> {
-  let detail = `${response.status}`;
+type ErrorPayload = {
+  detail?: unknown;
+  error?: unknown;
+  error_code?: unknown;
+  bff_origin?: unknown;
+};
+
+async function readErrorPayload(response: Response): Promise<ErrorPayload | null> {
   try {
-    const payload = (await response.json()) as {
-      detail?: string;
-      error?: string;
-      error_code?: string;
-      bff_origin?: string;
-    };
-    const message = readableError(payload.error || payload.detail || payload.error_code || detail);
-    const reason = readableError(payload.detail || "").trim();
-    const bffOrigin = String(payload.bff_origin || "").trim();
-    const extra: string[] = [];
-    if (reason && reason !== message) {
-      extra.push(`reason: ${reason}`);
-    }
-    if (bffOrigin) {
-      extra.push(`bff_origin: ${bffOrigin}`);
-    }
-    detail = extra.length > 0 ? `${message} (${extra.join("; ")})` : message;
+    const payload: unknown = await response.json();
+    return payload && typeof payload === "object" ? (payload as ErrorPayload) : null;
   } catch {
-    // ignore body parse failure
+    // A body that is not JSON (or not there) still has a status to report.
+    return null;
   }
-  return detail;
+}
+
+export function formatResponseDetail(payload: ErrorPayload | null, status: number): string {
+  const fallback = `${status}`;
+  if (!payload) {
+    return fallback;
+  }
+  const message = readableError(payload.error || payload.detail || payload.error_code || fallback);
+  const reason = readableError(payload.detail || "").trim();
+  const bffOrigin = String(payload.bff_origin || "").trim();
+  const extra: string[] = [];
+  if (reason && reason !== message) {
+    extra.push(`reason: ${reason}`);
+  }
+  if (bffOrigin) {
+    extra.push(`bff_origin: ${bffOrigin}`);
+  }
+  return extra.length > 0 ? `${message} (${extra.join("; ")})` : message;
+}
+
+export async function responseDetail(response: Response): Promise<string> {
+  return formatResponseDetail(await readErrorPayload(response), response.status);
+}
+
+/**
+ * Turn a refused response into the error a caller should see.
+ *
+ * The rotation refusal is the one failure a retry cannot fix and a caller cannot
+ * recover from in place, so it leaves the current view for the panel before throwing;
+ * every other failure keeps the existing message shape.
+ */
+async function failRequest(label: string, response: Response): Promise<never> {
+  const payload = await readErrorPayload(response);
+  const detail = formatResponseDetail(payload, response.status);
+  if (payload && rotationRequiredFromPayload(payload)) {
+    redirectToForcedPasswordChange();
+    throw new PasswordRotationRequiredError(detail);
+  }
+  throw new Error(`${label} failed: ${detail}`);
 }
 
 export function jsonHeaders(actor?: string, includeJsonContentType = true): Record<string, string> {
@@ -379,7 +414,12 @@ export async function retryWithFetch<T>(
       return await handleSuccess(response);
     }
 
-    const detail = await responseDetail(response);
+    const payload = await readErrorPayload(response);
+    const detail = formatResponseDetail(payload, response.status);
+    if (payload && rotationRequiredFromPayload(payload)) {
+      redirectToForcedPasswordChange();
+      throw new PasswordRotationRequiredError(detail);
+    }
     const retryable = isTransientCycleQueryFailure(response.status, detail);
     if (retryable && attempt < maxAttempts) {
       await waitMs(baseDelayMs * 2 ** (attempt - 1));

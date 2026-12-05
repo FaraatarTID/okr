@@ -434,6 +434,23 @@ async def verify_session(
         raise HTTPException(status_code=401, detail="Session is not active.")
 
 
+ROTATION_GATE_MARKER = "__okr_password_rotation_gate__"
+
+
+def password_rotation_gate(dependency):
+    """Mark a dependency as carrying the password-rotation refusal.
+
+    A dependency that wraps the gate for timing or tracing is a distinct callable, so
+    the marker has to travel with every wrapper. The OpenAPI contract and the per-router
+    tests read the marker instead of guessing at the call graph, and a new wrapper that
+    forgets it fails the contract test rather than silently escaping the contract.
+    """
+
+    setattr(dependency, ROTATION_GATE_MARKER, True)
+    return dependency
+
+
+@password_rotation_gate
 async def require_service_access(
     request: Request,
     x_okr_actor: str | None = Header(default=None),

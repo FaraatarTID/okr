@@ -7,6 +7,7 @@ import {
   jsonHeaders,
   retryWithFetch,
 } from "@/lib/api/http";
+import { PasswordRotationRequiredError } from "@/lib/api/rotation";
 
 function compileTimeOperationPathChecks(): void {
   void backendJsonRequest({
@@ -113,6 +114,45 @@ describe("backendJsonRequest", () => {
       "/api/backend/v1/admin/ai-health?live_probe=true",
       expect.objectContaining({ method: "GET" }),
     );
+    globalThis.fetch = originalFetch;
+  });
+
+  it("leaves the view when the backend refuses for a pending password rotation", async () => {
+    const originalFetch = globalThis.fetch;
+    const fetchMock = vi.fn().mockResolvedValue(
+      new Response(JSON.stringify({ detail: "PASSWORD_CHANGE_REQUIRED" }), { status: 403 }),
+    );
+    globalThis.fetch = fetchMock;
+    const assign = vi.spyOn(window.location, "assign").mockImplementation(() => {});
+
+    await expect(
+      backendJsonRequest({
+        operation: "api_admin_ai_health_v1_admin_ai_health_get",
+        path: "/v1/admin/ai-health",
+        label: "AI health",
+      }),
+    ).rejects.toBeInstanceOf(PasswordRotationRequiredError);
+
+    expect(assign).toHaveBeenCalledWith(expect.stringContaining("/login?change_password=1"));
+    assign.mockRestore();
+    globalThis.fetch = originalFetch;
+  });
+
+  it("keeps an ordinary refusal a plain error with its status", async () => {
+    const originalFetch = globalThis.fetch;
+    const fetchMock = vi.fn().mockResolvedValue(
+      new Response(JSON.stringify({ detail: "forbidden" }), { status: 403 }),
+    );
+    globalThis.fetch = fetchMock;
+
+    await expect(
+      backendJsonRequest({
+        operation: "api_admin_ai_health_v1_admin_ai_health_get",
+        path: "/v1/admin/ai-health",
+        label: "AI health",
+      }),
+    ).rejects.toThrow("AI health failed: forbidden");
+
     globalThis.fetch = originalFetch;
   });
 

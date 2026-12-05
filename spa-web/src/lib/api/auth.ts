@@ -1,4 +1,10 @@
 import { backendJsonRequest, jsonHeaders, responseDetail } from "@/lib/api/http";
+import { forcedPasswordChangeUrl } from "@/lib/api/rotation";
+
+export {
+  FORCED_PASSWORD_CHANGE_PARAM,
+  FORCED_PASSWORD_CHANGE_PATH,
+} from "@/lib/api/rotation";
 
 export interface AuthUser {
   id: number;
@@ -93,28 +99,16 @@ export async function logoutSession(): Promise<void> {
 }
 
 /**
- * The only route that may render while `must_change_password` is set.
+ * Build the location a user with a pending forced password change must be sent to,
+ * preserving where they were so `return_to` can restore it afterwards.
  *
- * The flag is enforced at the shell boundary so it cannot be bypassed by
- * navigating straight to an application route or by reloading after login. Both
- * the boundary that redirects and the page that renders the panel derive their
- * target from here so they cannot drift apart.
- */
-export const FORCED_PASSWORD_CHANGE_PATH = "/login";
-
-export const FORCED_PASSWORD_CHANGE_PARAM = "change_password";
-
-/**
- * Build the location a user with a pending forced password change must be sent
- * to, preserving where they were so `return_to` can restore it afterwards.
+ * Both the boundary that redirects and the page that renders the panel derive their
+ * target from here, and the request layer reuses the same builder when the backend
+ * refuses a call mid-session, so the three cannot drift apart.
  */
 export function forcedPasswordChangeLocation(user: AuthUser, returnTo?: string): string {
   if (!user.must_change_password) {
     return returnTo && returnTo.startsWith("/") ? returnTo : "/";
   }
-  const params = new URLSearchParams({ [FORCED_PASSWORD_CHANGE_PARAM]: "1" });
-  if (returnTo && returnTo.startsWith("/") && !returnTo.startsWith("//")) {
-    params.set("return_to", returnTo);
-  }
-  return `${FORCED_PASSWORD_CHANGE_PATH}?${params.toString()}`;
+  return forcedPasswordChangeUrl(returnTo);
 }

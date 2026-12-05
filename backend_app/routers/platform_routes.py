@@ -5,6 +5,7 @@ import time
 from typing import Any, Optional
 
 from fastapi import APIRouter, Depends, Header, HTTPException, Request, Response
+from backend_app.security import password_rotation_gate
 from backend_app.security_state import is_session_registry_state_key
 from backend_app.schemas import (
     AdminAiHealthResponse,
@@ -34,6 +35,7 @@ from src.saas.identity_contract import enforce_enterprise_login_policy
 def register_platform_routes(router: APIRouter, main: Any) -> None:
     """Register platform-facing /auth, read-only, admin, and system routes."""
 
+    @password_rotation_gate
     async def _timed_service_access(
         request: Request,
         x_okr_actor: str | None = Header(default=None),
