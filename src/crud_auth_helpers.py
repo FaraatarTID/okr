@@ -1029,7 +1029,10 @@ def ensure_admin_exists_once_from_crud(*, crud_module) -> bool:
                     "update",
                     "user",
                     actor="admin",
-                    details={"placeholder_bootstrap_password_reset": True},
+                    details={
+                        "placeholder_bootstrap_password_reset": True,
+                        "user_id": admin.id,
+                    },
                 )
                 return True
         if (

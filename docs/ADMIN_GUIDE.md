@@ -275,5 +275,6 @@ For production stability:
 5. HTML export remains available when PDF rendering is not configured.
 6. Keep one deployment mode active per environment (avoid mixed pipelines in the same runtime).
 7. Optional fail-fast mode: set `OKR_STRICT_RUNTIME_PREFLIGHT=1` to stop app startup when runtime preflight detects critical runtime misconfiguration.
+Password change flag
 
-
+`must_change_password` is currently advisory. The flag is stored and returned at login, but the API does not yet restrict an authenticated user who has it set. Treat it as a prompt to rotate the password, not as an access control.
