@@ -125,7 +125,14 @@ def register_platform_routes(router: APIRouter, main: Any) -> None:
             raise HTTPException(status_code=401, detail="No active session.")
         token_version = int(x_okr_token_version) if x_okr_token_version else None
         with main.get_session_context() as session:
-            main._resolve_actor_scope(session, actor, token_version=token_version)
+            # Exempt: the SPA has to learn the flag from /auth/me in order to render
+            # the password panel at all.
+            main._resolve_actor_scope(
+                session,
+                actor,
+                token_version=token_version,
+                allow_password_change_required=True,
+            )
             user = session.exec(
                 main.select(main.User).where(main.User.username == actor)
             ).first()
@@ -161,7 +168,13 @@ def register_platform_routes(router: APIRouter, main: Any) -> None:
 
         try:
             with main.get_session_context() as session:
-                main._resolve_actor_scope(session, actor, token_version=token_version)
+                # The one route that must work while the flag is set.
+                main._resolve_actor_scope(
+                    session,
+                    actor,
+                    token_version=token_version,
+                    allow_password_change_required=True,
+                )
         except HTTPException:
             raise
         except Exception as exc:

@@ -58,8 +58,16 @@ def _resolve_actor(
     )
 
 
+#: Error code a client must treat as "change the password, then retry".
+ROTATION_REQUIRED_CODE = "PASSWORD_CHANGE_REQUIRED"
+
+
 def _resolve_actor_scope(
-    session: Session, actor_username: str, token_version: Optional[int] = None
+    session: Session,
+    actor_username: str,
+    token_version: Optional[int] = None,
+    *,
+    allow_password_change_required: bool = False,
 ) -> dict[str, Any]:
     actor = session.exec(
         select(User).where(User.username == str(actor_username).strip())
@@ -77,6 +85,13 @@ def _resolve_actor_scope(
             raise HTTPException(
                 status_code=401, detail="Session invalidated. Please log in again."
             )
+
+    # Stored since the flag was added, enforced nowhere until now: a user with a
+    # placeholder password could use every route. Refuse reads as well as writes.
+    if not allow_password_change_required and bool(
+        getattr(actor, "must_change_password", False)
+    ):
+        raise HTTPException(status_code=403, detail=ROTATION_REQUIRED_CODE)
 
     actor_id = getattr(actor, "id", None)
     if actor_id is None:

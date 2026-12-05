@@ -47,12 +47,17 @@ def _resolve_actor(*, header_actor: Optional[str], payload_actor: Optional[str])
 
 
 def _resolve_actor_scope(
-    session: Any, actor_username: str, token_version: Optional[int] = None
+    session: Any,
+    actor_username: str,
+    token_version: Optional[int] = None,
+    *,
+    allow_password_change_required: bool = False,
 ) -> dict[str, Any]:
     return _resolve_actor_scope_impl(
         session=session,
         actor_username=actor_username,
         token_version=token_version,
+        allow_password_change_required=allow_password_change_required,
     )
 
 

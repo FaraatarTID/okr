@@ -2758,7 +2758,7 @@ def test_get_current_user_returns_user_data(monkeypatch):
     monkeypatch.setattr(
         backend_main,
         "_resolve_actor_scope",
-        lambda _session, _actor, token_version=None: {
+        lambda _session, _actor, token_version=None, **_kwargs: {
             "actor_id": 1,
             "username": "alice",
             "display_name": "Alice",
@@ -2822,7 +2822,7 @@ def test_get_current_user_returns_401_when_token_version_stale(monkeypatch):
     from fastapi import HTTPException
     from contextlib import contextmanager
 
-    def _reject_stale(_session, _actor, token_version=None):
+    def _reject_stale(_session, _actor, token_version=None, **_kwargs):
         raise HTTPException(status_code=401, detail="Session invalidated.")
 
     monkeypatch.setattr(backend_main, "_resolve_actor_scope", _reject_stale)

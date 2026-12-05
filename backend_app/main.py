@@ -240,12 +240,17 @@ _ALLOWED_READ_QUERY_KINDS = _ALLOWED_READ_QUERY_KINDS_IMPL
 
 
 def _resolve_actor_scope(
-    session, actor_username: str, token_version: Optional[int] = None
+    session,
+    actor_username: str,
+    token_version: Optional[int] = None,
+    *,
+    allow_password_change_required: bool = False,
 ) -> dict[str, Any]:
     return _resolve_actor_scope_impl(
         session,
         actor_username,
         token_version=token_version,
+        allow_password_change_required=allow_password_change_required,
     )
 
 
