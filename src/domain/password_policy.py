@@ -24,13 +24,40 @@ def deployment_profile_name() -> str:
     return str(get_config_value("OKR_DEPLOYMENT_PROFILE", "")).strip().lower()
 
 
+def _environment_value(name: str) -> str:
+    return str(os.getenv(name, "")).strip().lower()
+
+
+def resolve_runtime_environment() -> str:
+    """Resolve the runtime name from `OKR_ENV`, then `OKR_RUNTIME_ENV`, then `NODE_ENV`.
+
+    A conflicting `OKR_ENV`/`OKR_RUNTIME_ENV` pair fails closed as production: two
+    names disagreeing is a misconfiguration, and the strict reading is the safe one.
+    """
+
+    primary = _environment_value("OKR_ENV")
+    alias = _environment_value("OKR_RUNTIME_ENV")
+    if primary and alias and primary != alias:
+        # Two names disagreeing fails closed only when they disagree about what the
+        # runtime is. "test" and "dev" are both development, so picking either is
+        # safe; development against production is the pair that cannot be guessed.
+        if is_development_environment_name(primary) != is_development_environment_name(
+            alias
+        ):
+            return _DEFAULT_ENV_NAME
+        return primary
+    for candidate in (primary, alias, _environment_value("NODE_ENV")):
+        if candidate:
+            return candidate
+    return _DEFAULT_ENV_NAME
+
+
+def is_development_environment_name(name: str) -> bool:
+    return str(name or "").strip().lower() in _DEVELOPMENT_ENV_NAMES
+
+
 def runtime_env_name() -> str:
-    return (
-        str(os.getenv("OKR_ENV", os.getenv("OKR_RUNTIME_ENV", _DEFAULT_ENV_NAME)))
-        .strip()
-        .lower()
-        or _DEFAULT_ENV_NAME
-    )
+    return resolve_runtime_environment()
 
 
 def is_production_runtime() -> bool:
@@ -52,7 +79,7 @@ def is_production_runtime() -> bool:
         return True
     if get_bool_config("OKR_SAAS_MODE", False):
         return True
-    return runtime_env_name() not in _DEVELOPMENT_ENV_NAMES
+    return not is_development_environment_name(runtime_env_name())
 
 
 def strong_password_requirements_met(password: str) -> bool:

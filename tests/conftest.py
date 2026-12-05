@@ -16,6 +16,9 @@ os.environ["OKR_DATA_ACCESS_MODE"] = "database"
 # is not an explicit development-ish name is treated as production - so the suite
 # says what it is instead of inheriting a permissive default.
 os.environ["OKR_ENV"] = "test"
+# Keep the alias agreeing with it. A caller that exports one of the two (CI does) must
+# not turn the suite into a conflict once the two are compared.
+os.environ["OKR_RUNTIME_ENV"] = "test"
 os.environ["OKR_ENFORCE_STRONG_PASSWORD_POLICY"] = "false"
 os.environ["OKR_STRICT_RUNTIME_PREFLIGHT"] = "false"
 os.environ["ALLOW_EXTERNAL_AI"] = "false"

@@ -26,6 +26,11 @@ _BOOTSTRAP_ADMIN_PASSWORD_PLACEHOLDERS = {
     "YOUR_STRONG_BOOTSTRAP_PASSWORD",
     "REPLACE_ME",
 }
+# Passwords an earlier build would accept as the administrator's own password and
+# never ask anyone to change. Not part of the deny-list above, because a configured
+# bootstrap password of "admin" is already refused by the length policy; these are
+# only for finding accounts that already exist with one of them.
+_LEGACY_FALLBACK_ADMIN_PASSWORDS = {"admin"}
 
 
 def auth_throttle_fail_open_allowed_from_crud(*, crud_module) -> bool:
@@ -50,7 +55,9 @@ def resolve_bootstrap_admin_password_from_crud(*, crud_module) -> str:
         if is_placeholder_bootstrap_admin_password(configured):
             if is_production_runtime():
                 raise RuntimeError(
-                    f"{crud_module._BOOTSTRAP_ADMIN_PASSWORD_ENV} is still a placeholder."
+                    f"{crud_module._BOOTSTRAP_ADMIN_PASSWORD_ENV} is still a "
+                    "placeholder. Set it to a strong password, or set "
+                    "OKR_ENV=development for a disposable local stack."
                 )
             configured = ""
     if configured:
@@ -64,14 +71,19 @@ def resolve_bootstrap_admin_password_from_crud(*, crud_module) -> str:
     if is_production_runtime():
         raise RuntimeError(
             "Production requires "
-            f"{crud_module._BOOTSTRAP_ADMIN_PASSWORD_ENV} with a strong password."
+            f"{crud_module._BOOTSTRAP_ADMIN_PASSWORD_ENV} with a strong password. "
+            "Set it, or set OKR_ENV=development for a disposable local stack."
         )
 
     return "admin"
 
 
 def legacy_placeholder_bootstrap_admin_passwords() -> tuple[str, ...]:
-    return tuple(sorted(_BOOTSTRAP_ADMIN_PASSWORD_PLACEHOLDERS))
+    return tuple(
+        sorted(
+            _BOOTSTRAP_ADMIN_PASSWORD_PLACEHOLDERS | _LEGACY_FALLBACK_ADMIN_PASSWORDS
+        )
+    )
 
 
 def hash_password_from_crud(*, password: str) -> str:
@@ -989,7 +1001,10 @@ def ensure_admin_exists_once_from_crud(*, crud_module) -> bool:
                 crud_module.User.username == "admin"
             )
         ).first()
-        if admin and admin.must_change_password:
+        # A placeholder hash is never acceptable, whatever the flag says: an earlier
+        # build created administrator rows with the fallback password and left
+        # must_change_password behind as an advisory.
+        if admin:
             placeholder_passwords = legacy_placeholder_bootstrap_admin_passwords()
             was_created_with_placeholder = any(
                 crud_module.verify_password(placeholder_password, admin.password_hash)
@@ -1003,6 +1018,11 @@ def ensure_admin_exists_once_from_crud(*, crud_module) -> bool:
                     bootstrap_admin_password
                 )
                 admin.password_changed_at = None
+                admin.must_change_password = True
+                # Closing the front door is not enough: a session opened with the
+                # placeholder still holds a token_version the scope resolver accepts.
+                # Bumping it, in the same transaction as the hash, invalidates them.
+                admin.token_version = int(getattr(admin, "token_version", 1) or 1) + 1
                 session.add(admin)
                 session.commit()
                 crud_module.audit_log(

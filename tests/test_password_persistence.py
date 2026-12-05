@@ -225,6 +225,57 @@ def test_ensure_admin_exists_repairs_legacy_placeholder_admin_password(
     )
 
 
+def test_ensure_admin_exists_repairs_an_existing_admin_admin_account(
+    isolated_db, monkeypatch
+):
+    """An install that already created admin/admin must not keep it after startup.
+
+    The row was written by a build that fell back to "admin" and left
+    must_change_password as an advisory, so the flag cannot be the gate: the hash
+    itself is the evidence.
+    """
+
+    from src.crud import (
+        User,
+        UserRole,
+        authenticate_user_detailed,
+        ensure_admin_exists,
+        get_session_context,
+        hash_password,
+        select,
+    )
+
+    monkeypatch.setenv("OKR_ENV", "development")
+    monkeypatch.setenv("OKR_BOOTSTRAP_ADMIN_PASSWORD", "ConfiguredAdminPassword!2026")
+    monkeypatch.delenv("OKR_RUNTIME_ENV", raising=False)
+
+    with get_session_context() as session:
+        session.add(
+            User(
+                username="admin",
+                password_hash=hash_password("admin"),
+                must_change_password=False,
+                password_changed_at=None,
+                display_name="Administrator",
+                role=UserRole.ADMIN,
+            )
+        )
+        session.commit()
+
+    assert ensure_admin_exists() is True
+
+    assert authenticate_user_detailed("admin", "admin")["success"] is False
+    assert (
+        authenticate_user_detailed("admin", "ConfiguredAdminPassword!2026")["success"]
+        is True
+    )
+    with get_session_context() as session:
+        admin = session.exec(select(User).where(User.username == "admin")).first()
+        assert admin.must_change_password is True
+        # A session opened with the placeholder would still be accepted otherwise.
+        assert admin.token_version == 2
+
+
 def test_create_user_rejects_weak_password_when_strict_policy_enabled(
     isolated_db, monkeypatch
 ):

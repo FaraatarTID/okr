@@ -43,6 +43,7 @@ describe("oidc config", () => {
   it("surfaces through readConfig so the server can decide to register the routes", () => {
     const config = readConfig({
       OKR_BACKEND_API_URL: "http://backend-api:8100",
+      OKR_ENV: "development",
       OKR_BACKEND_SERVICE_TOKEN: "svc-token",
       BFF_SESSION_SECRET: "a-very-secure-session-secret-that-is-at-least-32-chars",
       ...COMPLETE_OIDC,
@@ -54,6 +55,7 @@ describe("oidc config", () => {
   it("leaves oidc unset for a password-only deployment", () => {
     const config = readConfig({
       OKR_BACKEND_API_URL: "http://backend-api:8100",
+      OKR_ENV: "development",
       OKR_BACKEND_SERVICE_TOKEN: "svc-token",
       BFF_SESSION_SECRET: "a-very-secure-session-secret-that-is-at-least-32-chars",
     });

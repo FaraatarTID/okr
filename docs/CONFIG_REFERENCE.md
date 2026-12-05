@@ -13,6 +13,10 @@ Runtime environment
 - `OKR_ENV` (alias `OKR_RUNTIME_ENV`) declares what the runtime is. It fails closed:
   only an explicit development name opts into relaxed behaviour.
   - Relaxed: `development`, `dev`, `local`, `test`, `testing`.
+- `OKR_ENV` and its alias `OKR_RUNTIME_ENV` are compared by what they mean, not by
+  spelling: `test` alongside `dev` is not a conflict, because both are development.
+  A pair that disagrees about the verdict - one development name and one anything
+  else - resolves to production.
   - Everything else - unset, empty, `staging`, `prd`, `prerelease`, or anything
     unrecognised - is treated as **production**.
 - In production the bootstrap administrator password is mandatory and must satisfy the
@@ -24,6 +28,11 @@ Runtime environment
   must not be weaker than production because of an environment label.
 - `OKR_ENFORCE_STRONG_PASSWORD_POLICY` defaults to the answer of that same question, so it
   is `true` in production and must be set explicitly to relax it.
+
+- Existing installs: an `admin` row whose stored password is one of the historical
+  placeholders, or the old fallback `admin`, is rewritten to the configured bootstrap
+  password at startup and flagged `must_change_password`. The flag alone was advisory,
+  so the stored hash is what triggers the rewrite.
 
 Database
 
