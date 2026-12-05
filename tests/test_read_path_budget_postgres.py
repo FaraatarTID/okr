@@ -44,6 +44,20 @@ POOLER_DSN_ENV = "OKR_TEST_PGBOUNCER_URL"
 REQUIRE_POOLER_DSN_ENV = "OKR_REQUIRE_TEST_PGBOUNCER_URL"
 
 
+@pytest.fixture(autouse=True)
+def _declare_test_environment(monkeypatch):
+    """Build the real app under the suite's declared environment.
+
+    This module constructs the production app factory, so a leftover OKR_ENV from
+    another test would otherwise turn startup validation on in the middle of the
+    suite. Conftest declares the suite as a test environment; restate it here so the
+    module does not depend on collection order.
+    """
+
+    monkeypatch.setenv("OKR_ENV", "test")
+    monkeypatch.delenv("OKR_RUNTIME_ENV", raising=False)
+
+
 def _pgbouncer_url() -> str:
     value = (os.getenv(POOLER_DSN_ENV) or "").strip()
     parsed = urlsplit(value)
