@@ -5,8 +5,10 @@ import { readConfig } from "../src/config.js";
 describe("spa-bff config", () => {
   it("loads defaults with explicit session secret", () => {
     const config = readConfig({
+      OKR_ENV: "production",
       OKR_BACKEND_API_URL: "http://backend-api:8100",
-      OKR_BACKEND_SERVICE_TOKEN: "svc-token",
+      OKR_BACKEND_SERVICE_TOKEN: "svc-token-with-more-than-24-chars",
+      OKR_BACKEND_SIGNING_SECRET: "signing-secret-that-is-longer-than-thirty-two",
       BFF_SESSION_SECRET: "a-very-secure-session-secret-that-is-at-least-32-chars",
     });
     expect(config.requestTimeoutMs).toBe(20_000);

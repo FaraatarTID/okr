@@ -21,6 +21,7 @@ from src.domain.password_policy import (
 _ENVIRONMENT_VARIABLES = (
     "OKR_ENV",
     "OKR_RUNTIME_ENV",
+    "NODE_ENV",
     "OKR_DEPLOYMENT_PROFILE",
     "OKR_SAAS_MODE",
     "OKR_ENFORCE_STRONG_PASSWORD_POLICY",
@@ -169,3 +170,53 @@ def test_a_weak_bootstrap_password_is_refused_before_hashing(
 
     with pytest.raises(ValueError, match="at least"):
         resolve_bootstrap_admin_password_from_crud(crud_module=crud_module)
+
+
+def test_a_conflicting_environment_alias_fails_closed(clean_environment):
+    clean_environment.setenv("OKR_ENV", "development")
+    clean_environment.setenv("OKR_RUNTIME_ENV", "production")
+
+    # Two names disagreeing is a misconfiguration, so the strict reading wins.
+    assert runtime_env_name() == "production"
+    assert is_production_runtime() is True
+
+
+def test_a_consistent_environment_alias_is_honoured(clean_environment):
+    clean_environment.setenv("OKR_ENV", "development")
+    clean_environment.setenv("OKR_RUNTIME_ENV", "development")
+
+    assert is_production_runtime() is False
+
+
+def test_node_env_is_the_last_resort(clean_environment):
+    clean_environment.setenv("NODE_ENV", "development")
+
+    assert runtime_env_name() == "development"
+    assert is_production_runtime() is False
+
+
+def test_backend_settings_apply_the_same_rule():
+    from backend_app.config import _is_production_runtime
+
+    # The settings module used to keep its own allow-list, so an unset environment
+    # got a strict password policy but memory security state and a loopback bind.
+    assert _is_production_runtime("staging") is True
+    assert _is_production_runtime("") is True
+    assert _is_production_runtime("production") is True
+    assert _is_production_runtime("development") is False
+    assert _is_production_runtime("test") is False
+
+
+def test_the_startup_error_names_the_missing_variable_and_the_escape_hatch(
+    clean_environment, crud_module
+):
+    with pytest.raises(RuntimeError) as missing:
+        resolve_bootstrap_admin_password_from_crud(crud_module=crud_module)
+    assert "OKR_BOOTSTRAP_ADMIN_PASSWORD" in str(missing.value)
+    assert "OKR_ENV=development" in str(missing.value)
+
+    clean_environment.setenv(_BOOTSTRAP_ADMIN_PASSWORD_ENV, "CHANGE_ME")
+    with pytest.raises(RuntimeError) as placeholder:
+        resolve_bootstrap_admin_password_from_crud(crud_module=crud_module)
+    assert "OKR_BOOTSTRAP_ADMIN_PASSWORD" in str(placeholder.value)
+    assert "OKR_ENV=development" in str(placeholder.value)

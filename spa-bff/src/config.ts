@@ -69,7 +69,24 @@ const DEFAULT_TIMEOUT_MS = 20_000;
 const DEFAULT_SESSION_TTL_SECONDS = 28_800;
 const DEFAULT_OIDC_TRANSACTION_TTL_SECONDS = 600;
 const DEFAULT_OIDC_SCOPE = "openid email profile";
-const PRODUCTION_ENVS = new Set(["prod", "production"]);
+// Mirrors src/domain/password_policy.py: the relaxed path is named explicitly, and
+// everything else - unset, staging, a typo - is production.
+const DEVELOPMENT_ENVS = new Set(["development", "dev", "local", "test", "testing"]);
+// Customer-facing profiles are production whatever the environment label says.
+const STRICT_DEPLOYMENT_PROFILES = new Set(["single_tenant_saas", "saas", "control_plane"]);
+const TRUTHY_VALUES = new Set(["1", "true", "yes", "on"]);
+
+function resolveRuntimeEnvironment(env: NodeJS.ProcessEnv): string {
+  const primary = String(env.OKR_ENV ?? "").trim().toLowerCase();
+  const alias = String(env.OKR_RUNTIME_ENV ?? "").trim().toLowerCase();
+  // Two names disagreeing is a misconfiguration, so the strict reading wins.
+  if (primary && alias && primary !== alias) {
+    return "production";
+  }
+  return (
+    primary || alias || String(env.NODE_ENV ?? "").trim().toLowerCase() || "production"
+  );
+}
 
 const INSECURE_BACKEND_VALUES = new Set([
   "CHANGE_ME",
@@ -130,10 +147,14 @@ const PRIVATE_DNS_SUFFIXES = [
 ];
 
 function _isProductionRuntime(env: NodeJS.ProcessEnv): boolean {
-  const runtime = String(
-    env.OKR_RUNTIME_ENV ?? env.OKR_ENV ?? env.NODE_ENV ?? "development",
-  ).trim().toLowerCase();
-  return PRODUCTION_ENVS.has(runtime);
+  const profile = String(env.OKR_DEPLOYMENT_PROFILE ?? "").trim().toLowerCase();
+  if (STRICT_DEPLOYMENT_PROFILES.has(profile)) {
+    return true;
+  }
+  if (TRUTHY_VALUES.has(String(env.OKR_SAAS_MODE ?? "").trim().toLowerCase())) {
+    return true;
+  }
+  return !DEVELOPMENT_ENVS.has(resolveRuntimeEnvironment(env));
 }
 
 function _looksLikePlaceholder(value: string): boolean {
@@ -218,7 +239,8 @@ function _validatePrivateBackendApiUrl(raw: string): string {
 
 function requireSessionSecret(env: NodeJS.ProcessEnv): string {
   const secret = String(env.BFF_SESSION_SECRET ?? "").trim();
-  const isDevelopment = String(env.NODE_ENV ?? "").trim().toLowerCase() === "development";
+  // Same question as everywhere else: only an explicit development name may relax.
+  const isDevelopment = !_isProductionRuntime(env);
   if (!secret) {
     if (isDevelopment) {
       return randomBytes(32).toString("hex");
@@ -394,10 +416,7 @@ export function readConfig(env: NodeJS.ProcessEnv = process.env): BffConfig {
     DEFAULT_SESSION_TTL_SECONDS,
     "BFF_SESSION_TTL_SECONDS",
   );
-  const cookieSecure = parseBool(
-    env.BFF_COOKIE_SECURE,
-    String(env.NODE_ENV ?? "").trim().toLowerCase() !== "development",
-  );
+  const cookieSecure = parseBool(env.BFF_COOKIE_SECURE, _isProductionRuntime(env));
 
   const config: BffConfig = {
     host: String(env.BFF_HOST ?? DEFAULT_HOST).trim() || DEFAULT_HOST,

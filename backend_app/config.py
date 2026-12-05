@@ -136,21 +136,16 @@ class BackendSettings:
 
 def get_backend_settings() -> BackendSettings:
     from src.config_runtime import get_config_value
-
-    runtime_env = (
-        str(
-            get_config_value(
-                "OKR_ENV",
-                get_config_value(
-                    "OKR_RUNTIME_ENV", get_config_value("NODE_ENV", "development")
-                ),
-            )
-        )
-        .strip()
-        .lower()
-        or "development"
+    from src.domain.password_policy import (
+        is_development_environment_name,
+        resolve_runtime_environment,
     )
-    is_production = runtime_env in {"prod", "production"}
+
+    # Same rule as the password policy. Otherwise an unset environment would get a
+    # strict password policy but memory security state and a loopback bind, which is
+    # the same fail-open wearing different clothes.
+    runtime_env = resolve_runtime_environment()
+    is_production = not is_development_environment_name(runtime_env)
     security_state_backend_default = "database" if is_production else "memory"
     # Secure-by-default: bind to loopback unless explicitly configured or running
     # in production (where a container/orchestrator sets OKR_BACKEND_HOST itself).
@@ -330,7 +325,9 @@ def get_backend_settings() -> BackendSettings:
 
 
 def _is_production_runtime(runtime_env: str) -> bool:
-    return str(runtime_env or "").strip().lower() in _PRODUCTION_ENVS
+    from src.domain.password_policy import is_development_environment_name
+
+    return not is_development_environment_name(runtime_env)
 
 
 def validate_production_settings(settings: BackendSettings) -> None:

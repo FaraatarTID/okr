@@ -25,6 +25,11 @@ Runtime environment
 - `OKR_ENFORCE_STRONG_PASSWORD_POLICY` defaults to the answer of that same question, so it
   is `true` in production and must be set explicitly to relax it.
 
+- Existing installs: an `admin` row whose stored password is one of the historical
+  placeholders, or the old fallback `admin`, is rewritten to the configured bootstrap
+  password at startup and flagged `must_change_password`. The flag alone was advisory,
+  so the stored hash is what triggers the rewrite.
+
 Database
 
 - Environment variables:
