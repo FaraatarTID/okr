@@ -272,6 +272,8 @@ def test_ensure_admin_exists_repairs_an_existing_admin_admin_account(
     with get_session_context() as session:
         admin = session.exec(select(User).where(User.username == "admin")).first()
         assert admin.must_change_password is True
+        # A session opened with the placeholder would still be accepted otherwise.
+        assert admin.token_version == 2
 
 
 def test_create_user_rejects_weak_password_when_strict_policy_enabled(

@@ -1019,6 +1019,10 @@ def ensure_admin_exists_once_from_crud(*, crud_module) -> bool:
                 )
                 admin.password_changed_at = None
                 admin.must_change_password = True
+                # Closing the front door is not enough: a session opened with the
+                # placeholder still holds a token_version the scope resolver accepts.
+                # Bumping it, in the same transaction as the hash, invalidates them.
+                admin.token_version = int(getattr(admin, "token_version", 1) or 1) + 1
                 session.add(admin)
                 session.commit()
                 crud_module.audit_log(
