@@ -167,7 +167,9 @@ def validate_prerelease_config(
     for key in ("OKR_ENV", "OKR_RUNTIME_ENV"):
         if _has_production_marker(env.get(key, "")):
             report.errors.append(
-                f"{key} must identify a non-production pre-release runtime."
+                f"{key} must not carry a production environment ID; "
+                "pre-release runs with production-strict behaviour, so this "
+                "checks the label, not the runtime."
             )
 
     for key in ("OKR_ENVIRONMENT_ID", "OKR_CUSTOMER_ID"):
