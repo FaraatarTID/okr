@@ -13,6 +13,9 @@ Runtime environment
 - `OKR_ENV` (alias `OKR_RUNTIME_ENV`) declares what the runtime is. It fails closed:
   only an explicit development name opts into relaxed behaviour.
   - Relaxed: `development`, `dev`, `local`, `test`, `testing`.
+- The disposable demo seeder (`scripts/seed_dev_demo.py`) refuses to run unless
+  `OKR_ENV` names a development environment. It used to deny-list a few
+  production-ish names, which let unset, `prod`, `prd` and `qa` through.
 - `OKR_ENV` and its alias `OKR_RUNTIME_ENV` are compared by what they mean, not by
   spelling: `test` alongside `dev` is not a conflict, because both are development.
   A pair that disagrees about the verdict - one development name and one anything

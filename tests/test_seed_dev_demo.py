@@ -63,11 +63,21 @@ def test_seed_is_idempotent_and_creates_minimal_hierarchy(isolated_db) -> None:
         assert len(session.exec(select(seed_dev_demo.Task)).all()) == 1
 
 
-def test_seed_rejects_production_like_environment() -> None:
-    environment = _environment("postgresql+psycopg://okr@postgres/okr")
-    environment["OKR_ENV"] = "production"
+@pytest.mark.parametrize("label", [None, "", "prod", "prd", "qa", "staging"])
+def test_seed_requires_an_explicit_development_environment(label) -> None:
+    environment = _environment("sqlite:///tmp.db")
+    if label is None:
+        environment.pop("OKR_ENV", None)
+    else:
+        environment["OKR_ENV"] = label
 
-    with pytest.raises(seed_dev_demo.SeedConfigError, match="production-like"):
+    with pytest.raises(seed_dev_demo.SeedConfigError, match="explicit development"):
         seed_dev_demo.validate_request(
             argv=["--confirm-disposable"], environ=environment
         )
+
+
+def test_seed_accepts_development() -> None:
+    seed_dev_demo.validate_request(
+        argv=["--confirm-disposable"], environ=_environment("sqlite:///tmp.db")
+    )

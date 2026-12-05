@@ -20,6 +20,7 @@ if ROOT not in sys.path:
 
 from src.crud_auth_helpers import hash_password_from_crud  # noqa: E402
 from src.db_url import is_postgres_url  # noqa: E402
+from src.domain.password_policy import is_development_environment_name  # noqa: E402
 from src.database import get_engine  # noqa: E402
 from src.models import (  # noqa: E402
     Cycle,
@@ -71,14 +72,12 @@ def validate_request(*, argv: list[str], environ: Mapping[str, str]) -> None:
         raise SeedConfigError(
             "The disposable demo refuses the single_tenant_saas profile."
         )
-    if _value(environ, "OKR_ENV").lower() in {
-        "production",
-        "staging",
-        "pre-release",
-        "prerelease",
-    }:
+    # A deny-list of production-ish names is the same fail-open shape the runtime
+    # removed: unset, prod, prd and qa all passed it. Require the opt-in instead.
+    if not is_development_environment_name(_value(environ, "OKR_ENV")):
         raise SeedConfigError(
-            "The disposable demo refuses production-like environments."
+            "The disposable demo requires an explicit development environment "
+            "(set OKR_ENV=development)."
         )
     database_url = _value(environ, "OKR_DATABASE_URL") or _value(
         environ, "DATABASE_URL"
