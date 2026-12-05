@@ -152,7 +152,7 @@ const PRIVATE_DNS_SUFFIXES = [
   ".home",
 ];
 
-function _isProductionRuntime(env: NodeJS.ProcessEnv): boolean {
+export function isProductionRuntime(env: NodeJS.ProcessEnv): boolean {
   const profile = String(env.OKR_DEPLOYMENT_PROFILE ?? "").trim().toLowerCase();
   if (STRICT_DEPLOYMENT_PROFILES.has(profile)) {
     return true;
@@ -246,7 +246,7 @@ function _validatePrivateBackendApiUrl(raw: string): string {
 function requireSessionSecret(env: NodeJS.ProcessEnv): string {
   const secret = String(env.BFF_SESSION_SECRET ?? "").trim();
   // Same question as everywhere else: only an explicit development name may relax.
-  const isDevelopment = !_isProductionRuntime(env);
+  const isDevelopment = !isProductionRuntime(env);
   if (!secret) {
     if (isDevelopment) {
       return randomBytes(32).toString("hex");
@@ -272,7 +272,7 @@ function requireSessionSecret(env: NodeJS.ProcessEnv): string {
 }
 
 function validateProductionConfig(config: BffConfig, env: NodeJS.ProcessEnv): void {
-  if (!_isProductionRuntime(env)) {
+  if (!isProductionRuntime(env)) {
     return;
   }
 
@@ -422,7 +422,7 @@ export function readConfig(env: NodeJS.ProcessEnv = process.env): BffConfig {
     DEFAULT_SESSION_TTL_SECONDS,
     "BFF_SESSION_TTL_SECONDS",
   );
-  const cookieSecure = parseBool(env.BFF_COOKIE_SECURE, _isProductionRuntime(env));
+  const cookieSecure = parseBool(env.BFF_COOKIE_SECURE, isProductionRuntime(env));
 
   const config: BffConfig = {
     host: String(env.BFF_HOST ?? DEFAULT_HOST).trim() || DEFAULT_HOST,

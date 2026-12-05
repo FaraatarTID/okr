@@ -1,0 +1,20 @@
+{
+  "why": "One table, two languages. Both suites load it, so a rule that changes in Python but not TypeScript (or the reverse) fails the other suite.",
+  "env_names": ["OKR_ENV", "OKR_RUNTIME_ENV", "NODE_ENV", "OKR_DEPLOYMENT_PROFILE", "OKR_SAAS_MODE"],
+  "cases": [
+    {"name": "nothing declared", "verdict": "production"},
+    {"name": "staging", "okr_env": "staging", "verdict": "production"},
+    {"name": "prerelease", "okr_env": "prerelease", "verdict": "production"},
+    {"name": "prd", "okr_env": "prd", "verdict": "production"},
+    {"name": "development", "okr_env": "development", "verdict": "development"},
+    {"name": "test with dev alias", "okr_env": "test", "okr_runtime_env": "dev", "verdict": "development"},
+    {"name": "test with staging alias", "okr_env": "test", "okr_runtime_env": "staging", "verdict": "production"},
+    {"name": "development with production alias", "okr_env": "development", "okr_runtime_env": "production", "verdict": "production"},
+    {"name": "explicit OKR_ENV beats NODE_ENV", "okr_env": "development", "node_env": "production", "verdict": "development", "note": "Intentional: the explicit leadership signal wins over the Node convention. Recorded here so it stays a decision rather than an accident."},
+    {"name": "node env only", "node_env": "development", "verdict": "development"},
+    {"name": "single_tenant_saas profile overrides a development name", "okr_env": "development", "okr_deployment_profile": "single_tenant_saas", "verdict": "production"},
+    {"name": "saas mode overrides a development name", "okr_env": "development", "okr_saas_mode": "true", "verdict": "production"},
+    {"name": "empty string is not a name", "okr_env": "", "verdict": "production"},
+    {"name": "case and whitespace are normalised", "okr_env": " Development ", "verdict": "development"}
+  ]
+}
