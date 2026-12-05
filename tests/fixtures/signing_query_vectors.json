@@ -1,0 +1,73 @@
+{
+  "why": "One table, two languages. The canonical query string and the HMAC payload it enters are built in src/utils/crypto_utils.py and spa-bff/src/signing.ts; both suites load this file, so a change in one language fails the other. The payload strings are pinned too: a slot moving position is a silent signature break.",
+  "canonical_cases": [
+    {"name": "no query", "raw": "", "canonical": ""},
+    {"name": "leading question mark", "raw": "?limit=10", "canonical": "limit=10"},
+    {
+      "name": "order does not matter",
+      "raw": "status=queued&limit=10",
+      "canonical": "limit=10&status=queued"
+    },
+    {
+      "name": "a repeated key keeps every pair",
+      "raw": "tag=b&tag=a",
+      "canonical": "tag=a&tag=b"
+    },
+    {
+      "name": "empty segments are dropped",
+      "raw": "a=1&&b=2&",
+      "canonical": "a=1&b=2"
+    },
+    {"name": "value-less parameter", "raw": "flag", "canonical": "flag"},
+    {
+      "name": "percent-encoding is not rewritten",
+      "raw": "q=a+b&r=%7Bx%7D",
+      "canonical": "q=a+b&r=%7Bx%7D"
+    },
+    {"name": "surrounding whitespace is trimmed", "raw": "  limit=10  ", "canonical": "limit=10"}
+  ],
+  "signature_cases": [
+    {
+      "name": "GET with filters",
+      "method": "GET",
+      "path": "/v1/jobs",
+      "query": "?limit=10&status=queued",
+      "timestamp": "1700000000",
+      "nonce": "0123456789abcdef",
+      "body": "",
+      "secret": "signing-vector-secret",
+      "session_id": null,
+      "session_actor": null,
+      "payload": "GET\n/v1/jobs\nquery:6c696d69743d3130267374617475733d717565756564\n1700000000\n0123456789abcdef\ne3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "signature": "5a5324bf94e9b83359d067ad8b7475ca8fc8c90768d023bb5fcc948cfd2e3140"
+    },
+    {
+      "name": "POST with a body and session assertions",
+      "method": "POST",
+      "path": "/v1/read/query",
+      "query": "",
+      "timestamp": "1700000100",
+      "nonce": "abcdef0123456789",
+      "body": "{\"kind\":\"atlas_snapshot\"}",
+      "secret": "signing-vector-secret",
+      "session_id": "sid-42",
+      "session_actor": "19",
+      "payload": "POST\n/v1/read/query\nquery:\n1700000100\nabcdef0123456789\n96bed8027bdbaa5eb21cf87baaa9bd0da6480580b2654da2badaf8848044c87c\nsession_id:7369642d3432\nsession_actor:3139",
+      "signature": "2c67304d5c5f54de301cfb5f9a43aca4ded96468c9e9db83333a8ab5b985609e"
+    },
+    {
+      "name": "non-ASCII percent-encoded query",
+      "method": "GET",
+      "path": "/v1/audit/events",
+      "query": "?to=2026-02-01&user=%D8%B3%D8%A7%D8%B1%D8%A7&from=2026-01-01",
+      "timestamp": "1700000200",
+      "nonce": "fedcba9876543210",
+      "body": "",
+      "secret": "signing-vector-secret",
+      "session_id": null,
+      "session_actor": null,
+      "payload": "GET\n/v1/audit/events\nquery:66726f6d3d323032362d30312d303126746f3d323032362d30322d303126757365723d254438254233254438254137254438254231254438254137\n1700000200\nfedcba9876543210\ne3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "signature": "68ffec2bfbe78be36a494447796abef7726374e0543122eac329dac4cfca0bc1"
+    }
+  ]
+}

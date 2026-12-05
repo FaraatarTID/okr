@@ -7,19 +7,29 @@ from types import SimpleNamespace
 
 from fastapi.testclient import TestClient
 
+from src.utils.crypto_utils import canonical_query_string
+
 
 _SESSION_ID = "request-signing-test-session"
 _SESSION_ACTOR = "1"
 
 
 def _sign_request(
-    *, secret: str, method: str, path: str, timestamp: str, nonce: str, body: bytes
+    *,
+    secret: str,
+    method: str,
+    path: str,
+    timestamp: str,
+    nonce: str,
+    body: bytes,
+    query: str = "",
 ) -> str:
     body_digest = hashlib.sha256(body or b"").hexdigest()
     payload = "\n".join(
         [
             str(method).upper(),
             path,
+            f"query:{canonical_query_string(query).encode().hex()}",
             timestamp,
             nonce,
             body_digest,
@@ -143,6 +153,69 @@ def test_replay_nonce_is_rejected(monkeypatch):
     assert first.status_code == 200
     assert second.status_code == 401
     assert "replay" in str(second.json().get("detail", "")).lower()
+
+
+def _signed_headers(
+    *, body: bytes, query: str = "", nonce: str, secret: str = "test-signing-secret"
+) -> dict[str, str]:
+    timestamp = str(int(time.time()))
+    return {
+        "Content-Type": "application/json",
+        "X-OKR-Actor": "alice",
+        "X-OKR-Session-Id": _SESSION_ID,
+        "X-OKR-Session-Actor": _SESSION_ACTOR,
+        "X-OKR-Timestamp": timestamp,
+        "X-OKR-Nonce": nonce,
+        "X-OKR-Signature": _sign_request(
+            secret=secret,
+            method="POST",
+            path="/v1/timer/start",
+            timestamp=timestamp,
+            nonce=nonce,
+            body=body,
+            query=query,
+        ),
+    }
+
+
+def test_changing_the_query_string_invalidates_the_signature(monkeypatch):
+    client = _make_client(monkeypatch)
+    body = b'{"task_id":42,"user_id":"alice"}'
+    headers = _signed_headers(body=body, query="?limit=10", nonce="nonce-query-changed")
+
+    response = client.post("/v1/timer/start?limit=999", content=body, headers=headers)
+
+    assert response.status_code == 401
+    assert "signature" in str(response.json().get("detail", "")).lower()
+
+
+def test_a_signature_that_ignores_the_query_does_not_authorize_one(monkeypatch):
+    # The reported gap: a path-only signature used to cover a request that carried
+    # filters, so anything between the BFF and the backend could rewrite them.
+    client = _make_client(monkeypatch)
+    body = b'{"task_id":42,"user_id":"alice"}'
+    headers = _signed_headers(body=body, query="", nonce="nonce-query-absent")
+
+    response = client.post(
+        "/v1/timer/start?scope=everything&limit=999", content=body, headers=headers
+    )
+
+    assert response.status_code == 401
+    assert "signature" in str(response.json().get("detail", "")).lower()
+
+
+def test_reordered_query_parameters_keep_the_signature_valid(monkeypatch):
+    client = _make_client(monkeypatch)
+    body = b'{"task_id":42,"user_id":"alice"}'
+    headers = _signed_headers(
+        body=body, query="?limit=10&status=queued", nonce="nonce-query-reordered"
+    )
+
+    response = client.post(
+        "/v1/timer/start?status=queued&limit=10", content=body, headers=headers
+    )
+
+    assert response.status_code == 200
 
 
 def test_missing_signature_headers_are_rejected(monkeypatch):

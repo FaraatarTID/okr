@@ -10,6 +10,8 @@ from types import SimpleNamespace
 import pytest
 from fastapi.testclient import TestClient
 
+from src.utils.crypto_utils import canonical_query_string
+
 
 SECRET = "t23-test-signing-secret"
 TOKEN = "t23-test-service-token"
@@ -18,7 +20,15 @@ TOKEN = "t23-test-service-token"
 def _signature(
     method: str, path: str, body: bytes, timestamp: str, nonce: str, **extra
 ):
-    parts = [method.upper(), path, timestamp, nonce, hashlib.sha256(body).hexdigest()]
+    query = path.split("?", 1)[1] if "?" in path else ""
+    parts = [
+        method.upper(),
+        path,
+        f"query:{canonical_query_string(query).encode().hex()}",
+        timestamp,
+        nonce,
+        hashlib.sha256(body).hexdigest(),
+    ]
     sid = extra.get("x_okr_session_id")
     actor = extra.get("x_okr_session_actor")
     if sid is not None or actor is not None:

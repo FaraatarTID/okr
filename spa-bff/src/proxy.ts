@@ -151,6 +151,7 @@ export async function proxyToBackend(
   const securityHeaders = buildBackendSecurityHeaders({
     method,
     path,
+    query: queryString,
     bodyBytes,
     serviceToken: config.backendServiceToken,
     signingSecret: config.backendSigningSecret,

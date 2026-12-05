@@ -20,6 +20,7 @@ from sqlmodel import Session, select
 
 from backend_app.schemas import AuthUserView
 from src.models import User, UserRole
+from src.utils.crypto_utils import canonical_query_string
 from src.saas.identity_binding import (
     EXTERNAL_IDENTITY_INACTIVE,
     EXTERNAL_IDENTITY_UNBOUND,
@@ -37,7 +38,15 @@ ISSUER = "https://idp.example.com/realms/exchange"
 
 
 def _signature(method: str, path: str, body: bytes, timestamp: str, nonce: str) -> str:
-    parts = [method.upper(), path, timestamp, nonce, hashlib.sha256(body).hexdigest()]
+    query = path.split("?", 1)[1] if "?" in path else ""
+    parts = [
+        method.upper(),
+        path,
+        f"query:{canonical_query_string(query).encode().hex()}",
+        timestamp,
+        nonce,
+        hashlib.sha256(body).hexdigest(),
+    ]
     return hmac.new(
         SECRET.encode(), "\n".join(parts).encode(), hashlib.sha256
     ).hexdigest()
