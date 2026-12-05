@@ -395,7 +395,14 @@ def validate_production_settings(settings: BackendSettings) -> None:
         )
 
     if errors:
+        context = (
+            f"runtime_env={settings.runtime_env!r}"
+            f", OKR_ENV={os.getenv('OKR_ENV')!r}"
+            f", OKR_RUNTIME_ENV={os.getenv('OKR_RUNTIME_ENV')!r}"
+            f", NODE_ENV={os.getenv('NODE_ENV')!r}"
+            f", OKR_DEPLOYMENT_PROFILE={os.getenv('OKR_DEPLOYMENT_PROFILE')!r}"
+        )
         raise RuntimeError(
-            "Backend production startup validation failed:\n"
+            f"Backend production startup validation failed ({context}):\n"
             + "\n".join(f"- {message}" for message in errors)
         )
