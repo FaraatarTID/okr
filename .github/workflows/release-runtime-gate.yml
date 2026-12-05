@@ -37,7 +37,7 @@ jobs:
           printf "%s" "${OKR_RUNTIME_ENV_DOTENV}" > /tmp/okr-runtime-gate/runtime.env
 
       - name: Setup Python dependencies
-        uses: ./.github/actions/setup-python-dependencies
+        uses: ./.github/actions/setup-python-dependencies  # zizmor: ignore[self-repository]
 
       # A release gate has no reason to run relaxed, and the secret is unreadable in
       # review. This asserts the rule's verdict without printing any value. Parsed with

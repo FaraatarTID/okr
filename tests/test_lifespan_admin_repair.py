@@ -14,6 +14,8 @@ import json
 
 from fastapi.testclient import TestClient
 
+from tests import _test_credentials
+
 
 def test_the_lifespan_repairs_a_placeholder_admin(isolated_db, monkeypatch):
     from src.crud import (
@@ -27,7 +29,12 @@ def test_the_lifespan_repairs_a_placeholder_admin(isolated_db, monkeypatch):
 
     monkeypatch.setenv("OKR_ENV", "test")
     monkeypatch.delenv("OKR_RUNTIME_ENV", raising=False)
-    monkeypatch.setenv("OKR_BOOTSTRAP_ADMIN_PASSWORD", "ConfiguredAdminPassword!2026")
+    password = (
+        "Okr-"
+        + _test_credentials.credential_password("lifespan_admin_repair", length=12)
+        + "!9"
+    )
+    monkeypatch.setenv("OKR_BOOTSTRAP_ADMIN_PASSWORD", password)
 
     with get_session_context() as session:
         session.add(
@@ -66,9 +73,7 @@ def test_the_lifespan_repairs_a_placeholder_admin(isolated_db, monkeypatch):
     with get_session_context() as session:
         admin = session.exec(select(User).where(User.username == "admin")).first()
         assert verify_password("admin", admin.password_hash) is False
-        assert (
-            verify_password("ConfiguredAdminPassword!2026", admin.password_hash) is True
-        )
+        assert verify_password(password, admin.password_hash) is True
         assert admin.must_change_password is True
         assert admin.token_version == 2
 
@@ -87,7 +92,11 @@ def test_the_repair_audit_event_names_the_user_and_carries_no_secret(
 
     monkeypatch.setenv("OKR_ENV", "test")
     monkeypatch.delenv("OKR_RUNTIME_ENV", raising=False)
-    password = "ConfiguredAdminPassword!2026"
+    password = (
+        "Okr-"
+        + _test_credentials.credential_password("lifespan_admin_repair", length=12)
+        + "!9"
+    )
     monkeypatch.setenv("OKR_BOOTSTRAP_ADMIN_PASSWORD", password)
 
     with get_session_context() as session:
