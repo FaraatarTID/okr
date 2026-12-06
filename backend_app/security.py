@@ -19,7 +19,11 @@ from backend_app.security_state import (
     register_nonce_once,
     reset_security_state_for_tests,
 )
-from src.utils.crypto_utils import body_digest_hex, canonical_signing_payload
+from src.utils.crypto_utils import (
+    SIGNED_CONTEXT_HEADERS,
+    body_digest_hex,
+    canonical_signing_payload,
+)
 
 
 def _expected_signature(
@@ -31,6 +35,7 @@ def _expected_signature(
     body: bytes,
     secret: str,
     query: str = "",
+    context: dict[str, str] | None = None,
     session_id: str | None = None,
     session_actor: str | None = None,
 ) -> str:
@@ -41,6 +46,7 @@ def _expected_signature(
         nonce=nonce,
         body_digest=body_digest_hex(body),
         query=query,
+        context=context,
         session_id=session_id,
         session_actor=session_actor,
     )
@@ -49,6 +55,21 @@ def _expected_signature(
         payload.encode("utf-8"),
         hashlib.sha256,
     ).hexdigest()
+
+
+def _signing_context(request: Request) -> dict[str, str]:
+    """The forwarded headers the signature covers, read exactly as the controls read them.
+
+    This returns the same dict the payload hashes, so there is no second reading order
+    that could disagree with the first. A header is present in the dict only when it is
+    present on the request; an absent one is signed as absent, so adding a header that
+    was not signed also fails verification.
+    """
+    return {
+        name: str(request.headers[name])
+        for name in SIGNED_CONTEXT_HEADERS
+        if request.headers.get(name) is not None
+    }
 
 
 def _register_nonce_or_reject(*, nonce: str, now_ts: int, window_seconds: int) -> None:
@@ -123,6 +144,7 @@ async def _verify_request_signature(
     body = await request.body()
     session_id = request.headers.get("x-okr-session-id")
     session_actor = request.headers.get("x-okr-session-actor")
+    context = _signing_context(request)
 
     def _try_signature(candidate_secret: str) -> bool:
         expected = _expected_signature(
@@ -133,6 +155,7 @@ async def _verify_request_signature(
             nonce=nonce,
             body=body,
             secret=candidate_secret,
+            context=context,
             session_id=session_id,
             session_actor=session_actor,
         )

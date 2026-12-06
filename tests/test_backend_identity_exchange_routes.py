@@ -20,7 +20,7 @@ from sqlmodel import Session, select
 
 from backend_app.schemas import AuthUserView
 from src.models import User, UserRole
-from src.utils.crypto_utils import canonical_query_string
+from src.utils.crypto_utils import body_digest_hex, canonical_signing_payload
 from src.saas.identity_binding import (
     EXTERNAL_IDENTITY_INACTIVE,
     EXTERNAL_IDENTITY_UNBOUND,
@@ -37,18 +37,30 @@ PATH = "/v1/internal/identity/exchange"
 ISSUER = "https://idp.example.com/realms/exchange"
 
 
-def _signature(method: str, path: str, body: bytes, timestamp: str, nonce: str) -> str:
-    query = path.split("?", 1)[1] if "?" in path else ""
-    parts = [
-        method.upper(),
-        path,
-        f"query:{canonical_query_string(query).encode().hex()}",
-        timestamp,
-        nonce,
-        hashlib.sha256(body).hexdigest(),
-    ]
+def _signature(
+    method: str,
+    path: str,
+    body: bytes,
+    timestamp: str,
+    nonce: str,
+    *,
+    context: dict[str, str] | None = None,
+) -> str:
+    # `path` may carry a query string; the payload keeps the two in separate slots, so
+    # the split happens once here rather than the query riding along in the path slot.
+    path_only, _, query = path.partition("?")
     return hmac.new(
-        SECRET.encode(), "\n".join(parts).encode(), hashlib.sha256
+        SECRET.encode(),
+        canonical_signing_payload(
+            method=method,
+            path=path_only,
+            query=query,
+            context=context,
+            timestamp=timestamp,
+            nonce=nonce,
+            body_digest=body_digest_hex(body),
+        ).encode(),
+        hashlib.sha256,
     ).hexdigest()
 
 

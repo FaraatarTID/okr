@@ -10,7 +10,11 @@ from types import SimpleNamespace
 import pytest
 from fastapi.testclient import TestClient
 
-from src.utils.crypto_utils import canonical_query_string
+from src.utils.crypto_utils import (
+    SIGNED_CONTEXT_HEADERS,
+    body_digest_hex,
+    canonical_signing_payload,
+)
 
 
 SECRET = "t23-test-signing-secret"
@@ -18,28 +22,35 @@ TOKEN = "t23-test-service-token"
 
 
 def _signature(
-    method: str, path: str, body: bytes, timestamp: str, nonce: str, **extra
+    method: str,
+    path: str,
+    body: bytes,
+    timestamp: str,
+    nonce: str,
+    *,
+    context: dict[str, str] | None = None,
+    **extra,
 ):
-    query = path.split("?", 1)[1] if "?" in path else ""
-    parts = [
-        method.upper(),
-        path,
-        f"query:{canonical_query_string(query).encode().hex()}",
-        timestamp,
-        nonce,
-        hashlib.sha256(body).hexdigest(),
-    ]
-    sid = extra.get("x_okr_session_id")
-    actor = extra.get("x_okr_session_actor")
-    if sid is not None or actor is not None:
-        parts.extend(
-            [
-                f"session_id:{sid.encode().hex() if sid is not None else '-'}",
-                f"session_actor:{actor.encode().hex() if actor is not None else '-'}",
-            ]
-        )
+    # `path` may carry a query string for the caller's convenience. It has to be split
+    # here: the payload has a path slot and a query slot, and signing the combined
+    # string would put the query in the path slot, which is a payload the server never
+    # produces. Deriving both slots from one string is exactly how the two diverged
+    # before, so the split happens once, in the builder's terms.
+    path_only, _, query = path.partition("?")
     return hmac.new(
-        SECRET.encode(), "\n".join(parts).encode(), hashlib.sha256
+        SECRET.encode(),
+        canonical_signing_payload(
+            method=method,
+            path=path_only,
+            query=query,
+            context=context,
+            timestamp=timestamp,
+            nonce=nonce,
+            body_digest=body_digest_hex(body),
+            session_id=extra.get("x_okr_session_id"),
+            session_actor=extra.get("x_okr_session_actor"),
+        ).encode(),
+        hashlib.sha256,
     ).hexdigest()
 
 
@@ -52,12 +63,20 @@ def _request(client, method, path, *, body=b"", headers=None, nonce=None, **sign
         "Content-Type": "application/json",
     }
     request_headers.update(headers or {})
+    # Sign the forwarded context headers the request actually carries: the backend
+    # folds them into the payload, so an unsigned one is a signature mismatch.
+    context = {
+        name: str(request_headers[name])
+        for name in SIGNED_CONTEXT_HEADERS
+        if request_headers.get(name) is not None
+    }
     request_headers["X-OKR-Signature"] = _signature(
         method,
         path,
         body,
         timestamp,
         request_headers["X-OKR-Nonce"],
+        context=context or None,
         **signed,
     )
     return client.request(method, path, content=body, headers=request_headers)

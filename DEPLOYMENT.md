@@ -598,6 +598,15 @@ Security note:
 Request signing between `spa-bff` and `backend-api` uses HMAC-SHA256 over a
 canonical payload. Rotation is config-only — no code deploy required.
 
+The payload is the method, path, `query:<hex>`, `context:<hex>`, timestamp, nonce,
+body digest, then `session_id:<hex|->` and `session_actor:<hex|->` when a session is
+asserted. Rotation does not change the payload, so a rotation rehearsal does not
+exercise a payload change; the two are different operations. Changing the slot list
+*is* a payload change and invalidates every in-flight signature, so it requires
+deploying the BFF and the backend together rather than rotating a key.
+`docs/bff-security-review.md` records which forwarded inputs are signed and why the
+remainder are bound other ways.
+
 ### Configuration keys
 
 | Key | Meaning |

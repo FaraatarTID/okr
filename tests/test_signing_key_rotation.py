@@ -19,7 +19,7 @@ from types import SimpleNamespace
 
 from fastapi.testclient import TestClient
 
-from src.utils.crypto_utils import canonical_query_string
+from src.utils.crypto_utils import body_digest_hex, canonical_signing_payload
 
 _CURRENT_SECRET = "current-signing-secret-0123456789abcdef"
 _PREVIOUS_SECRET = "previous-signing-secret-fedcba9876543210"
@@ -36,19 +36,19 @@ def _sign_request(
     nonce: str,
     body: bytes,
     query: str = "",
+    context: dict[str, str] | None = None,
 ) -> str:
-    body_digest = hashlib.sha256(body or b"").hexdigest()
-    payload = "\n".join(
-        [
-            method.upper(),
-            path,
-            f"query:{canonical_query_string(query).encode().hex()}",
-            timestamp,
-            nonce,
-            body_digest,
-            f"session_id:{_SESSION_ID.encode().hex()}",
-            f"session_actor:{_SESSION_ACTOR.encode().hex()}",
-        ]
+    # The real builder, so this suite follows the payload instead of reimplementing it.
+    payload = canonical_signing_payload(
+        method=method,
+        path=path,
+        query=query,
+        context=context,
+        timestamp=timestamp,
+        nonce=nonce,
+        body_digest=body_digest_hex(body or b""),
+        session_id=_SESSION_ID,
+        session_actor=_SESSION_ACTOR,
     )
     return hmac.new(
         secret.encode("utf-8"), payload.encode("utf-8"), hashlib.sha256

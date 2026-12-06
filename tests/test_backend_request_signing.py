@@ -7,7 +7,7 @@ from types import SimpleNamespace
 
 from fastapi.testclient import TestClient
 
-from src.utils.crypto_utils import canonical_query_string
+from src.utils.crypto_utils import body_digest_hex, canonical_signing_payload
 
 
 _SESSION_ID = "request-signing-test-session"
@@ -23,19 +23,21 @@ def _sign_request(
     nonce: str,
     body: bytes,
     query: str = "",
+    context: dict[str, str] | None = None,
 ) -> str:
-    body_digest = hashlib.sha256(body or b"").hexdigest()
-    payload = "\n".join(
-        [
-            str(method).upper(),
-            path,
-            f"query:{canonical_query_string(query).encode().hex()}",
-            timestamp,
-            nonce,
-            body_digest,
-            f"session_id:{_SESSION_ID.encode().hex()}",
-            f"session_actor:{_SESSION_ACTOR.encode().hex()}",
-        ]
+    # The real builder, not a copy of its format: a test that rebuilds the payload by
+    # hand agrees with whatever the test author believed, so a slot the server added
+    # would go unnoticed here while the server kept enforcing it.
+    payload = canonical_signing_payload(
+        method=method,
+        path=path,
+        query=query,
+        context=context,
+        timestamp=timestamp,
+        nonce=nonce,
+        body_digest=body_digest_hex(body or b""),
+        session_id=_SESSION_ID,
+        session_actor=_SESSION_ACTOR,
     )
     return hmac.new(
         secret.encode("utf-8"), payload.encode("utf-8"), hashlib.sha256
@@ -121,31 +123,8 @@ def test_signed_request_is_accepted(monkeypatch):
 
 def test_replay_nonce_is_rejected(monkeypatch):
     client = _make_client(monkeypatch)
-    secret = "test-signing-secret"
-
-    payload = {"task_id": 7, "user_id": "alice"}
-    body = json.dumps(payload, separators=(",", ":"), ensure_ascii=False).encode(
-        "utf-8"
-    )
-    timestamp = str(int(time.time()))
-    nonce = "nonce-replay-1"
-    signature = _sign_request(
-        secret=secret,
-        method="POST",
-        path="/v1/timer/start",
-        timestamp=timestamp,
-        nonce=nonce,
-        body=body,
-    )
-    headers = {
-        "Content-Type": "application/json",
-        "X-OKR-Actor": "alice",
-        "X-OKR-Session-Id": _SESSION_ID,
-        "X-OKR-Session-Actor": _SESSION_ACTOR,
-        "X-OKR-Timestamp": timestamp,
-        "X-OKR-Nonce": nonce,
-        "X-OKR-Signature": signature,
-    }
+    body = b'{"task_id":7,"user_id":"alice"}'
+    headers = _signed_headers(body=body, nonce="nonce-replay-1")
 
     first = client.post("/v1/timer/start", content=body, headers=headers)
     second = client.post("/v1/timer/start", content=body, headers=headers)
@@ -156,7 +135,12 @@ def test_replay_nonce_is_rejected(monkeypatch):
 
 
 def _signed_headers(
-    *, body: bytes, query: str = "", nonce: str, secret: str = "test-signing-secret"
+    *,
+    body: bytes,
+    query: str = "",
+    nonce: str,
+    secret: str = "test-signing-secret",
+    context: dict[str, str] | None = None,
 ) -> dict[str, str]:
     timestamp = str(int(time.time()))
     return {
@@ -174,6 +158,7 @@ def _signed_headers(
             nonce=nonce,
             body=body,
             query=query,
+            context=context,
         ),
     }
 
@@ -216,6 +201,92 @@ def test_reordered_query_parameters_keep_the_signature_valid(monkeypatch):
     )
 
     assert response.status_code == 200
+
+
+def test_rewriting_the_forwarded_client_ip_invalidates_the_signature(monkeypatch):
+    # The forwarded IP keys the per-client rate limit and the login lockout. It used to
+    # cross the BFF-to-backend hop unsigned, so a rewrite there changed an enforcement
+    # decision without touching the signature.
+    client = _make_client(monkeypatch)
+    body = b'{"task_id":42,"user_id":"alice"}'
+    headers = _signed_headers(
+        body=body,
+        nonce="nonce-client-ip-rewritten",
+        context={"x-okr-client-ip": "203.0.113.7"},
+    )
+    headers["X-OKR-Client-IP"] = "198.51.100.9"
+
+    response = client.post("/v1/timer/start", content=body, headers=headers)
+
+    assert response.status_code == 401
+    assert "signature" in str(response.json().get("detail", "")).lower()
+
+
+def test_dropping_a_signed_context_header_invalidates_the_signature(monkeypatch):
+    # Absence is signed too: removing a header must not be a way to escape its slot.
+    client = _make_client(monkeypatch)
+    body = b'{"task_id":42,"user_id":"alice"}'
+    headers = _signed_headers(
+        body=body,
+        nonce="nonce-client-ip-dropped",
+        context={"x-okr-client-ip": "203.0.113.7"},
+    )
+
+    response = client.post("/v1/timer/start", content=body, headers=headers)
+
+    assert response.status_code == 401
+    assert "signature" in str(response.json().get("detail", "")).lower()
+
+
+def test_adding_an_unsigned_context_header_invalidates_the_signature(monkeypatch):
+    # The mirror case: a signature computed without the header does not authorize a
+    # request that suddenly carries one.
+    client = _make_client(monkeypatch)
+    body = b'{"task_id":42,"user_id":"alice"}'
+    headers = _signed_headers(body=body, nonce="nonce-client-ip-added")
+    headers["X-OKR-Client-IP"] = "203.0.113.7"
+
+    response = client.post("/v1/timer/start", content=body, headers=headers)
+
+    assert response.status_code == 401
+    assert "signature" in str(response.json().get("detail", "")).lower()
+
+
+def test_rewriting_the_idempotency_key_invalidates_the_signature(monkeypatch):
+    # The idempotency key decides whether a mutation is a retry or a fresh request.
+    client = _make_client(monkeypatch)
+    body = b'{"task_id":42,"user_id":"alice"}'
+    headers = _signed_headers(
+        body=body,
+        nonce="nonce-idempotency-rewritten",
+        context={"x-okr-idempotency-key": "idem-original"},
+    )
+    headers["X-OKR-Idempotency-Key"] = "idem-attacker"
+
+    response = client.post("/v1/timer/start", content=body, headers=headers)
+
+    assert response.status_code == 401
+    assert "signature" in str(response.json().get("detail", "")).lower()
+
+
+def test_a_signed_context_header_is_accepted(monkeypatch):
+    client = _make_client(monkeypatch)
+    body = b'{"task_id":42,"user_id":"alice"}'
+    headers = _signed_headers(
+        body=body,
+        nonce="nonce-context-accepted",
+        context={
+            "x-okr-client-ip": "203.0.113.7",
+            "x-okr-idempotency-key": "idem-abc-123",
+        },
+    )
+    headers["X-OKR-Client-IP"] = "203.0.113.7"
+    headers["X-OKR-Idempotency-Key"] = "idem-abc-123"
+
+    response = client.post("/v1/timer/start", content=body, headers=headers)
+
+    assert response.status_code == 200
+    assert int(response.json()["task_id"]) == 42
 
 
 def test_missing_signature_headers_are_rejected(monkeypatch):
