@@ -84,3 +84,27 @@ The repository-level evidence gate is already passing. Fresh validation output c
 - `uv run python -m scripts.validate_topology_review docs/topology-review.json`
 
 All completed successfully with exit code 0.
+
+## Capturing the security-parity evidence
+
+The evidence those validators read is produced by the probe, not written by hand:
+
+```
+uv run python -m scripts.security_parity_probe \
+  --web-url https://okr.example.com \
+  --backend-url http://127.0.0.1:8100 \
+  --username admin --password-file /run/secrets/probe-password \
+  --service-token-file /run/secrets/service-token \
+  --signing-secret-file /run/secrets/signing-secret \
+  --release-id <release> --operator <name> \
+  --write-evidence docs/evidence --artifact-dir security-<release> \
+  --summary-name security-parity-<release>.json
+```
+
+`--signing-secret-file` is what makes the signed payload observable. With it the probe
+computes a genuinely valid signature and tampers with one signed header at a time, so
+`request_signing` distinguishes "refuses bad signatures" from "signs the whole request".
+Without it the probe still passes on a backend that signs only the method, path and body,
+and records that limit as a capture note. Reach for the secret only when you can hand it
+to the probe without putting it in a shell history or a process list; a file is why the
+option takes a path rather than a value.

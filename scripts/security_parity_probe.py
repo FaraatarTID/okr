@@ -16,6 +16,13 @@ What it needs:
     --service-token  optional. With it, the probe also shows that a valid token with a
                    missing or wrong signature is refused. Without it, only the token
                    check is observed.
+    --signing-secret-file  optional. With both a service token and this, the probe
+                   computes a genuinely valid signature and tampers with one signed
+                   payload slot at a time, showing that a request which is signed
+                   correctly but carries a rewritten forwarded header is refused. This
+                   is the only check that can distinguish "rejects bad signatures" from
+                   "signs the whole request"; without it the coverage limit is recorded
+                   as a capture note rather than left implied.
 
 The probe never writes a credential, cookie or response body. It records status
 codes, error codes and header attributes.
@@ -27,6 +34,8 @@ observed, 2 for a setup problem.
 from __future__ import annotations
 
 import argparse
+import hashlib
+import hmac
 import json
 import os
 import secrets
@@ -38,6 +47,12 @@ from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
+
+from src.utils.crypto_utils import (
+    SIGNED_CONTEXT_HEADERS,
+    body_digest_hex,
+    canonical_signing_payload,
+)
 
 SCHEMA_VERSION = 1
 CONTROL_NAMES = (
@@ -159,6 +174,7 @@ class Target:
     bff_url: str = ""
     backend_url: str = ""
     service_token: str = ""
+    signing_secret: str = ""
     max_burst: int = 200
 
 
@@ -378,6 +394,45 @@ def probe_actor_binding(
     ]
 
 
+def _signed_backend_headers(
+    *,
+    method: str,
+    path: str,
+    body: bytes,
+    secret: str,
+    service_token: str,
+    context: dict[str, str],
+    nonce: str | None = None,
+) -> dict[str, str]:
+    """Build one genuinely valid signed request.
+
+    The payload comes from the same builder the backend verifies with, so this cannot
+    drift into agreeing with a wrong belief about the format. That is the failure mode
+    the earlier query-string gap had: nothing ever sent a *valid* signature carrying a
+    tampered input, so nothing would have noticed.
+    """
+    timestamp = str(int(datetime.now(UTC).timestamp()))
+    request_nonce = nonce or secrets.token_hex(8)
+    signature = hmac.new(
+        secret.encode("utf-8"),
+        canonical_signing_payload(
+            method=method,
+            path=path,
+            timestamp=timestamp,
+            nonce=request_nonce,
+            body_digest=body_digest_hex(body),
+            context=context,
+        ).encode("utf-8"),
+        hashlib.sha256,
+    ).hexdigest()
+    return {
+        "X-OKR-Service-Token": service_token,
+        "X-OKR-Timestamp": timestamp,
+        "X-OKR-Nonce": request_nonce,
+        "X-OKR-Signature": signature,
+    }
+
+
 def probe_request_signing(send: Transport, target: Target) -> list[Check] | None:
     if not target.backend_url:
         return None
@@ -422,6 +477,146 @@ def probe_request_signing(send: Transport, target: Target) -> list[Check] | None
                 "401 Invalid request signature",
                 f"{forged.status} {forged.detail}".strip(),
                 forged.status == 401 and "Invalid request signature" in forged.detail,
+            )
+        )
+    if target.service_token and target.signing_secret:
+        checks.extend(_signed_envelope_checks(send, target, url))
+    return checks
+
+
+SIGNATURE_REFUSALS = (
+    "Missing signed request headers.",
+    "Invalid request signature.",
+)
+
+
+def _signature_refused(response: Response) -> bool:
+    """Did the signature gate itself refuse this request?
+
+    One rule, used by every row, so a row cannot disagree with the positive control about
+    what a refusal means.
+    """
+    detail = response.detail.strip()
+    return any(marker in detail for marker in SIGNATURE_REFUSALS)
+
+
+def _describe_detail(response: Response) -> str:
+    """Status plus detail, so a refusal by a later gate is visible as such.
+
+    `_describe` shows the status and error code only, which is not enough to tell the
+    signature gate's refusals from another gate's on the same 401.
+    """
+    detail = response.detail.strip()
+    return f"{response.status} {detail}".strip() if detail else _describe(response)
+
+
+def _past_signature_gate(response: Response) -> bool:
+    """Did the request get past the signature check?
+
+    A 401 is not the test. `/v1/read/query` is actor-bound, so a request carrying a valid
+    signature but no session is refused by a *later* gate with "Actor-bound route
+    requires a signed actor" — still a 401, but the signature was accepted. Treating any
+    401 as a rejection would fail this probe against a correct backend, which is exactly
+    what a run against a real one showed.
+    """
+    return not _signature_refused(response)
+
+
+def _signed_envelope_checks(send: Transport, target: Target, url: str) -> list[Check]:
+    """Prove the signed slot list on a live stack, not only in unit tests.
+
+    The rows are derived from `SIGNED_CONTEXT_HEADERS`, so a header added to the payload
+    later is probed without a second edit here — the probe cannot fall behind the
+    contract it exists to observe.
+
+    Four requests per header, because fewer than four cannot separate the cases:
+
+    1. signed absent, sent absent -> past the signature check. The positive control: a
+       backend that refuses everything would otherwise satisfy every refusal below.
+       "Past the check" is not "200": `/v1/read/query` is actor-bound, so a correctly
+       signed request with no session is refused later with a 401 that is *not* a
+       signature refusal. See `_past_signature_gate`.
+    2. signed with a value, sent with the same value -> past the check. Without this,
+       row 4 passes for the wrong reason on a backend that never expected a context
+       slot, so it would report a tampered value as caught when nothing was compared.
+    3. signed absent, sent with a value -> refused with the signature gate's own detail.
+       Presence is bound.
+    4. signed with one value, sent with another -> refused, and only counted as caught
+       when row 2 got past the check. Row 4 without row 2 is a false positive: a pre-fix
+       backend refuses the request because the slot is unknown to it, not because it
+       compared a value.
+
+    Row 3 is the row that fails outright against a backend which signs only the path and
+    body; rows 2 and 4 keep it honest.
+    """
+    body = json.dumps(BACKEND_QUERY).encode("utf-8")
+
+    def _signed(**context: str) -> dict[str, str]:
+        return _signed_backend_headers(
+            method="POST",
+            path="/v1/read/query",
+            body=body,
+            secret=target.signing_secret,
+            service_token=target.service_token,
+            context=context,
+        )
+
+    baseline = _post(send, url, BACKEND_QUERY, _signed())
+    checks = [
+        Check(
+            "a correctly signed request gets past the signature check",
+            "not a signature refusal",
+            _describe_detail(baseline),
+            _past_signature_gate(baseline),
+        )
+    ]
+
+    for name in SIGNED_CONTEXT_HEADERS:
+        # Header names are case-insensitive; the declared lowercase spelling goes on the
+        # wire rather than a re-cased copy that might not match by eye.
+        matched = _post(
+            send,
+            url,
+            BACKEND_QUERY,
+            {**_signed(**{name: "203.0.113.7"}), name: "203.0.113.7"},
+        )
+        value_accepted = _past_signature_gate(matched)
+        checks.append(
+            Check(
+                f"a request signed with {name} and sent with the same value is accepted",
+                "not a signature refusal",
+                _describe_detail(matched),
+                value_accepted,
+            )
+        )
+        # Signed absent, then sent with a value: the omitted form must not be a
+        # signature that authorizes the present form.
+        added = _post(send, url, BACKEND_QUERY, {**_signed(), name: "203.0.113.7"})
+        checks.append(
+            Check(
+                f"adding {name} after signing is refused",
+                "401 Invalid request signature",
+                _describe_detail(added),
+                _signature_refused(added),
+            )
+        )
+        # Signed with one value, sent with another. Requiring `value_accepted` keeps this
+        # row honest: a backend that never expected the slot refuses the tampered request
+        # for the wrong reason, so a refusal alone is not evidence that a comparison
+        # happened. Without this the row passes vacuously on exactly the backend it is
+        # meant to catch.
+        rewritten = _post(
+            send,
+            url,
+            BACKEND_QUERY,
+            {**_signed(**{name: "203.0.113.7"}), name: "198.51.100.9"},
+        )
+        checks.append(
+            Check(
+                f"rewriting {name} after signing is refused",
+                "401 Invalid request signature",
+                _describe_detail(rewritten),
+                value_accepted and _signature_refused(rewritten),
             )
         )
     return checks
@@ -649,6 +844,13 @@ def capture_notes(target: Target, extra: list[str]) -> list[str]:
             "No service token was given: only the service-token check of request "
             "signing was observed, not the signature check."
         )
+    elif not target.signing_secret:
+        notes.append(
+            "No signing secret was given: request_signing observed that a forged "
+            "signature is refused, but not that a validly signed request carrying a "
+            "tampered payload slot is refused. Pass --signing-secret-file to observe "
+            "the signed slots themselves."
+        )
     notes.append(
         "rate_limiting supplies its own X-OKR-Client-IP, standing in for the edge "
         "that sets it in a real deployment."
@@ -672,6 +874,15 @@ def main(argv: list[str] | None = None) -> int:
         "--password-file", help="File holding the password; else $OKR_PROBE_PASSWORD."
     )
     parser.add_argument("--service-token-file", default="")
+    parser.add_argument(
+        "--signing-secret-file",
+        default="",
+        help=(
+            "File holding OKR_BACKEND_SIGNING_SECRET. Needed to observe the signed "
+            "payload slots: without it request_signing keeps the token and forged-"
+            "signature checks only, and records that limit as a note."
+        ),
+    )
     parser.add_argument("--release-id", required=True)
     parser.add_argument("--operator", required=True)
     parser.add_argument("--topology", default="bff")
@@ -693,6 +904,11 @@ def main(argv: list[str] | None = None) -> int:
     token = ""
     if args.service_token_file:
         token = Path(args.service_token_file).read_text(encoding="utf-8").strip()
+    signing_secret = ""
+    if args.signing_secret_file:
+        signing_secret = (
+            Path(args.signing_secret_file).read_text(encoding="utf-8").strip()
+        )
     target = Target(
         web_url=args.web_url.rstrip("/"),
         username=args.username,
@@ -700,6 +916,7 @@ def main(argv: list[str] | None = None) -> int:
         bff_url=args.bff_url.rstrip("/"),
         backend_url=args.backend_url.rstrip("/"),
         service_token=token,
+        signing_secret=signing_secret,
         max_burst=args.max_burst,
     )
     document = build_document(

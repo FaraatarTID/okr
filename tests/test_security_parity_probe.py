@@ -7,8 +7,11 @@ control can be switched off, and require the matching control to come back `fail
 
 from __future__ import annotations
 
+import hashlib
+import hmac
 import json
 from pathlib import Path
+from urllib.parse import urlparse
 
 import pytest
 
@@ -17,14 +20,22 @@ from scripts.security_parity_probe import (
     Response,
     Target,
     build_document,
+    capture_notes,
+    main,
     run_probe,
     write_evidence,
 )
 from scripts.validate_security_parity import validate_security_parity
+from src.utils.crypto_utils import (
+    SIGNED_CONTEXT_HEADERS,
+    body_digest_hex,
+    canonical_signing_payload,
+)
 from tests import _test_credentials
 
 WEB, BFF, BACKEND = "http://web", "http://bff", "http://backend"
 PROBE_PW = _test_credentials.test_password("security_parity_probe")
+SIGNING_SECRET = "secret"
 TARGET = Target(
     web_url=WEB,
     username="admin",
@@ -32,6 +43,7 @@ TARGET = Target(
     bff_url=BFF,
     backend_url=BACKEND,
     service_token="tok",
+    signing_secret=SIGNING_SECRET,
     max_burst=100,
 )
 
@@ -49,7 +61,7 @@ class FakeStack:
     ) -> Response:
         h = {k.lower(): v for k, v in headers.items()}
         if url.startswith(BACKEND):
-            return self._backend(h)
+            return self._backend(method, url, body, h)
         if url.startswith(BFF):
             return self._bff(url, h)
         return self._web(method, url, h)
@@ -114,14 +126,64 @@ class FakeStack:
             return Response(403, body={"code": code})
         return Response(422, body={"code": "HTTP_422"})
 
-    def _backend(self, h: dict[str, str]) -> Response:
+    def _backend(
+        self,
+        method: str,
+        url: str,
+        body: bytes | None,
+        h: dict[str, str],
+    ) -> Response:
         if "signing" in self.off:
             return Response(200, body={})
         if h.get("x-okr-service-token") != "tok":
             return Response(401, body={"detail": "Unauthorized service token."})
         if not h.get("x-okr-signature"):
             return Response(401, body={"detail": "Missing signed request headers."})
-        return Response(401, body={"detail": "Invalid request signature."})
+        if not self._signature_valid(method, url, body, h):
+            return Response(401, body={"detail": "Invalid request signature."})
+        # A correct signature is not a 200 on this route. /v1/read/query is actor-bound,
+        # so the real backend refuses a signature-valid request that carries no session
+        # with a *different* 401. Modelled here because the probe must not mistake that
+        # later refusal for a signature rejection — a real run caught exactly that.
+        return Response(
+            401, body={"detail": "Actor-bound route requires a signed actor."}
+        )
+
+    def _signature_valid(
+        self, method: str, url: str, body: bytes | None, h: dict[str, str]
+    ) -> bool:
+        """Recompute the expected signature from what the request actually carries.
+
+        `signingcontext` is the control. With it off, the stack behaves like the backend
+        before the fix: it verifies only the method, path and body, so a correctly signed
+        request whose forwarded context headers were tampered with is still accepted and
+        the probe's tamper checks fail. With it on, the context headers are folded into
+        the payload, so tampering is refused — which is what the probe detects.
+
+        Recomputation rather than a marker header, because the probe must not be handed
+        the answer: it proves the property only if the stack derives it independently.
+        """
+        payload = canonical_signing_payload(
+            method=method,
+            path=urlparse(url).path,
+            query=urlparse(url).query,
+            timestamp=h.get("x-okr-timestamp", ""),
+            nonce=h.get("x-okr-nonce", ""),
+            body_digest=body_digest_hex(body or b""),
+            context=(
+                None
+                if "signingcontext" in self.off
+                else {
+                    name: h[name]
+                    for name in SIGNED_CONTEXT_HEADERS
+                    if h.get(name) is not None
+                }
+            ),
+        )
+        expected = hmac.new(
+            b"secret", payload.encode("utf-8"), hashlib.sha256
+        ).hexdigest()
+        return hmac.compare_digest(expected, h.get("x-okr-signature", ""))
 
 
 class LoginAwareStack(FakeStack):
@@ -175,6 +237,7 @@ def test_a_stack_with_every_control_passes_every_control() -> None:
         ("actorstrict", "actor_binding"),
         ("actorcode", "actor_binding"),
         ("signing", "request_signing"),
+        ("signingcontext", "request_signing"),
         ("allowlist", "route_allowlisting"),
         ("allowlistcode", "route_allowlisting"),
         ("ratelimit", "rate_limiting"),
@@ -239,6 +302,147 @@ def _capture(tmp_path: Path) -> Path:
         summary="security-parity-test.json",
     )
     return tmp_path / "security-parity-test.json"
+
+
+def test_the_signed_envelope_checks_cover_every_signed_context_header() -> None:
+    """Three checks per header in the signed slot, plus one positive control.
+
+    Derived from `SIGNED_CONTEXT_HEADERS`, so a header added to the payload later is
+    probed without a second edit here — the probe cannot fall behind the contract it is
+    supposed to observe.
+    """
+    controls = {c["name"]: c for c in run_probe(TARGET, LoginAwareStack())}
+    names = [c["check"] for c in controls["request_signing"]["checks"]]
+
+    for header in SIGNED_CONTEXT_HEADERS:
+        assert any(
+            f"signed with {header} and sent with the same value" in name
+            for name in names
+        )
+        assert f"adding {header} after signing is refused" in names
+        assert f"rewriting {header} after signing is refused" in names
+
+    assert "a correctly signed request gets past the signature check" in names
+    # Token check, missing-signature check, forged-signature check, then one control
+    # plus three rows per signed header.
+    assert len(names) == 4 + 1 + 3 * len(SIGNED_CONTEXT_HEADERS)
+
+
+def test_the_signing_secret_reaches_the_target_from_its_file(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """`--signing-secret-file` has to reach the checks, not just be parsed.
+
+    A flag that is accepted and then dropped is the failure mode that matters here: the
+    probe would quietly fall back to the weaker coverage and still report success. The
+    file is passed as a path so the secret never appears in a process list.
+    """
+    secret_file = tmp_path / "signing-secret"
+    secret_file.write_text(SIGNING_SECRET + "\n", encoding="utf-8")
+    token_file = tmp_path / "service-token"
+    token_file.write_text("tok\n", encoding="utf-8")
+    password_file = tmp_path / "password"
+    password_file.write_text(PROBE_PW, encoding="utf-8")
+
+    captured: dict[str, Target] = {}
+
+    def _capture_target(target: Target, send: object = None) -> list[dict[str, object]]:
+        captured["target"] = target
+        return []
+
+    monkeypatch.setattr("scripts.security_parity_probe.run_probe", _capture_target)
+    exit_code = main(
+        [
+            "--web-url",
+            WEB,
+            "--bff-url",
+            BFF,
+            "--backend-url",
+            BACKEND,
+            "--username",
+            "admin",
+            "--password-file",
+            str(password_file),
+            "--service-token-file",
+            str(token_file),
+            "--signing-secret-file",
+            str(secret_file),
+            "--release-id",
+            "release-test",
+            "--operator",
+            "test-operator",
+        ]
+    )
+
+    assert exit_code == 0
+    target = captured["target"]
+    # Trailing whitespace from the file must not end up in the payload.
+    assert target.signing_secret == SIGNING_SECRET
+    assert target.service_token == "tok"
+
+
+def test_the_probe_notices_a_backend_that_does_not_sign_the_forwarded_context() -> None:
+    """The regression the checks exist for.
+
+    A backend that verifies the method, path and body but not the forwarded context
+    headers is modelled by `signingcontext`. Against it the probe must report failure
+    rather than pass, otherwise it would certify the very gap it was added to observe.
+
+    What each row does there is worth being precise about, because otherwise the
+    rewriting row would be read as detection:
+
+    - `adding` fails because the backend accepts the tampered request outright: it
+      compared nothing. This is the row that catches the defect directly.
+    - `signed with ... and sent with the same value` also fails, because the probe's
+      signature covers a context slot a pre-fix backend never expected, so every such
+      request is refused.
+    - `rewriting` therefore also fails, and deliberately: the probe only counts that row
+      as caught when the same-value row was accepted, so a refusal produced by the
+      backend not recognising the slot is not mistaken for a successful comparison.
+    """
+    controls = {
+        c["name"]: c for c in run_probe(TARGET, LoginAwareStack(signingcontext=True))
+    }
+    signing = controls["request_signing"]
+
+    assert signing["status"] == "failed"
+    failing = {c["check"] for c in signing["checks"] if not c["passed"]}
+    for header in SIGNED_CONTEXT_HEADERS:
+        # The real detection: the tampered request was accepted.
+        assert f"adding {header} after signing is refused" in failing
+        # And the proof that the backend does not accept the slot at all, which is why
+        # the rewriting row cannot be credited to a comparison.
+        assert (
+            f"a request signed with {header} and sent with the same value is accepted"
+            in failing
+        )
+        assert f"rewriting {header} after signing is refused" in failing
+    # The positive control still passes on the empty slot, so the failure is about the
+    # forwarded headers rather than a backend that refuses everything.
+    assert "a correctly signed request is accepted" not in failing
+    # A clean stack passes all of it, which is what makes the failure meaningful.
+    clean = {c["name"]: c for c in run_probe(TARGET, LoginAwareStack())}
+    assert clean["request_signing"]["status"] == "passed"
+
+
+def test_without_a_signing_secret_the_envelope_checks_are_absent_and_noted() -> None:
+    no_secret = Target(
+        web_url=WEB,
+        username="admin",
+        password=PROBE_PW,
+        bff_url=BFF,
+        backend_url=BACKEND,
+        service_token="tok",
+        max_burst=100,
+    )
+    controls = {c["name"]: c for c in run_probe(no_secret, LoginAwareStack())}
+    names = [c["check"] for c in controls["request_signing"]["checks"]]
+
+    assert len(names) == 4
+    assert not any("signing is refused" in name for name in names)
+    # The limit is recorded, not left to be inferred from a missing check.
+    note = capture_notes(no_secret, [])
+    assert any("No signing secret was given" in line for line in note)
 
 
 def test_a_passing_capture_satisfies_the_repository_validator(tmp_path: Path) -> None:
