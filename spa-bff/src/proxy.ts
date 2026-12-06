@@ -152,6 +152,13 @@ export async function proxyToBackend(
     method,
     path,
     query: queryString,
+    // Sign exactly what is forwarded, read from the same values written into
+    // outboundHeaders above: a header that is signed but not sent, or sent but not
+    // signed, is the gap this closes.
+    context: {
+      "x-okr-client-ip": clientIp || undefined,
+      "x-okr-idempotency-key": idempotencyKey || undefined,
+    },
     bodyBytes,
     serviceToken: config.backendServiceToken,
     signingSecret: config.backendSigningSecret,

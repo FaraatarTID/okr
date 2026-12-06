@@ -1,0 +1,130 @@
+{
+  "why": "One table, two languages. The signed payload is built in src/utils/crypto_utils.py and spa-bff/src/signing.ts; both suites load this file, so a change to one language fails the other. The payload strings are pinned as well as the signatures: a slot moving position is a silent signature break, and the context block is where a forwarded enforcement input is bound or lost.",
+  "context_cases": [
+    {
+      "name": "no context headers",
+      "headers": null,
+      "canonical": "x-okr-client-ip=-\nx-okr-idempotency-key=-"
+    },
+    {
+      "name": "client IP only",
+      "headers": {"x-okr-client-ip": "203.0.113.7"},
+      "canonical": "x-okr-client-ip=3230332e302e3131332e37\nx-okr-idempotency-key=-"
+    },
+    {
+      "name": "both headers",
+      "headers": {
+        "x-okr-client-ip": "203.0.113.7",
+        "x-okr-idempotency-key": "idem-abc-123"
+      },
+      "canonical": "x-okr-client-ip=3230332e302e3131332e37\nx-okr-idempotency-key=6964656d2d6162632d313233"
+    },
+    {
+      "name": "a value equal to the absent marker is not the absent marker",
+      "headers": {"x-okr-idempotency-key": "-"},
+      "canonical": "x-okr-client-ip=-\nx-okr-idempotency-key=2d"
+    }
+  ],
+  "canonical_cases": [
+    {"name": "no query", "raw": "", "canonical": ""},
+    {"name": "leading question mark", "raw": "?limit=10", "canonical": "limit=10"},
+    {
+      "name": "order does not matter",
+      "raw": "status=queued&limit=10",
+      "canonical": "limit=10&status=queued"
+    },
+    {
+      "name": "a repeated key keeps every pair",
+      "raw": "tag=b&tag=a",
+      "canonical": "tag=a&tag=b"
+    },
+    {"name": "empty segments are dropped", "raw": "a=1&&b=2&", "canonical": "a=1&b=2"},
+    {"name": "value-less parameter", "raw": "flag", "canonical": "flag"},
+    {
+      "name": "percent-encoding is not rewritten",
+      "raw": "q=a+b&r=%7Bx%7D",
+      "canonical": "q=a+b&r=%7Bx%7D"
+    },
+    {"name": "surrounding whitespace is trimmed", "raw": "  limit=10  ", "canonical": "limit=10"}
+  ],
+  "signature_cases": [
+    {
+      "name": "GET with filters",
+      "method": "GET",
+      "path": "/v1/jobs",
+      "query": "?limit=10&status=queued",
+      "context": null,
+      "timestamp": "1700000000",
+      "nonce": "0123456789abcdef",
+      "body": "",
+      "secret": "signing-vector-secret",
+      "session_id": null,
+      "session_actor": null,
+      "payload": "GET\n/v1/jobs\nquery:6c696d69743d3130267374617475733d717565756564\ncontext:782d6f6b722d636c69656e742d69703d2d0a782d6f6b722d6964656d706f74656e63792d6b65793d2d\n1700000000\n0123456789abcdef\ne3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "signature": "c4d0220bce4739a389dc267e95bb1b6d42152242549664c39469a457fe655bff"
+    },
+    {
+      "name": "POST with a body and session assertions",
+      "method": "POST",
+      "path": "/v1/read/query",
+      "query": "",
+      "context": null,
+      "timestamp": "1700000100",
+      "nonce": "abcdef0123456789",
+      "body": "{\"kind\":\"atlas_snapshot\"}",
+      "secret": "signing-vector-secret",
+      "session_id": "sid-42",
+      "session_actor": "19",
+      "payload": "POST\n/v1/read/query\nquery:\ncontext:782d6f6b722d636c69656e742d69703d2d0a782d6f6b722d6964656d706f74656e63792d6b65793d2d\n1700000100\nabcdef0123456789\n96bed8027bdbaa5eb21cf87baaa9bd0da6480580b2654da2badaf8848044c87c\nsession_id:7369642d3432\nsession_actor:3139",
+      "signature": "2f439debd55fc287eb860c53cf6388b52df285979e19095de2c9791612eeb466"
+    },
+    {
+      "name": "non-ASCII percent-encoded query",
+      "method": "GET",
+      "path": "/v1/audit/events",
+      "query": "?to=2026-02-01&user=%D8%B3%D8%A7%D8%B1%D8%A7&from=2026-01-01",
+      "context": null,
+      "timestamp": "1700000200",
+      "nonce": "fedcba9876543210",
+      "body": "",
+      "secret": "signing-vector-secret",
+      "session_id": null,
+      "session_actor": null,
+      "payload": "GET\n/v1/audit/events\nquery:66726f6d3d323032362d30312d303126746f3d323032362d30322d303126757365723d254438254233254438254137254438254231254438254137\ncontext:782d6f6b722d636c69656e742d69703d2d0a782d6f6b722d6964656d706f74656e63792d6b65793d2d\n1700000200\nfedcba9876543210\ne3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "signature": "6b51040204c5e6dd8682734e7ffcf7f858b65d1cd33978f3cd32db24417bb3b5"
+    },
+    {
+      "name": "forwarded client IP and idempotency key",
+      "method": "POST",
+      "path": "/v1/goals",
+      "query": "?dry_run=false",
+      "context": {
+        "x-okr-client-ip": "203.0.113.7",
+        "x-okr-idempotency-key": "idem-abc-123"
+      },
+      "timestamp": "1700000300",
+      "nonce": "1111222233334444",
+      "body": "{\"title\":\"grow\"}",
+      "secret": "signing-vector-secret",
+      "session_id": "sid-42",
+      "session_actor": "19",
+      "payload": "POST\n/v1/goals\nquery:6472795f72756e3d66616c7365\ncontext:782d6f6b722d636c69656e742d69703d333233303333326533303265333133313333326533370a782d6f6b722d6964656d706f74656e63792d6b65793d363936343635366432643631363236333264333133323333\n1700000300\n1111222233334444\n957c6dc71417e0927d3a5737d5a64ac85cca93236afe916df44ac5812e65d110\nsession_id:7369642d3432\nsession_actor:3139",
+      "signature": "70234bb2d2429cbb678d0492cb7f90f23353d03b25951ad942d1ac168efc07ba"
+    },
+    {
+      "name": "only the client IP is present",
+      "method": "GET",
+      "path": "/v1/auth/me",
+      "query": "",
+      "context": {"x-okr-client-ip": "198.51.100.9"},
+      "timestamp": "1700000400",
+      "nonce": "aaaabbbbccccdddd",
+      "body": "",
+      "secret": "signing-vector-secret",
+      "session_id": "sid-7",
+      "session_actor": "3",
+      "payload": "GET\n/v1/auth/me\nquery:\ncontext:782d6f6b722d636c69656e742d69703d3331333933383265333533313265333133303330326533390a782d6f6b722d6964656d706f74656e63792d6b65793d2d\n1700000400\naaaabbbbccccdddd\ne3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855\nsession_id:7369642d37\nsession_actor:33",
+      "signature": "1b1d87f6c18610c452ffc97229e0ba21e4a472ef4674e9fb44f5bfba05aaee6e"
+    }
+  ]
+}

@@ -11,7 +11,7 @@ is not a penetration test or an independent security audit.
 
 | Control | Owner | Evidence | Assessment |
 |---|---|---|---|
-| Signed BFF-to-backend requests | `spa-bff` and backend API | `buildBackendSecurityHeaders` used for proxy and session validation calls | Backend can reject unsigned or tampered edge requests |
+| Signed BFF-to-backend requests | `spa-bff` and backend API | `buildBackendSecurityHeaders` used for proxy and session validation calls; payload slots enumerated in `SIGNED_CONTEXT_HEADERS` and pinned by `tests/test_signing_envelope_contract.py` | Backend can reject unsigned or tampered edge requests, including a rewritten filter, a rewritten forwarded client IP, and a rewritten idempotency key |
 | Session token integrity and expiry | `spa-bff` | `issueSessionToken` and `readSessionUserFromCookie` use configured secret and TTL | Cookie contents are not trusted without verification |
 | Browser cookie protection | `spa-bff` | Session cookie is HttpOnly; cookies use SameSite policy and configurable Secure flag | Browser scripts cannot read the session cookie |
 | CSRF protection | `spa-bff` | Double-submit token required for state-changing actor-scoped requests | Read-only POST routes are explicitly excluded from CSRF requirement |
@@ -24,11 +24,44 @@ is not a penetration test or an independent security audit.
 ## Evidence captured
 
 - `npm run check:allowlist` passed with 44 routes.
-- `npm --prefix spa-bff test` passed with 16 test files and 233 tests (measured 2026-09-29; the count grows with every new test, so re-measure rather than trust this figure).
+- `npm --prefix spa-bff test` passed with 22 test files and 324 tests (measured 2026-12-06; the count grows with every new test, so re-measure rather than trust this figure).
 - OpenAPI drift, generated SPA/BFF types, BFF allowlist, SPA operation manifest, and direct-fetch boundary checks are enforced by the contract-quality CI lane. See [openapi-contract-synchronization.md](openapi-contract-synchronization.md).
 - Backend mutation API and dual-mode parity coverage passed: `tests/test_backend_mutation_api.py` (120 tests) and `tests/test_dual_mode_parity.py` (61 tests), measured 2026-09-29. The earlier figure of 128 could not be reproduced from any combination of files, so it has been replaced by the measured per-file counts.
 - Backend ingress security regression passed: `tests/test_backend_private_ingress_enforcement.py` (6 tests, signed requests and replay protection) and `tests/test_forwarded_role_claims_fail_closed.py` (11 tests, forwarded role-claim enforcement, which fails closed as of 2026-09-29).
 - Live Compose baseline showed the BFF and backend processes running independently.
+
+## Which forwarded inputs are signed, and why the rest are not
+
+The signature is only as complete as the list of inputs it folds in, and that list grew
+twice by inspection rather than by a record — first for the query string, then for the
+forwarded client IP and idempotency key. It is written down here so the next input has a
+place to be declared, and `tests/test_signing_envelope_contract.py` fails if a payload
+slot is added without a matching case in its tamper matrix.
+
+| Forwarded input | Signed? | What stops a rewrite on the hop |
+|---|---|---|
+| method, path, query | yes | payload slots `METHOD`, `PATH`, `query <hex>` |
+| body | yes | payload slot `BODY_DIGEST` |
+| timestamp, nonce | yes | payload slots `TIMESTAMP`, `NONCE`, plus nonce replay rejection |
+| `x-okr-session-id`, `x-okr-session-actor` | yes | payload slots `session_id`, `session_actor` |
+| `x-okr-client-ip` | yes | payload slot `context`; keys the per-client rate limit and the login lockout |
+| `x-okr-idempotency-key` | yes | payload slot `context`; decides retry versus new request |
+| `x-okr-actor` | no | compared with the actor resolved from the signed session in `verify_session` (401 `Session actor mismatch.`) |
+| `x-okr-token-version` | no | must equal the stored version in `_resolve_actor_scope`; a stale or forged value is 401 |
+| `x-okr-role`, `x-okr-roles` | no | compared with the resolved role in `validate_forwarded_role_claims`, which fails closed when scope is unavailable |
+
+The three unsigned headers are unsigned on purpose rather than by omission: each is
+checked against a value the backend re-derives from state the caller cannot reach, so
+rewriting one produces a rejection instead of a privilege. Signing them as well would
+add payload churn without changing the outcome. `x-okr-client-ip` and
+`x-okr-idempotency-key` had no such re-derivation — the backend simply believed them —
+which is why they moved into the payload.
+
+`x-okr-client-ip` is also overwritten at the edge (`proxy_set_header X-OKR-Client-IP
+$remote_addr` in [`deploy/nginx.conf`](../deploy/nginx.conf)), so its value never
+originates with the caller in the documented topology. Signing it is defence in depth
+for the BFF-to-backend hop, which is the one hop where the value is forwarded rather
+than replaced.
 
 ## Residual risks and required follow-up
 

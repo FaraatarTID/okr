@@ -27,7 +27,7 @@ from datetime import datetime, timedelta, timezone
 
 import pytest
 
-from src.utils.crypto_utils import canonical_query_string
+from src.utils.crypto_utils import body_digest_hex, canonical_signing_payload
 
 
 pytestmark = pytest.mark.integration
@@ -275,19 +275,21 @@ def _cookie_pair(headers: dict[str, str]) -> str:
 def _signed_service_headers(path: str, body: bytes) -> dict[str, str]:
     timestamp = str(int(time.time()))
     nonce = f"t23-{uuid.uuid4().hex}"
-    query = path.split("?", 1)[1] if "?" in path else ""
-    message = "\n".join(
-        [
-            "POST",
-            path,
-            f"query:{canonical_query_string(query).encode().hex()}",
-            timestamp,
-            nonce,
-            hashlib.sha256(body).hexdigest(),
-        ]
-    )
+    # `path` may carry a query string; the payload keeps the two in separate slots. The
+    # real builder is used rather than a copy of its format, so this drill fails when the
+    # deployed signer and the verifier disagree instead of agreeing with the test.
+    path_only, _, query = path.partition("?")
     signature = hmac.new(
-        _SIGNING_SECRET.encode(), message.encode(), hashlib.sha256
+        _SIGNING_SECRET.encode(),
+        canonical_signing_payload(
+            method="POST",
+            path=path_only,
+            query=query,
+            timestamp=timestamp,
+            nonce=nonce,
+            body_digest=body_digest_hex(body),
+        ).encode(),
+        hashlib.sha256,
     ).hexdigest()
     return {
         "x-okr-service-token": _SERVICE_TOKEN,
