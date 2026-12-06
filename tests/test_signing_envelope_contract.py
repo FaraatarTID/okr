@@ -17,6 +17,7 @@ import hashlib
 import hmac
 import json
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -37,12 +38,12 @@ CANONICAL_CASES = _VECTORS["canonical_cases"]
 SIGNATURE_CASES = _VECTORS["signature_cases"]
 
 
-def _payload_for(case: dict, *, context: object = ...) -> str:
+def _payload_for(case: dict) -> str:
     return canonical_signing_payload(
         method=case["method"],
         path=case["path"],
         query=case["query"],
-        context=case["context"] if context is ... else context,
+        context=case["context"],
         timestamp=case["timestamp"],
         nonce=case["nonce"],
         body_digest=body_digest_hex(case["body"].encode("utf-8")),
@@ -116,7 +117,7 @@ def test_the_payload_and_the_signature_match_the_pinned_bytes(case: dict) -> Non
 
 
 # One row per signed slot: mutate exactly that input and the signature must change.
-TAMPER_CASES: dict[str, dict[str, object]] = {
+TAMPER_CASES: dict[str, dict[str, Any]] = {
     "query": {"query": "?limit=999"},
     "context": {"context": {"x-okr-idempotency-key": "idem-attacker"}},
 }
@@ -129,11 +130,12 @@ def test_mutating_any_single_signed_slot_breaks_the_signature(slot: str) -> None
     baseline = hmac.new(
         secret.encode("utf-8"), _payload_for(case).encode("utf-8"), hashlib.sha256
     ).hexdigest()
+    overrides = TAMPER_CASES[slot]
     mutated_payload = canonical_signing_payload(
         method=case["method"],
         path=case["path"],
-        query=str(TAMPER_CASES[slot].get("query", case["query"])),
-        context=TAMPER_CASES[slot].get("context", case["context"]),  # type: ignore[arg-type]
+        query=overrides.get("query", case["query"]),
+        context=overrides.get("context", case["context"]),
         timestamp=case["timestamp"],
         nonce=case["nonce"],
         body_digest=body_digest_hex(case["body"].encode("utf-8")),
