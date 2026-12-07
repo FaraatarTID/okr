@@ -31,6 +31,14 @@ Runtime environment
   must not be weaker than production because of an environment label.
 - `OKR_ENFORCE_STRONG_PASSWORD_POLICY` defaults to the answer of that same question, so it
   is `true` in production and must be set explicitly to relax it.
+- Every password is capped at **72 bytes**, in every environment, including the bootstrap
+  password above. That is bcrypt's own input limit rather than a policy choice: it hashes
+  at most 72 bytes and refuses a longer value instead of truncating it, so the cap is
+  enforced even where the strong policy is relaxed. The limit counts bytes, not
+  characters, so non-ASCII passwords reach it sooner - 36 Persian characters is already
+  72 bytes. A longer password is refused when it is set rather than silently shortened,
+  and `bcrypt` is pinned to `5.0.0`, which truncates nothing, so no stored hash can be of
+  a truncated value.
 
 - Precedence is deliberate: `OKR_ENV` then `OKR_RUNTIME_ENV`, then `NODE_ENV`. An explicit
   `OKR_ENV=development` therefore beats `NODE_ENV=production`; the deployment profile and

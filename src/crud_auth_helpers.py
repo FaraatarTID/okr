@@ -16,7 +16,12 @@ import bcrypt
 
 from sqlalchemy import or_
 
-from src.domain.password_policy import is_production_runtime, validate_password_policy
+from src.domain.password_policy import (
+    is_production_runtime,
+    password_exceeds_bcrypt_limit,
+    validate_password_bytes,
+    validate_password_policy,
+)
 from src.utils.time_utils import ensure_utc
 
 _BOOTSTRAP_ADMIN_PASSWORD_PLACEHOLDERS = {
@@ -87,10 +92,28 @@ def legacy_placeholder_bootstrap_admin_passwords() -> tuple[str, ...]:
 
 
 def hash_password_from_crud(*, password: str) -> str:
+    # Belt and braces with `validate_password_policy`: this is the function that would
+    # raise bcrypt's own ValueError, and its callers include the bootstrap and repair
+    # paths that build a hash outside the request schemas. Raising the policy's message
+    # here means every route to an over-long hash fails with an answer the caller can
+    # act on rather than an opaque 500.
+    validate_password_bytes(password)
     return bcrypt.hashpw(password.encode("utf-8"), bcrypt.gensalt()).decode("utf-8")
 
 
 def verify_password_from_crud(*, password: str, password_hash: str) -> bool:
+    # bcrypt raises beyond 72 bytes instead of comparing. Letting that escape made
+    # POST /v1/auth/login an unauthenticated 500 -- and because the caller only reaches
+    # this function once it has found the user row (`user and user.is_active and
+    # verify_password(...)`), the 500 was returned for existing accounts and
+    # AUTH_INVALID_CREDENTIALS for unknown ones. That difference is a username
+    # enumeration oracle, so the failure mode matters as much as the status code.
+    #
+    # No password that long can be correct: `validate_password_bytes` refuses one at
+    # every point where a password is set, so a stored hash is always of a value within
+    # the limit. Returning False keeps the answer identical to any other wrong password.
+    if password_exceeds_bcrypt_limit(password):
+        return False
     return bcrypt.checkpw(password.encode("utf-8"), password_hash.encode("utf-8"))
 
 
