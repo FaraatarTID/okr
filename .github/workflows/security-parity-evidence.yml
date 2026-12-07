@@ -1,0 +1,249 @@
+name: Security parity evidence
+
+# Observes the BFF/backend security controls on a deployed stack and records what it
+# saw. `scripts/security_parity_probe.py` existed for a while with no lane invoking it,
+# so every claim about these controls rested on unit tests. This makes one control in
+# particular observable on a real release: request_signing, where the probe computes a
+# genuinely valid signature and tampers with one signed payload slot at a time.
+#
+# Dispatch-only on purpose. The probe needs a live stack plus a login, a service token
+# and the signing secret, so it cannot run on a pull request and cannot block a deploy.
+# It runs when an operator asks, against whichever environment they point it at.
+#
+# Two things this workflow will not do, stated here because a green run is easy to
+# over-read:
+#   * It fails on a *regressed* control (probe exit 1). A control the probe could not
+#     reach is exit 3 and is reported as a warning naming the missing target. That
+#     distinction is the whole reason the probe has separate codes: the backend binds
+#     to loopback by default, so request_signing is unobservable from a hosted runner
+#     unless the operator supplies a reachable backend address.
+#   * A green run certifies the controls the probe actually exercised on that stack, on
+#     that date. It is not a statement about controls it skipped, and the summary lists
+#     which those were.
+
+on:
+  workflow_dispatch:
+    inputs:
+      topology:
+        description: Label recorded in the evidence (e.g. staging, production)
+        required: true
+        default: staging
+      release_id:
+        description: Release identifier; defaults to the workflow commit SHA
+        required: false
+        default: ""
+
+permissions:
+  contents: read
+
+env:
+  # Non-secret wiring, kept out of the step bodies so a reviewer sees it in one place.
+  EVIDENCE_ARTIFACT_DIR: security-parity
+
+jobs:
+  probe:
+    name: Probe deployed security controls
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Setup uv
+        uses: actions/setup-uv@v7
+
+      - name: Install Python dependencies
+        run: uv sync --locked --group dev
+
+      # A dispatch can be pointed at anything, so the label is validated before it is
+      # reused in a filename. Values arrive through `env:` rather than being
+      # interpolated into the shell, which would make a dispatcher's input code.
+      - name: Validate inputs
+        env:
+          TOPOLOGY: ${{ inputs.topology }}
+        run: |
+          set -euo pipefail
+          if [[ ! "$TOPOLOGY" =~ ^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$ ]]; then
+            echo "topology must be letters, numbers, underscores or hyphens"
+            exit 1
+          fi
+
+      # The web origin is the only genuinely required input: without a login there is
+      # nothing to observe at all. The rest degrade to a `not_observed` control with a
+      # capture note, which is reported rather than treated as a failure.
+      - name: Check required configuration
+        env:
+          WEB_URL: ${{ secrets.OKR_PARITY_WEB_URL }}
+          USERNAME: ${{ secrets.OKR_PARITY_USERNAME }}
+          PASSWORD: ${{ secrets.OKR_PARITY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          missing=0
+          for name in WEB_URL USERNAME PASSWORD; do
+            if [ -z "${!name:-}" ]; then
+              echo "::error::Missing required secret: OKR_PARITY_${name}"
+              missing=1
+            fi
+          done
+          exit "$missing"
+
+      # The probe writes the credential to a file so it never appears in the argument
+      # list, where any process on the runner could read it from /proc.
+      - name: Capture security parity evidence
+        id: probe
+        env:
+          WEB_URL: ${{ secrets.OKR_PARITY_WEB_URL }}
+          BFF_URL: ${{ secrets.OKR_PARITY_BFF_URL }}
+          BACKEND_URL: ${{ secrets.OKR_PARITY_BACKEND_URL }}
+          USERNAME: ${{ secrets.OKR_PARITY_USERNAME }}
+          PASSWORD: ${{ secrets.OKR_PARITY_PASSWORD }}
+          SERVICE_TOKEN: ${{ secrets.OKR_PARITY_SERVICE_TOKEN }}
+          SIGNING_SECRET: ${{ secrets.OKR_PARITY_SIGNING_SECRET }}
+          TOPOLOGY: ${{ inputs.topology }}
+          RELEASE_INPUT: ${{ inputs.release_id }}
+          ARTIFACT_DIR: ${{ env.EVIDENCE_ARTIFACT_DIR }}
+        run: |
+          set -euo pipefail
+          umask 077
+          workdir="$RUNNER_TEMP/okr-parity"
+          mkdir -p "$workdir" evidence
+
+          printf '%s' "$PASSWORD" > "$workdir/password"
+          args=(
+            --web-url "$WEB_URL"
+            --username "$USERNAME"
+            --password-file "$workdir/password"
+            --topology "$TOPOLOGY"
+            --operator "$GITHUB_ACTOR"
+            --release-id "${RELEASE_INPUT:-$GITHUB_SHA}"
+            --output "$workdir/security-parity.json"
+            --write-evidence evidence
+            --artifact-dir "$ARTIFACT_DIR"
+            --summary-name "security-parity.json"
+          )
+
+          if [ -n "$BFF_URL" ]; then
+            args+=(--bff-url "$BFF_URL")
+          fi
+          if [ -n "$BACKEND_URL" ]; then
+            args+=(--backend-url "$BACKEND_URL")
+          fi
+          if [ -n "$SERVICE_TOKEN" ]; then
+            printf '%s' "$SERVICE_TOKEN" > "$workdir/service-token"
+            args+=(--service-token-file "$workdir/service-token")
+          fi
+          if [ -n "$SIGNING_SECRET" ]; then
+            printf '%s' "$SIGNING_SECRET" > "$workdir/signing-secret"
+            args+=(--signing-secret-file "$workdir/signing-secret")
+          fi
+
+          # The probe's own exit code is recorded, not propagated: the evidence and the
+          # summary are worth having even when a control failed, and a later step turns
+          # the code into a verdict so the failure names the control.
+          set +e
+          uv run python scripts/security_parity_probe.py "${args[@]}"
+          status=$?
+          set -e
+          echo "status=$status" >> "$GITHUB_OUTPUT"
+          rm -rf "$workdir"
+
+      # Reported before the verdict, so a red job still explains itself in the summary.
+      # Parsed inline rather than by a helper script: this must not fail because a
+      # second script drifted out of step with the evidence format.
+      - name: Summarise observed controls
+        if: always()
+        env:
+          PROBE_STATUS: ${{ steps.probe.outputs.status }}
+        run: |
+          set -euo pipefail
+          {
+            echo "### Security parity probe"
+            echo
+            if [ -n "${PROBE_STATUS:-}" ]; then
+              echo "Probe exit code: \`${PROBE_STATUS}\` (0 passed, 1 regression, 2 setup, 3 blind spot)"
+            else
+              echo "Probe did not run to completion."
+            fi
+            echo
+          } >> "$GITHUB_STEP_SUMMARY"
+          if [ ! -f evidence/security-parity.json ]; then
+            echo "No evidence was written." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          uv run python - <<'PY' >> "$GITHUB_STEP_SUMMARY"
+          import json
+          from pathlib import Path
+
+          document = json.loads(
+              Path("evidence/security-parity.json").read_text(encoding="utf-8")
+          )
+          print("| Control | Status |")
+          print("|---|---|")
+          for control in document.get("controls", []):
+              print(f"| `{control['name']}` | {control['status']} |")
+          notes = document.get("capture_notes") or []
+          if notes:
+              print()
+              print("**What this capture did not cover:**")
+              print()
+              for note in notes:
+                  print(f"- {note}")
+          PY
+
+      # Exit 0 is clean, 1 is a regression, 2 is a setup problem, 3 is a blind spot.
+      # Only 1 and 2 fail the run; 3 is a warning naming what was not observed, because
+      # failing on it would make "cannot look" indistinguishable from "broke".
+      - name: Report verdict
+        if: always()
+        env:
+          PROBE_STATUS: ${{ steps.probe.outputs.status }}
+        run: |
+          set -euo pipefail
+          case "${PROBE_STATUS:-}" in
+            0)
+              echo "All observed controls passed."
+              exit 0
+              ;;
+            1)
+              # Name the regressed control rather than only its exit code, which is the
+              # difference between a usable red and one that needs the log to interpret.
+              uv run python - <<'PY'
+          import json
+          from pathlib import Path
+
+          document = json.loads(
+              Path("evidence/security-parity.json").read_text(encoding="utf-8")
+          )
+          failed = [
+              control for control in document.get("controls", [])
+              if control["status"] != "passed"
+          ]
+          for control in failed:
+              print(f"::error::control {control['name']} was not passed: {control['status']}")
+          raise SystemExit(1)
+          PY
+              ;;
+            2)
+              echo "::error::The probe could not run: every target address was missing."
+              exit 1
+              ;;
+            3)
+              echo "::warning::Some controls were not observed; see the summary. This is not a regression."
+              exit 0
+              ;;
+            *)
+              echo "::error::The probe exited with an unexpected code: ${PROBE_STATUS:-none}"
+              exit 1
+              ;;
+          esac
+
+      - name: Upload evidence
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: security-parity-evidence-${{ github.run_id }}
+          path: evidence/
+          if-no-files-found: warn
