@@ -273,22 +273,36 @@ def test_modified_session_header_invalidates_signature_before_handler(client):
         x_okr_session_id=sid,
         x_okr_session_actor="17",
     )
-    response = client.post(
-        "/v1/timer/start",
-        content=body,
-        headers={
+
+    # The positive control, and the reason this test is not vacuous. Without it the test
+    # passes when `session_actor` or `session_id` is dropped from the signed payload:
+    # the mutation shifts the expected signature for *every* request, so the tampered
+    # request is still refused with a "signature" detail and every assertion below holds
+    # for the wrong reason. Sending the untampered request first fails under exactly
+    # that mutation, because a signature that folds in the slot no longer matches.
+    def _headers(actor_assertion: str) -> dict[str, str]:
+        return {
             "Content-Type": "application/json",
             "X-OKR-Actor": "alice",
             "X-OKR-Token-Version": "1",
             "X-OKR-Session-Id": sid,
-            "X-OKR-Session-Actor": "18",
+            "X-OKR-Session-Actor": actor_assertion,
             "X-OKR-Timestamp": timestamp,
             "X-OKR-Nonce": nonce,
             "X-OKR-Signature": signature,
             "X-OKR-Service-Token": TOKEN,
-        },
-    )
+        }
+
+    # The control is "the signature was accepted", not "the request succeeded": this
+    # route also runs a session-registry check, which refuses the untampered request for
+    # an unrelated reason in this fixture. What matters is that the untampered request is
+    # not refused *by the signature*, because that is the thing the mutation breaks.
+    clean = client.post("/v1/timer/start", content=body, headers=_headers("17"))
+    assert "signature" not in str(clean.json().get("detail", "")).lower(), clean.json()
+
+    response = client.post("/v1/timer/start", content=body, headers=_headers("18"))
     assert response.status_code == 401
+    assert "signature" in str(response.json().get("detail", "")).lower()
     assert client.timer_calls == []
 
 

@@ -58,6 +58,16 @@ def test_every_signed_slot_is_covered() -> None:
     Adding a slot to `canonical_signing_payload` without adding a row to
     `TAMPER_CASES` fails here. That is the guard the query finding lacked: the payload
     grew by inspection, not by a list that had to stay complete.
+
+    Scope note, because the name overstates it: `TAMPER_CASES` covers the slots a
+    *caller* supplies directly — the query and the forwarded context block. The method,
+    path, timestamp, nonce, body digest and the two session assertions are folded in by
+    the builder itself and are exercised against a running backend in
+    `tests/test_backend_request_signing.py` instead, where each has a test that mutates
+    exactly that slot and a positive control proving the untampered request would
+    otherwise have been accepted. The labels asserted below are what makes that split
+    enforceable: a new slot appears here as an unexpected label and fails the list
+    comparison, which is the moment to decide which of the two suites owns it.
     """
 
     baseline = SIGNATURE_CASES[0]

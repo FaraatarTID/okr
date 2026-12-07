@@ -351,3 +351,206 @@ def test_production_requires_distributed_security_state_backend(monkeypatch):
         },
     )
     assert response.status_code == 500
+
+
+# --- The remaining payload slots -------------------------------------------------
+#
+# An audit found that six of the nine slots the payload folds in had no test that
+# mutates *that* slot: method, path, timestamp, body digest, session id, session actor.
+# They were enforced, but nothing failed if the backend stopped folding one in, so the
+# enforcement was held by inspection rather than by a red test. Each case below signs
+# request A and sends request B differing in exactly one slot.
+#
+# `test_rewriting_the_session_assertions_is_a_signature_failure_not_an_actor_mismatch`
+# is deliberately not just "expects 401": the existing session test asserted 401 and
+# stayed green when the backend stopped signing `session_actor`, because the later
+# actor-mismatch gate produced the same status for a different reason. That is the
+# vacuous shape this audit was looking for, so the replacement asserts the detail says
+# *signature*.
+
+
+def _signature_detail(response) -> str:
+    return str(response.json().get("detail", ""))
+
+
+def _signature_refused(response) -> bool:
+    return "signature" in _signature_detail(response).lower()
+
+
+def test_a_body_swapped_after_signing_invalidates_the_signature(monkeypatch):
+    """The body digest is the slot a proxy could rewrite to change what is executed."""
+    client = _make_client(monkeypatch)
+    signed = b'{"task_id":42,"user_id":"alice"}'
+    sent = b'{"task_id":43,"user_id":"alice"}'
+    headers = _signed_headers(body=signed, nonce="nonce-body-swapped")
+
+    # The positive control. Without it this test passes on the mutation it exists to
+    # catch: neutralise the body slot and every signature mismatches, so the tampered
+    # request is refused for the wrong reason and the bare 401 assertion stays green.
+    # The same request, unmodified, must get through first.
+    clean = client.post("/v1/timer/start", content=signed, headers=headers)
+    assert clean.status_code == 200, _signature_detail(clean)
+
+    response = client.post("/v1/timer/start", content=sent, headers=headers)
+
+    assert response.status_code == 401
+    assert _signature_refused(response)
+
+
+def test_a_path_changed_after_signing_invalidates_the_signature(monkeypatch):
+    """Both paths must exist, or routing answers before signing and proves nothing.
+
+    /v1/timer/start and /v1/timer/stop are both registered, so a 405/404 here would be
+    a routing artefact rather than evidence about the payload.
+    """
+    client = _make_client(monkeypatch)
+    body = b'{"task_id":42,"user_id":"alice"}'
+    headers = _signed_headers(body=body, nonce="nonce-path-changed")
+
+    clean = client.post("/v1/timer/start", content=body, headers=headers)
+    assert clean.status_code == 200, _signature_detail(clean)
+
+    response = client.post("/v1/timer/stop", content=body, headers=headers)
+
+    assert response.status_code == 401
+    assert _signature_refused(response)
+
+
+def test_a_method_changed_after_signing_invalidates_the_signature(monkeypatch):
+    """/v1/state/{key} answers GET and POST, so the method swap reaches the verifier.
+
+    A route that accepts only one method returns 405 before signing runs, which would
+    read as a pass without testing the slot. The control here is "past the signature
+    gate" rather than 200: the state route runs an admin check after signing, and the
+    point of the control is only that the signature was accepted.
+    """
+    client = _make_client(monkeypatch)
+    body = b'{"task_id":42,"user_id":"alice"}'
+
+    # `_signed_headers` always signs POST with the timer body, so the clean GET must be
+    # signed here explicitly — otherwise the control fails for the very mismatch it is
+    # meant to establish as meaningful. Distinct nonces keep the control from being
+    # confounded by replay state, which is recorded only after the signature check but
+    # would still turn a second use of one nonce into an ambiguous result.
+    def _get_headers(*, timestamp: str, nonce: str) -> dict[str, str]:
+        return {
+            "X-OKR-Actor": "alice",
+            "X-OKR-Session-Id": _SESSION_ID,
+            "X-OKR-Session-Actor": _SESSION_ACTOR,
+            "X-OKR-Timestamp": timestamp,
+            "X-OKR-Nonce": nonce,
+            "X-OKR-Signature": _sign_request(
+                secret="test-signing-secret",
+                method="GET",
+                path="/v1/state/audit-key",
+                timestamp=timestamp,
+                nonce=nonce,
+                body=b"",
+            ),
+        }
+
+    timestamp = str(int(time.time()))
+    # Sign for GET, send GET: any status except a signature refusal means the method was
+    # folded into the payload. Under a mutation pinning the method, this becomes a
+    # signature refusal and the test fails here rather than passing vacuously below.
+    clean = client.get(
+        "/v1/state/audit-key",
+        headers=_get_headers(timestamp=timestamp, nonce="nonce-method-control"),
+    )
+    assert not _signature_refused(clean), _signature_detail(clean)
+
+    # Signed as GET, sent as POST: the route exists for both methods, so this reaches
+    # the verifier instead of dying as a 405.
+    swapped = client.post(
+        "/v1/state/audit-key",
+        content=body,
+        headers=_get_headers(timestamp=timestamp, nonce="nonce-method-swapped"),
+    )
+
+    assert swapped.status_code == 401
+    assert _signature_refused(swapped)
+
+
+def test_a_timestamp_rewritten_after_signing_invalidates_the_signature(monkeypatch):
+    """The timestamp is what bounds replay, so a rewrite must not be free."""
+    client = _make_client(monkeypatch)
+    body = b'{"task_id":42,"user_id":"alice"}'
+    headers = _signed_headers(body=body, nonce="nonce-timestamp-rewritten")
+
+    clean = client.post("/v1/timer/start", content=body, headers=headers)
+    assert clean.status_code == 200, _signature_detail(clean)
+
+    headers["X-OKR-Timestamp"] = str(int(headers["X-OKR-Timestamp"]) + 1)
+    response = client.post("/v1/timer/start", content=body, headers=headers)
+
+    assert response.status_code == 401
+    assert _signature_refused(response)
+
+
+def test_rewriting_the_session_assertions_is_a_signature_failure_not_an_actor_mismatch(
+    monkeypatch,
+):
+    """Distinguishes the signature gate from the actor gate that also answers 401.
+
+    `session_actor` is signed, so rewriting it must fail at the signature. The existing
+    test of this behaviour passed with the slot unsigned, because `verify_session` then
+    rejected the mismatch with the same 401 — a green test that proved nothing about the
+    slot. Asserting the detail names the signature is what makes this one real, and the
+    control proves the unmodified request would otherwise have been accepted.
+    """
+    client = _make_client(monkeypatch)
+    body = b'{"task_id":42,"user_id":"alice"}'
+    headers = _signed_headers(body=body, nonce="nonce-session-actor-rewritten")
+
+    clean = client.post("/v1/timer/start", content=body, headers=headers)
+    assert clean.status_code == 200, _signature_detail(clean)
+
+    headers["X-OKR-Session-Actor"] = "18"
+    response = client.post("/v1/timer/start", content=body, headers=headers)
+
+    assert response.status_code == 401
+    assert _signature_refused(response)
+
+
+def test_rewriting_the_session_id_is_a_signature_failure(monkeypatch):
+    """The session id is signed as well as the actor assertion."""
+    client = _make_client(monkeypatch)
+    body = b'{"task_id":42,"user_id":"alice"}'
+    headers = _signed_headers(body=body, nonce="nonce-session-id-rewritten")
+
+    clean = client.post("/v1/timer/start", content=body, headers=headers)
+    assert clean.status_code == 200, _signature_detail(clean)
+
+    headers["X-OKR-Session-Id"] = "a-different-session"
+    response = client.post("/v1/timer/start", content=body, headers=headers)
+
+    assert response.status_code == 401
+    assert _signature_refused(response)
+
+
+def test_the_session_assertions_are_signed_rather_than_only_compared(monkeypatch):
+    """Directly asserts the slot is in the payload, independent of any HTTP path.
+
+    The behavioural tests above can be satisfied by a later gate; this one cannot. It
+    fails the moment `canonical_signing_payload` stops taking the session slots, which
+    is the specific way the enforcement could be lost without any status code changing.
+    """
+    from src.utils.crypto_utils import canonical_signing_payload
+
+    common = dict(
+        method="POST",
+        path="/v1/timer/start",
+        timestamp="1700000000",
+        nonce="0123456789abcdef",
+        body_digest="deadbeef",
+    )
+    baseline = canonical_signing_payload(**common)
+    with_actor = canonical_signing_payload(
+        **common, session_id="sid-1", session_actor="1"
+    )
+    other_actor = canonical_signing_payload(
+        **common, session_id="sid-1", session_actor="2"
+    )
+
+    assert baseline != with_actor, "session slots are absent from the payload"
+    assert with_actor != other_actor, "session_actor is not folded into the payload"
