@@ -162,11 +162,17 @@ class FakeStack:
 
         Recomputation rather than a marker header, because the probe must not be handed
         the answer: it proves the property only if the stack derives it independently.
+
+        `signingquery` is the second control, for the same reason. With it off the stack
+        verifies the method, path and body but not the query, which is the backend before
+        the query-string fix: a signed request whose query was rewritten is still
+        accepted there. Modelled separately from `signingcontext` because the two slots
+        were added by different fixes and either could regress alone.
         """
         payload = canonical_signing_payload(
             method=method,
             path=urlparse(url).path,
-            query=urlparse(url).query,
+            query="" if "signingquery" in self.off else urlparse(url).query,
             timestamp=h.get("x-okr-timestamp", ""),
             nonce=h.get("x-okr-nonce", ""),
             body_digest=body_digest_hex(body or b""),
@@ -238,6 +244,7 @@ def test_a_stack_with_every_control_passes_every_control() -> None:
         ("actorcode", "actor_binding"),
         ("signing", "request_signing"),
         ("signingcontext", "request_signing"),
+        ("signingquery", "request_signing"),
         ("allowlist", "route_allowlisting"),
         ("allowlistcode", "route_allowlisting"),
         ("ratelimit", "rate_limiting"),
@@ -323,9 +330,59 @@ def test_the_signed_envelope_checks_cover_every_signed_context_header() -> None:
         assert f"rewriting {header} after signing is refused" in names
 
     assert "a correctly signed request gets past the signature check" in names
-    # Token check, missing-signature check, forged-signature check, then one control
-    # plus three rows per signed header.
-    assert len(names) == 4 + 1 + 3 * len(SIGNED_CONTEXT_HEADERS)
+    # The query slot, which a unit test can only prove the builder covers.
+    assert (
+        "a request signed with a query and sent with the same query is accepted"
+        in names
+    )
+    assert "adding a query part after signing is refused" in names
+    assert "rewriting a signed query value is refused" in names
+    assert "the same query parts in a different order are accepted" in names
+
+    # Token check, missing-signature check, forged-signature check, one control, three
+    # rows per signed header, and four for the query.
+    assert len(names) == 4 + 1 + 3 * len(SIGNED_CONTEXT_HEADERS) + 4
+
+
+def test_the_probe_notices_a_backend_that_does_not_sign_the_query() -> None:
+    """The `signingquery` control: pre-#304 behaviour must not pass.
+
+    Finding #2 was that `_verify_request_signature` signed `request.url.path` only, so
+    filters and scope parameters on a GET could be rewritten on the hop without
+    invalidating the signature. The fix is in, and a unit test pins the payload builder.
+    Neither of those would notice a backend that stopped comparing the slot, which is
+    what `signingquery` models.
+
+    Note which rows carry the evidence: `adding a query part` fails because the tampered
+    request is accepted outright. The rewriting row also fails, and deliberately — it is
+    only credited when the matching-query request was accepted, so the refusal a pre-fix
+    backend produces for the wrong reason is not counted as detection.
+    """
+    controls = {
+        c["name"]: c for c in run_probe(TARGET, LoginAwareStack(signingquery=True))
+    }
+    signing = controls["request_signing"]
+
+    assert signing["status"] == "failed"
+    failing = {c["check"] for c in signing["checks"] if not c["passed"]}
+    assert "adding a query part after signing is refused" in failing
+    assert "rewriting a signed query value is refused" in failing
+    # And the proof it is a real blind spot rather than a stricter backend: a correctly
+    # signed query-less request still passes, so nothing but the query row is implicated.
+    assert "a correctly signed request gets past the signature check" not in failing
+
+
+def test_a_reordered_query_is_accepted_so_a_proxy_does_not_look_like_a_tamper() -> None:
+    """Sorting encoded pairs is the normalisation; a raw-string compare would fail here.
+
+    If the probe demanded byte-identical query strings it would report a regression on
+    any proxy that reorders equivalent parameters, which is a false positive rather than
+    a security finding.
+    """
+    controls = {c["name"]: c for c in run_probe(TARGET, LoginAwareStack())}
+    checks = {c["check"]: c for c in controls["request_signing"]["checks"]}
+    reordered = checks["the same query parts in a different order are accepted"]
+    assert reordered["passed"], reordered["actual"]
 
 
 def test_the_signing_secret_reaches_the_target_from_its_file(
