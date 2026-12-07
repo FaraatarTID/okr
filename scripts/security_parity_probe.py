@@ -408,6 +408,7 @@ def _signed_backend_headers(
     secret: str,
     service_token: str,
     context: dict[str, str],
+    query: str = "",
     nonce: str | None = None,
 ) -> dict[str, str]:
     """Build one genuinely valid signed request.
@@ -416,6 +417,13 @@ def _signed_backend_headers(
     drift into agreeing with a wrong belief about the format. That is the failure mode
     the earlier query-string gap had: nothing ever sent a *valid* signature carrying a
     tampered input, so nothing would have noticed.
+
+    `query` is the raw query string that will go on the wire, without the leading `?`.
+    It is a required part of the contract rather than an optional extra: the backend
+    signs `request.url.query`, so a helper that always signed an empty query could only
+    ever produce a signature that matches a query-less request. Sending that signature
+    with a query-bearing URL fails for a reason unrelated to what a caller is testing.
+    Defaulted to `""` because every current call site signs a query-less request.
     """
     timestamp = str(int(datetime.now(UTC).timestamp()))
     request_nonce = nonce or secrets.token_hex(8)
@@ -424,6 +432,7 @@ def _signed_backend_headers(
         canonical_signing_payload(
             method=method,
             path=path,
+            query=query,
             timestamp=timestamp,
             nonce=request_nonce,
             body_digest=body_digest_hex(body),
@@ -554,10 +563,16 @@ def _signed_envelope_checks(send: Transport, target: Target, url: str) -> list[C
 
     Row 3 is the row that fails outright against a backend which signs only the path and
     body; rows 2 and 4 keep it honest.
+
+    The query slot then gets the same four-row treatment in miniature, because it is a
+    signed slot that a unit test can only prove the *builder* covers: matched accepted,
+    part added refused, value rewritten refused (credited only if the matched case was
+    accepted), and a reordered-but-equivalent query accepted so a proxy's reordering is
+    not mistaken for tampering.
     """
     body = json.dumps(BACKEND_QUERY).encode("utf-8")
 
-    def _signed(**context: str) -> dict[str, str]:
+    def _signed(*, query: str = "", **context: str) -> dict[str, str]:
         return _signed_backend_headers(
             method="POST",
             path="/v1/read/query",
@@ -565,7 +580,12 @@ def _signed_envelope_checks(send: Transport, target: Target, url: str) -> list[C
             secret=target.signing_secret,
             service_token=target.service_token,
             context=context,
+            query=query,
         )
+
+    def _post_with(sent_query: str, headers: dict[str, str]) -> Response:
+        target_url = f"{url}?{sent_query}" if sent_query else url
+        return _post(send, target_url, BACKEND_QUERY, headers)
 
     baseline = _post(send, url, BACKEND_QUERY, _signed())
     checks = [
@@ -625,6 +645,58 @@ def _signed_envelope_checks(send: Transport, target: Target, url: str) -> list[C
                 value_accepted and _signature_refused(rewritten),
             )
         )
+
+    # The query slot, observed the same way and for the same reason. The payload used to
+    # cover the path only, so filters and scope parameters on a GET could be rewritten on
+    # the BFF-to-backend hop without invalidating the signature. A unit test proves the
+    # payload builder includes the slot; only this proves the running backend compares it.
+    #
+    # Deliberately two parameters with a value worth changing: a signed request whose
+    # query is rewritten from scope=own to scope=all is the concrete privilege change the
+    # finding described, not an abstract mismatch.
+    signed_query = "limit=10&scope=own"
+    query_matched = _post_with(signed_query, _signed(query=signed_query))
+    query_accepted = _past_signature_gate(query_matched)
+    checks.append(
+        Check(
+            "a request signed with a query and sent with the same query is accepted",
+            "not a signature refusal",
+            _describe_detail(query_matched),
+            query_accepted,
+        )
+    )
+    injected = _post_with("limit=10&scope=own&extra=1", _signed())
+    checks.append(
+        Check(
+            "adding a query part after signing is refused",
+            "401 Invalid request signature",
+            _describe_detail(injected),
+            _signature_refused(injected),
+        )
+    )
+    # Same shape as the context rows: credited only when the matching-query request was
+    # accepted, so a backend that signs no query at all cannot turn this row into a
+    # false positive by refusing everything that carries one.
+    query_rewritten = _post_with("limit=10&scope=all", _signed(query=signed_query))
+    checks.append(
+        Check(
+            "rewriting a signed query value is refused",
+            "401 Invalid request signature",
+            _describe_detail(query_rewritten),
+            query_accepted and _signature_refused(query_rewritten),
+        )
+    )
+    # Order must not matter: a proxy is allowed to reorder an equivalent query, and a
+    # backend that compares raw strings would break that without gaining any safety.
+    reordered = _post_with("scope=own&limit=10", _signed(query="?limit=10&scope=own"))
+    checks.append(
+        Check(
+            "the same query parts in a different order are accepted",
+            "not a signature refusal",
+            _describe_detail(reordered),
+            _past_signature_gate(reordered),
+        )
+    )
     return checks
 
 
