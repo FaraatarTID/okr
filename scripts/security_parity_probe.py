@@ -27,8 +27,14 @@ What it needs:
 The probe never writes a credential, cookie or response body. It records status
 codes, error codes and header attributes.
 
-Exit code: 0 when every control passed, 1 when any control failed or was not
-observed, 2 for a setup problem.
+Exit code: 0 when every control passed, 1 when any control failed, 2 for a setup
+problem, 3 when nothing failed but some control was not observed.
+
+Exit 1 and 3 are separate so a caller can tell a regression from a blind spot. A
+control is `not_observed` when its target address was never configured -- most
+often `request_signing`, because the backend binds to loopback by default and a
+hosted runner cannot reach it. Reporting that as 1 makes "a control regressed"
+and "I could not look" the same red, and the second is the common case.
 """
 
 from __future__ import annotations
@@ -942,7 +948,18 @@ def main(argv: list[str] | None = None) -> int:
             artifact_dir=args.artifact_dir,
             summary=args.summary_name,
         )
-    return 0 if all(c["status"] == "passed" for c in document["controls"]) else 1
+    statuses = [control["status"] for control in document["controls"]]
+    # `failed` is a regression; `not_observed` is a blind spot. They get different
+    # exit codes because a caller that fails the build should fail it for the first
+    # reason only -- see the module docstring.
+    if "failed" in statuses:
+        return 1
+    if statuses and all(status == "not_observed" for status in statuses):
+        print("No control was observed: every target address was missing.")
+        return 2
+    if any(status != "passed" for status in statuses):
+        return 3
+    return 0
 
 
 if __name__ == "__main__":

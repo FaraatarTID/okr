@@ -87,7 +87,18 @@ All completed successfully with exit code 0.
 
 ## Capturing the security-parity evidence
 
-The evidence those validators read is produced by the probe, not written by hand:
+The evidence those validators read is produced by the probe, not written by hand.
+
+The normal way to produce it is the dispatch-only workflow
+`.github/workflows/security-parity-evidence.yml`: it supplies the payload from
+repository secrets, writes one artifact per control plus a summary, and
+distinguishes a regressed control (red, named) from one it could not reach
+(warning). See
+[topology-evidence-runbook.md](topology-evidence-runbook.md#security-parity-capture)
+for the secret-to-control mapping and how to read the verdict.
+
+Running it locally is still supported, and is the only option when the backend is
+reachable only from the deploy host:
 
 ```
 uv run python -m scripts.security_parity_probe \
@@ -108,3 +119,7 @@ Without it the probe still passes on a backend that signs only the method, path 
 and records that limit as a capture note. Reach for the secret only when you can hand it
 to the probe without putting it in a shell history or a process list; a file is why the
 option takes a path rather than a value.
+
+Exit codes are worth keeping straight when scripting this: `0` every control passed,
+`1` a control regressed, `2` no target address at all (nothing measured), `3` nothing
+regressed but something was not observed. Only `1` and `2` are failures.

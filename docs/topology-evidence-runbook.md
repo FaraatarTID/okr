@@ -82,3 +82,50 @@ and validate it with `just topology-rollback-review` before marking the
 
 Do not treat lower latency or lower resource use by itself as approval to
 remove the BFF.
+
+## Security parity capture
+
+"Security parity is explicitly reviewed" above needs an observed record, not a
+reading of the code. `.github/workflows/security-parity-evidence.yml` runs
+`scripts/security_parity_probe.py` against a deployed stack and uploads one
+artifact per control plus a summary.
+
+Dispatch it per environment. `OKR_PARITY_WEB_URL`, `OKR_PARITY_USERNAME` and
+`OKR_PARITY_PASSWORD` are required; the rest are optional and each one you leave
+unset downgrades a specific control to `not_observed`, which the summary names
+rather than silently omitting:
+
+| Unset secret | Consequence |
+|---|---|
+| `OKR_PARITY_BFF_URL` | `actor_binding` is not observed |
+| `OKR_PARITY_BACKEND_URL` | `request_signing` is not observed |
+| `OKR_PARITY_SERVICE_TOKEN` | only the token checks of `request_signing` run |
+| `OKR_PARITY_SIGNING_SECRET` | `request_signing` cannot distinguish "refuses a bad signature" from "signs the whole request" |
+
+The last row is the one worth reading twice. Without the signing secret the probe
+still passes on a backend that signs only the method, path and body, so treat a
+green run without `OKR_PARITY_SIGNING_SECRET` as **not** evidence about the
+signed payload slots. The probe writes that limit into its own capture notes.
+
+The backend binds to `127.0.0.1` by default (`docker-compose.yml`), so a hosted
+runner normally cannot reach it. Either configure a private address reachable
+from the runner, or run the probe on the deploy host where loopback is the
+backend. Leaving `OKR_PARITY_BACKEND_URL` unset and calling the control covered
+is the one outcome this lane exists to prevent.
+
+### Reading the verdict
+
+| Exit | Meaning | Workflow result |
+|---|---|---|
+| 0 | every control passed | green |
+| 1 | a control regressed | red, naming the control |
+| 2 | no target address at all: nothing measured | red |
+| 3 | nothing regressed, something was not observed | yellow warning, run stays green |
+
+Exit 1 and 3 are deliberately different. A blind spot is the ordinary outcome
+when a target address is unset, and failing on it would make "cannot look"
+indistinguishable from "broke" — which is how a real regression stops being
+noticed.
+
+A green run certifies the controls the probe exercised, against that stack, on
+that date. It says nothing about the controls it skipped; the summary lists them.

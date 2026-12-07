@@ -381,6 +381,121 @@ def test_the_signing_secret_reaches_the_target_from_its_file(
     assert target.service_token == "tok"
 
 
+def test_a_regression_exits_1_and_a_blind_spot_exits_3(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """A caller must be able to tell "a control regressed" from "I could not look".
+
+    `request_signing` is `not_observed` whenever no backend address is configured, and
+    the backend binds to loopback by default, so that is the ordinary case for a hosted
+    runner rather than an exotic one. Collapsing both into exit 1 would make every such
+    run red for a reason that is not a defect, and would drain the signal out of the
+    case that is one.
+    """
+    password_file = tmp_path / "password"
+    password_file.write_text(PROBE_PW, encoding="utf-8")
+    monkeypatch.setattr(
+        "scripts.security_parity_probe._read_password", lambda args: PROBE_PW
+    )
+
+    blind = Target(web_url=WEB, username="admin", password=PROBE_PW, max_burst=100)
+    assert blind.backend_url == "", "the blind spot must come from a missing backend"
+    monkeypatch.setattr(
+        "scripts.security_parity_probe.run_probe",
+        lambda t, send=None: run_probe(t, LoginAwareStack()),  # type: ignore[arg-type]
+    )
+    assert (
+        main(
+            [
+                "--web-url",
+                WEB,
+                "--username",
+                "admin",
+                "--password-file",
+                str(password_file),
+                "--release-id",
+                "r",
+                "--operator",
+                "o",
+            ]
+        )
+        == 3
+    ), "a blind spot must not read as a regression"
+
+    # Same stack, but the tampered context is accepted: a real regression.
+    monkeypatch.setattr(
+        "scripts.security_parity_probe.run_probe",
+        lambda t, send=None: run_probe(
+            t,
+            LoginAwareStack(signingcontext=True),  # type: ignore[arg-type]
+        ),
+    )
+    assert (
+        main(
+            [
+                "--web-url",
+                WEB,
+                "--username",
+                "admin",
+                "--password-file",
+                str(password_file),
+                "--backend-url",
+                BACKEND,
+                "--service-token-file",
+                str(_write(tmp_path / "tok", "t")),
+                "--signing-secret-file",
+                str(_write(tmp_path / "sec", SIGNING_SECRET)),
+                "--release-id",
+                "r",
+                "--operator",
+                "o",
+            ]
+        )
+        == 1
+    ), "a regression must exit 1"
+
+
+def _write(path: Path, value: str) -> Path:
+    path.write_text(value, encoding="utf-8")
+    return path
+
+
+def test_every_target_address_missing_is_a_setup_problem_not_a_verdict(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """Exit 2, because nothing was measured: a verdict would be invented."""
+    password_file = tmp_path / "password"
+    password_file.write_text(PROBE_PW, encoding="utf-8")
+    monkeypatch.setattr(
+        "scripts.security_parity_probe.run_probe",
+        lambda t, send=None: [
+            {
+                "name": "request_signing",
+                "status": "not_observed",
+                "observed": [],
+                "checks": [],
+            }
+        ],
+    )
+    assert (
+        main(
+            [
+                "--web-url",
+                WEB,
+                "--username",
+                "admin",
+                "--password-file",
+                str(password_file),
+                "--release-id",
+                "r",
+                "--operator",
+                "o",
+            ]
+        )
+        == 2
+    )
+
+
 def test_the_probe_notices_a_backend_that_does_not_sign_the_forwarded_context() -> None:
     """The regression the checks exist for.
 
