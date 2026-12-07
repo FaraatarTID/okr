@@ -19,6 +19,43 @@ _STRICT_DEPLOYMENT_PROFILES = {"single_tenant_saas", "saas", "control_plane"}
 _DEFAULT_ENV_NAME = "production"
 _STRONG_PASSWORD_MIN_LENGTH = 12
 
+# bcrypt hashes at most 72 bytes and, since 4.1, raises instead of truncating anything
+# longer. Versions before that silently hashed the first 72 bytes, so a password and its
+# 72-byte prefix were the same credential.
+#
+# The limit is BYTES, not characters, and the two are not interchangeable in a
+# Persian-language deployment: `"س" * 40` is 40 characters but 80 bytes, so it is over
+# the limit while a 40-character ASCII password is not. Checking `len(value)` here would
+# pass passwords bcrypt then refuses, which is how this produced a 500 rather than a 400.
+_BCRYPT_MAX_PASSWORD_BYTES = 72
+
+
+def password_byte_length(password: str) -> int:
+    """The length bcrypt sees, which is what its limit applies to."""
+
+    return len(str(password or "").encode("utf-8"))
+
+
+def password_exceeds_bcrypt_limit(password: str) -> bool:
+    return password_byte_length(password) > _BCRYPT_MAX_PASSWORD_BYTES
+
+
+def validate_password_bytes(password: str, *, field_name: str = "Password") -> None:
+    """Refuse a password the hash function cannot take whole.
+
+    This is not a policy choice, so it is enforced in every environment and ahead of the
+    strict-mode gate below: a relaxed install must still not accept a password that
+    cannot be hashed.
+    """
+
+    length = password_byte_length(password)
+    if length > _BCRYPT_MAX_PASSWORD_BYTES:
+        raise ValueError(
+            f"{field_name} must be at most {_BCRYPT_MAX_PASSWORD_BYTES} bytes "
+            f"(this one is {length}). Characters outside ASCII use more than one byte, "
+            "so the limit can be reached well before 72 characters."
+        )
+
 
 def deployment_profile_name() -> str:
     return str(get_config_value("OKR_DEPLOYMENT_PROFILE", "")).strip().lower()
@@ -109,6 +146,12 @@ def validate_password_policy(
     value = str(password or "")
     if not value:
         raise ValueError(f"{field_name} is required.")
+
+    # Ahead of the strict gate on purpose. `hashpw` raises beyond 72 bytes whatever the
+    # policy says, so a relaxed environment that skipped this would accept the password
+    # at the API boundary and then fail inside the hash call, which is a 500 rather than
+    # a validation message the caller can act on.
+    validate_password_bytes(value, field_name=field_name)
 
     if not strict_password_policy_enabled(strict=strict):
         return
