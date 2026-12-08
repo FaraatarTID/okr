@@ -25,5 +25,37 @@ Enforcement
 - CI and pre-commit run `python scripts/check_quality_gate_baseline.py`.
 - The generic expiry checker remains active for any future reviewed baseline item; it fails when an item's `Expires On` is before today.
 
+Secret hygiene scope
+- `scripts/verify_secret_hygiene.py` runs in CI (`Secret Hygiene Gate`) and in the
+  `secret-hygiene-check` pre-commit hook. It scans `tests`, `scripts` and `.github` for
+  `*.py`, and, since 2026-12-08, `spa-web/src`, `spa-bff/src` and `spa-bff/test` for
+  `*.ts`/`*.tsx`.
+- The TypeScript trees were outside every local check until then: the gate read only
+  `*.py`, so a hardcoded browser-side credential was caught by nothing before GitGuardian.
+  The gap surfaced as a GitGuardian finding on a password fixture, which is the wrong way
+  round — the local gate should be the first to speak.
+- The TypeScript rule is deliberately narrower than the Python one, and the narrowing is
+  measured rather than assumed: a broad "password-ish key assigned a string" rule matched
+  **108** lines in these trees, essentially all of them legitimate fixtures
+  (`new_password: "new-password"`, `password: "change-me"`, the `config.test.ts` env-var
+  table). A gate that noisy is one someone disables, which is worse than no gate. It now
+  reports only a literal that resembles a credential in use — at least 12 characters,
+  mixed case, and a digit or symbol — which flags none of the current tree and each of four
+  realistic sample credentials in `tests/test_verify_secret_hygiene.py`.
+- Reviewed false positives are waived **in the code** with a `secret-hygiene: ignore`
+  comment on the line, which works for both languages and records the decision next to what
+  it applies to. This is preferred over the GitGuardian dashboard, where a skip is invisible
+  to the repository.
+- Known limit, recorded rather than papered over: the rule matches quoted literals, so a
+  fixture passed by reference (`new_password: atLimit`) is not seen. Teaching it to accept
+  bare identifiers would accept `process.env.SECRET` too, and in the by-reference case there
+  is no secret value in the source — GitGuardian's own heuristic is the control for that
+  shape, which is consistent with it, rather than this script, having raised the original
+  finding.
+- `.gitguardian.yaml` is **not** added, and the reason is that no ggshield hook runs in this
+  repository — neither pre-commit nor CI invokes it — so the file would configure a tool that
+  never executes here. The GitGuardian findings come from the GitHub app, whose skips live on
+  the dashboard. The equivalent repository-side control is the waiver above.
+
 Next Milestone
 - No baseline milestone is open. Any future exception must have a documented owner, rationale, and expiry date.
