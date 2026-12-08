@@ -4,6 +4,8 @@ from datetime import datetime, timedelta, timezone
 
 import pytest
 
+from sqlalchemy import text
+
 import backend_app.security_state as security_state
 from tests._security_state_schema import build_database_store
 
@@ -125,7 +127,7 @@ def test_database_registry_accepts_expiry_second_and_cleans_only_after_it(
     )
     with database_store._engine.connect() as conn:
         count = conn.execute(
-            security_state.text(
+            text(
                 "SELECT COUNT(*) FROM backend_distributed_state WHERE state_key = :key"
             ),
             {"key": database_store._session_state_key("7" * 64)},
@@ -196,7 +198,7 @@ def test_database_cleanup_is_bounded_and_preserves_expiry_equality_and_malformed
                 "revoked_at": _utc_iso(expired_at),
             }
             conn.execute(
-                security_state.text(
+                text(
                     "INSERT INTO backend_distributed_state "
                     "(state_key, state_value, updated_at) VALUES (:key, :value, :updated)"
                 ),
@@ -216,7 +218,7 @@ def test_database_cleanup_is_bounded_and_preserves_expiry_equality_and_malformed
             "revoked_at": None,
         }
         conn.execute(
-            security_state.text(
+            text(
                 "INSERT INTO backend_distributed_state "
                 "(state_key, state_value, updated_at) VALUES (:key, :value, :updated)"
             ),
@@ -227,7 +229,7 @@ def test_database_cleanup_is_bounded_and_preserves_expiry_equality_and_malformed
             },
         )
         conn.execute(
-            security_state.text(
+            text(
                 "INSERT INTO backend_distributed_state "
                 "(state_key, state_value, updated_at) VALUES (:key, :value, :updated)"
             ),
@@ -238,7 +240,7 @@ def test_database_cleanup_is_bounded_and_preserves_expiry_equality_and_malformed
             },
         )
         conn.execute(
-            security_state.text(
+            text(
                 "INSERT INTO backend_distributed_state "
                 "(state_key, state_value, updated_at) VALUES (:key, :value, :updated)"
             ),
@@ -254,7 +256,7 @@ def test_database_cleanup_is_bounded_and_preserves_expiry_equality_and_malformed
     )
     with database_store._engine.connect() as conn:
         remaining_expired = conn.execute(
-            security_state.text(
+            text(
                 "SELECT COUNT(*) FROM backend_distributed_state "
                 "WHERE state_key LIKE 'session-registry:%' "
                 "AND state_key != :equal_key AND state_key != :malformed_key"
@@ -265,7 +267,7 @@ def test_database_cleanup_is_bounded_and_preserves_expiry_equality_and_malformed
             },
         ).scalar_one()
         retained = conn.execute(
-            security_state.text(
+            text(
                 "SELECT COUNT(*) FROM backend_distributed_state WHERE state_key IN "
                 "(:equal_key, :malformed_key, 'ordinary-state')"
             ),
@@ -300,7 +302,7 @@ def test_database_cleanup_does_not_delete_expired_record_with_empty_actor(
     database_store._ensure_schema()
     with database_store._engine.begin() as conn:
         conn.execute(
-            security_state.text(
+            text(
                 "INSERT INTO backend_distributed_state "
                 "(state_key, state_value, updated_at) VALUES (:key, :value, :updated)"
             ),
@@ -316,7 +318,7 @@ def test_database_cleanup_does_not_delete_expired_record_with_empty_actor(
         database_store.check_session(session_digest=digest, actor_id="user-1", now=now)
     with database_store._engine.connect() as conn:
         row = conn.execute(
-            security_state.text(
+            text(
                 "SELECT state_value FROM backend_distributed_state WHERE state_key = :key"
             ),
             {"key": database_store._session_state_key(digest)},
@@ -381,7 +383,7 @@ def test_database_cleanup_pages_past_more_than_one_batch_of_retained_records(
     with database_store._engine.begin() as conn:
         for key, value, updated_at in registry_rows:
             conn.execute(
-                security_state.text(
+                text(
                     "INSERT INTO backend_distributed_state "
                     "(state_key, state_value, updated_at) VALUES (:key, :value, :updated)"
                 ),
@@ -399,7 +401,7 @@ def test_database_cleanup_pages_past_more_than_one_batch_of_retained_records(
         )
         with database_store._engine.connect() as conn:
             count = conn.execute(
-                security_state.text(
+                text(
                     "SELECT COUNT(*) FROM backend_distributed_state "
                     "WHERE state_key IN (:first, :second)"
                 ),
@@ -461,7 +463,7 @@ def test_postgres_cleanup_pages_past_more_than_one_batch_of_retained_records():
                     "revoked_at": None,
                 }
                 conn.execute(
-                    security_state.text(
+                    text(
                         "INSERT INTO backend_distributed_state "
                         "(state_key, state_value, updated_at) "
                         "VALUES (:key, :value, :updated)"
@@ -475,7 +477,7 @@ def test_postgres_cleanup_pages_past_more_than_one_batch_of_retained_records():
                     },
                 )
             conn.execute(
-                security_state.text(
+                text(
                     "INSERT INTO backend_distributed_state "
                     "(state_key, state_value, updated_at) "
                     "VALUES (:key, :value, :updated)"
@@ -495,7 +497,7 @@ def test_postgres_cleanup_pages_past_more_than_one_batch_of_retained_records():
                     "revoked_at": _utc_iso(expired_at),
                 }
                 conn.execute(
-                    security_state.text(
+                    text(
                         "INSERT INTO backend_distributed_state "
                         "(state_key, state_value, updated_at) "
                         "VALUES (:key, :value, :updated)"
@@ -517,7 +519,7 @@ def test_postgres_cleanup_pages_past_more_than_one_batch_of_retained_records():
             with store._engine.connect() as conn:
                 remaining_counts.append(
                     conn.execute(
-                        security_state.text(
+                        text(
                             "SELECT COUNT(*) FROM backend_distributed_state "
                             "WHERE state_key IN (:first, :second)"
                         ),
@@ -546,7 +548,7 @@ def test_postgres_cleanup_pages_past_more_than_one_batch_of_retained_records():
     finally:
         with store._engine.begin() as conn:
             conn.execute(
-                security_state.text(
+                text(
                     "DELETE FROM backend_distributed_state WHERE state_key = ANY(:keys)"
                 ),
                 {"keys": keys},
@@ -592,7 +594,7 @@ def test_postgres_registry_cleanup_is_bounded_and_preserves_expiry_equality():
                     "revoked_at": _utc_iso(expired_at),
                 }
                 conn.execute(
-                    security_state.text(
+                    text(
                         "INSERT INTO backend_distributed_state "
                         "(state_key, state_value, updated_at) "
                         "VALUES (:key, :value, :updated)"
@@ -613,7 +615,7 @@ def test_postgres_registry_cleanup_is_bounded_and_preserves_expiry_equality():
                 "revoked_at": None,
             }
             conn.execute(
-                security_state.text(
+                text(
                     "INSERT INTO backend_distributed_state "
                     "(state_key, state_value, updated_at) "
                     "VALUES (:key, :value, :updated)"
@@ -625,7 +627,7 @@ def test_postgres_registry_cleanup_is_bounded_and_preserves_expiry_equality():
                 },
             )
             conn.execute(
-                security_state.text(
+                text(
                     "INSERT INTO backend_distributed_state "
                     "(state_key, state_value, updated_at) "
                     "VALUES (:key, :value, :updated)"
@@ -645,7 +647,7 @@ def test_postgres_registry_cleanup_is_bounded_and_preserves_expiry_equality():
         )
         with store._engine.connect() as conn:
             remaining_expired = conn.execute(
-                security_state.text(
+                text(
                     "SELECT COUNT(*) FROM backend_distributed_state "
                     "WHERE state_key LIKE 'session-registry:%' "
                     "AND state_key NOT IN (:equal_key, :malformed_key)"
@@ -656,13 +658,13 @@ def test_postgres_registry_cleanup_is_bounded_and_preserves_expiry_equality():
                 },
             ).scalar_one()
             equal_count = conn.execute(
-                security_state.text(
+                text(
                     "SELECT COUNT(*) FROM backend_distributed_state WHERE state_key = :key"
                 ),
                 {"key": store._session_state_key(equal_digest)},
             ).scalar_one()
             malformed_count = conn.execute(
-                security_state.text(
+                text(
                     "SELECT COUNT(*) FROM backend_distributed_state WHERE state_key = :key"
                 ),
                 {"key": store._session_state_key(malformed_digest)},
@@ -679,7 +681,7 @@ def test_postgres_registry_cleanup_is_bounded_and_preserves_expiry_equality():
     finally:
         with store._engine.begin() as conn:
             conn.execute(
-                security_state.text(
+                text(
                     "DELETE FROM backend_distributed_state WHERE state_key = ANY(:keys)"
                 ),
                 {"keys": keys},
@@ -749,9 +751,7 @@ def test_database_registry_uses_atomic_shared_operations_when_postgres_configure
     finally:
         with store._engine.begin() as conn:
             conn.execute(
-                security_state.text(
-                    "DELETE FROM backend_distributed_state WHERE state_key = :key"
-                ),
+                text("DELETE FROM backend_distributed_state WHERE state_key = :key"),
                 {"key": store._session_state_key(digest)},
             )
         store.dispose()
@@ -820,7 +820,7 @@ def test_database_registry_concurrent_operations_use_shared_row_locking():
         for store in stores:
             with store._engine.begin() as conn:
                 conn.execute(
-                    security_state.text(
+                    text(
                         "DELETE FROM backend_distributed_state WHERE state_key = :key"
                     ),
                     {"key": store._session_state_key(digest)},

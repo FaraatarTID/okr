@@ -11,7 +11,7 @@ import importlib
 
 from typing import Any, Optional
 
-from src.domain import auth_service
+from src import crud_auth_helpers
 from src.domain import read_service
 from src import crud_core_helpers
 
@@ -55,25 +55,25 @@ def _validate_update_fields(
 
 
 def _auth_throttle_fail_open_allowed() -> bool:
-    return auth_service.auth_throttle_fail_open_allowed_from_crud(
+    return crud_auth_helpers.auth_throttle_fail_open_allowed_from_crud(
         crud_module=_crud_module_context()
     )
 
 
 def _resolve_bootstrap_admin_password() -> str:
-    return auth_service.resolve_bootstrap_admin_password_from_crud(
+    return crud_auth_helpers.resolve_bootstrap_admin_password_from_crud(
         crud_module=_crud_module_context()
     )
 
 
 def hash_password(password: str) -> str:
     """Hash a password using bcrypt."""
-    return auth_service.hash_password_from_crud(password=password)
+    return crud_auth_helpers.hash_password_from_crud(password=password)
 
 
 def verify_password(password: str, password_hash: str) -> bool:
     """Verify a password against its hash."""
-    return auth_service.verify_password_from_crud(
+    return crud_auth_helpers.verify_password_from_crud(
         password=password,
         password_hash=password_hash,
     )
@@ -91,7 +91,7 @@ def create_user(
 ) -> object:
     if role is None:
         role = _crud_module_context().UserRole.MEMBER
-    return auth_service.create_user_from_crud(
+    return crud_auth_helpers.create_user_from_crud(
         crud_module=_crud_module_context(),
         username=username,
         password=password,

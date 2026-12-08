@@ -10,7 +10,7 @@ from datetime import datetime
 from typing import List, Optional
 import importlib
 
-from src.domain import auth_service
+from src import crud_auth_helpers
 from src.domain.crud_contracts import UNSET as _UNSET
 from src import (
     crud_alignment_helpers,
@@ -58,7 +58,7 @@ def update_user(
     is_active: Optional[bool] = None,
     actor_username: Optional[str] = None,
 ) -> Optional[User]:
-    return auth_service.update_user_from_crud(
+    return crud_auth_helpers.update_user_from_crud(
         crud_module=_crud_module(),
         user_id=user_id,
         display_name=display_name,
@@ -76,7 +76,7 @@ def reset_user_password(
     require_change: bool = False,
     actor_username: Optional[str] = None,
 ) -> bool:
-    return auth_service.reset_user_password_from_crud(
+    return crud_auth_helpers.reset_user_password_from_crud(
         crud_module=_crud_module(),
         user_id=user_id,
         new_password=new_password,
@@ -87,14 +87,14 @@ def reset_user_password(
 
 def _ensure_admin_exists_once() -> bool:
     """Create the bootstrap admin once per process startup path."""
-    return auth_service.ensure_admin_exists_once_from_crud(
+    return crud_auth_helpers.ensure_admin_exists_once_from_crud(
         crud_module=_crud_module(),
     )
 
 
 def ensure_admin_exists() -> bool:
     """Create a default admin user if no users exist."""
-    return auth_service.ensure_admin_exists_from_crud(crud_module=_crud_module())
+    return crud_auth_helpers.ensure_admin_exists_from_crud(crud_module=_crud_module())
 
 
 def create_check_in(

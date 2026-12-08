@@ -114,11 +114,13 @@ def test_application_engine_uses_driver_scheme_and_disables_prepared_statements(
 
 
 def test_security_state_engine_disables_prepared_statements(monkeypatch):
-    import backend_app.security_state as security_state
+    # The store builds its engine in `security_state_database`, so patching
+    # `security_state.create_engine` no longer intercepts construction.
+    from backend_app import security_state_database as security_state_store
 
-    seen = _capture(monkeypatch, security_state)
+    seen = _capture(monkeypatch, security_state_store)
     with pytest.raises(_Captured):
-        security_state.DatabaseSecurityStateStore(
+        security_state_store.DatabaseSecurityStateStore(
             database_url=f"postgresql+psycopg2://okr:{_credential()}@db.internal:5432/okr"
         )
     assert seen["url"].startswith("postgresql+psycopg://")
@@ -136,7 +138,7 @@ def test_fleet_control_plane_engine_disables_prepared_statements(monkeypatch):
 
 
 def test_sqlite_engines_get_no_postgres_driver_options(monkeypatch):
-    import backend_app.security_state as security_state
+    from backend_app import security_state_database as security_state_store
     import src.saas.fleet_control_plane as fleet
 
     seen = _capture(monkeypatch, fleet)
@@ -144,7 +146,9 @@ def test_sqlite_engines_get_no_postgres_driver_options(monkeypatch):
         fleet.SqlControlPlane("sqlite:///:memory:")
     assert "connect_args" not in seen["kwargs"]
 
-    seen = _capture(monkeypatch, security_state)
+    seen = _capture(monkeypatch, security_state_store)
     with pytest.raises(_Captured):
-        security_state.DatabaseSecurityStateStore(database_url="sqlite:///:memory:")
+        security_state_store.DatabaseSecurityStateStore(
+            database_url="sqlite:///:memory:"
+        )
     assert "connect_args" not in seen["kwargs"]
