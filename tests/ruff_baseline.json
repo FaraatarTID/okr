@@ -144,7 +144,7 @@
       "S506": 1,
       "S603": 1
     },
-    "src/crud_auth_helpers.py": {
+    "src/crud_auth_users.py": {
       "BLE001": 1
     },
     "src/crud_core_helpers.py": {
