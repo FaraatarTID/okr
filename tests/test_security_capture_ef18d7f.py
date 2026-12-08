@@ -81,7 +81,7 @@ def test_the_older_release_records_still_refuse_to_validate() -> None:
     assert any("csrf_and_origin_controls" in e for e in errors)
     assert any("rate_limiting" in e for e in errors)
     for name in ("rate-limit.json", "csrf-origin.json"):
-        record = _load(EVIDENCE.parent / "security" / name)
+        record = _load(EVIDENCE / "security" / name)
         assert record["status"] == "pending"
         addendum = record["since_capture"]
         assert addendum["superseded_by"] == "docs/evidence/security-parity-ef18d7f.json"
