@@ -77,7 +77,7 @@ than replaced.
 **Correction (2026-11-18):** the rate-limit bullet above previously read *"not implemented … no threshold to tune"*, and
 the origin bullet said validation was *"not implemented"* without saying where the control actually lives. Both were
 still quoting the pre-D4 state after the controls landed. The two bullets above are now checked against the code —
-`docs/security/rate-limit.json` had already recorded the same correction in its `since_capture` block, which is why
+`docs/evidence/security/rate-limit.json` had already recorded the same correction in its `since_capture` block, which is why
 only the prose had drifted — and against the D4 register in [REMAINING_ENGINEERING_PLAN.md](REMAINING_ENGINEERING_PLAN.md).
 
 ## Decision impact

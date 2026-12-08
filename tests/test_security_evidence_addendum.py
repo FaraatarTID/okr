@@ -1,11 +1,16 @@
 """A `since_capture` addendum describes the working tree; it must never pass a control.
 
-`docs/security/rate-limit.json`, `docs/security/csrf-origin.json` and
+`docs/evidence/security/rate-limit.json`, `docs/evidence/security/csrf-origin.json` and
 `docs/evidence/security-parity.json` are dated captures of `release-2026-09-14-bff`. The
 origin guard and the BFF rate limiter exist now but are in no released build, so those
 records carry an explicit `since_capture` note instead of being rewritten, which would
 invent a capture. These tests keep that note from quietly becoming a substitute for one:
 the status stays `pending` and the validators keep refusing the record.
+
+These artifacts live under `docs/evidence/` because `validate_security_parity` resolves
+each `artifact` path relative to the summary's directory and rejects any path that leaves
+it, so a copy outside that tree could not be the one the validator checks - the records
+would drift apart with only one of them under test.
 """
 
 from __future__ import annotations
@@ -18,8 +23,10 @@ from scripts.validate_security_parity import validate_security_parity
 ROOT = Path(__file__).resolve().parents[1]
 EVIDENCE = ROOT / "docs" / "evidence" / "security-parity.json"
 ARTIFACTS = {
-    "rate_limiting": ROOT / "docs" / "security" / "rate-limit.json",
-    "csrf_and_origin_controls": ROOT / "docs" / "security" / "csrf-origin.json",
+    "rate_limiting": ROOT / "docs" / "evidence" / "security" / "rate-limit.json",
+    "csrf_and_origin_controls": (
+        ROOT / "docs" / "evidence" / "security" / "csrf-origin.json"
+    ),
 }
 
 

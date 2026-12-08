@@ -18,71 +18,12 @@ execution platform with isolated deployment support.`
 
 `Atlas` means the main in-app workspace (Focus Task, Focus Map, and Inspector) after login.
 
-## Glossary
+## Where to go next
 
-- `Goal`: a clear narrative that defines the why, why it matters, and the intended change people can align around.
-- `Objective`: the concrete strategic outcome under a goal for the cycle; it states what should be different and is validated by one or more KRs.
-- `BAU` (Business as Usual): routine operational work that keeps current service running.
-- `OKR`: strategic change work intended to improve system performance.
-- `KR` (Key Result): one measurable proof line (`baseline -> target by time`) showing whether an objective is moving.
-- `KPI baseline movement`: before/after metric change (not task completion count).
-- `Atlas`: the in-app strategy workspace for OKR execution and evidence updates.
-
-## Goal vs Objective vs KR Writing Standard
-
-- `Goal` answers: "Why this change matters, where we are heading, and what strategic shift we intend."
-- `Objective` answers: "What outcome state must exist by cycle end?"
-- `KR` answers: "How will we verify that outcome numerically?"
-- `Initiative/Task` answers: "How will we execute the change work?"
-
-Objective quality bar:
-- Outcome-oriented, not a task list.
-- Time-bounded to the cycle.
-- Usually needs 2-4 KRs to prove movement.
-- Minimum activation rule is still 1 KR; `2-4` is the quality recommendation.
-
-KR quality bar:
-- One metric per KR.
-- Must define `start/current/target` and unit.
-- Progress is metric movement, not task completion.
-
-Classification rule:
-- Purpose, direction, and intended strategic shift -> `Goal`.
-- Strategic outcome statement that may need multiple indicators -> `Objective`.
-- Single measurable line ("from A to B by date") -> `KR`.
-- Execution steps ("build, run, close, ship") -> `Initiative/Task` (not Objective/KR).
-
-### Objective vs KR Quick Test (20 Seconds)
-
-| If the statement is... | Classify as... | Reason |
-| --- | --- | --- |
-| Broad changed state ("faster, more reliable onboarding this quarter") | Objective | Needs multiple signals to prove it. |
-| One numeric delta ("activation rate 42% -> 60% by Sep 30") | KR | It is already a metric proof line. |
-| Action plan ("launch onboarding emails and rewrite docs") | Initiative/Task | It describes execution, not outcome proof. |
-
-Example stack:
-- Goal: "Make customer onboarding a strategic advantage."
-- Objective: "Deliver a faster and more predictable onboarding experience this quarter."
-- KR: "Increase activation rate from 42% to 60% by September 30."
-
-## Atlas Design Philosophy
-
-Atlas is designed as a strategy cockpit, not a daily task board.
-
-- One workspace, one strategic narrative: Focus Task, Focus Map, and Inspector stay connected.
-- Outcome evidence over activity volume: KR progress must tie to measurable KPI movement.
-- Role-aware clarity: members, managers, and admins see the right scope without changing the model.
-- Weekly governance ready: at-risk areas are visible for coaching and correction.
-- BAU boundary by design: operational execution stays outside the app.
-
-## Why This Exists Beside Conventional Management
-
-Conventional management tools are still required, but they solve a different problem.
-
-- Conventional tools (ERP, ticketing, project boards, to-do lists) manage operational execution.
-- Atlas manages strategic change and outcome evidence.
-- Mixing both in one lane creates false progress signals and weak leadership decisions.
-- Separation keeps governance honest: BAU throughput in operational reports, KPI movement in KR reports.
+- New to OKR vocabulary: [Glossary and writing standard](docs/GLOSSARY.md).
+- Why the product is shaped this way: [Design philosophy and the BAU boundary](docs/DESIGN_PHILOSOPHY.md).
+- Want to run it: [Quickstart (Local Development)](#quickstart-local-development---spa-first).
+- Want the current open work: [Remaining Engineering Plan](docs/REMAINING_ENGINEERING_PLAN.md).
 
 ## Quick Orientation (60 Seconds)
 
@@ -108,10 +49,11 @@ Conventional management tools are still required, but they solve a different pro
 
 Read in this order if you are new:
 1. `Read First: Fundamental Concern`
-2. `Atlas Design Philosophy`
-3. `Product Scope in Plain Language`
-4. `Start Here`
-5. `Quickstart` (if you want to run the app)
+2. [Glossary and writing standard](docs/GLOSSARY.md)
+3. [Design philosophy and the BAU boundary](docs/DESIGN_PHILOSOPHY.md)
+4. `Product Scope in Plain Language`
+5. `Start Here`
+6. `Quickstart` (if you want to run the app)
 
 ## Read First: Fundamental Concern
 
@@ -244,6 +186,8 @@ can start with [Start Here](#start-here).
 ### 1. Orientation
 
 - [Working Guide](docs/WORKING_GUIDE.md) — project posture, workstreams, and local environment.
+- [Glossary and writing standard](docs/GLOSSARY.md) — OKR vocabulary and how to write goals, objectives, and key results.
+- [Design philosophy](docs/DESIGN_PHILOSOPHY.md) — why Atlas is a strategy cockpit, and the BAU boundary.
 
 ### 2. Open Engineering Work
 
@@ -270,6 +214,8 @@ can start with [Start Here](#start-here).
 - [Architecture backlog](docs/architecture/ARCHITECTURE_BACKLOG.md) — superseded as a work plan by [ADR-001](docs/ADR-001-multitenant-data-access-boundary.md); relevant open performance work is carried into the authoritative engineering plan.
 - [Pre-SaaS architecture backlog](docs/architecture/PRE_SAAS_ARCHITECTURE_BACKLOG.md) — archived completion record.
 - [Earlier architecture cycle archive](docs/archive/architecture-2026-08-31/README.md) — prior backlog, status ledger, and worklog.
+- [Engineering plan detail records](docs/archive/engineering-plan-detail-2026-12-08.md) — the long "what landed" essays moved out of the plan's Sequencing table, kept verbatim.
+- [Architecture ledger retro notes](docs/archive/architecture-status-detail-2026-12-08.md) — the long retro notes moved out of the architecture status ledger, kept verbatim.
 - [Completed plan records](docs/superpowers/plans/) — implementation history, not current work instructions. Task-level SDD records (briefs, reviews, diffs, progress logs) are agent working state kept in a local `.superpowers/` directory and deliberately not tracked: they are process evidence, not source, and the decisions that mattered from them are recorded in [`docs/REMAINING_ENGINEERING_PLAN.md`](docs/REMAINING_ENGINEERING_PLAN.md) and the architecture records.
 
 ### 6. Documentation Policy
