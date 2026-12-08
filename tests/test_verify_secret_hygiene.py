@@ -290,3 +290,117 @@ def test_python_dot_directories_keep_their_original_exclusion(tmp_path: Path) ->
     }
 
     assert found == {"tests/kept.py"}
+
+
+# --- A pass must be earned ------------------------------------------------------------
+#
+# `_iter_scan_targets` returning `[]` used to make the gate print "no inline
+# secret-likely credentials detected" and exit 0. Any path bug - a renamed directory, a
+# wrong root, a broken glob - therefore disabled the gate silently, and the check stayed
+# green because it had examined nothing. The gate now refuses that pass.
+
+
+def _valid_tree(tmp_path: Path) -> Path:
+    """A minimal checkout in which every required scan root contributes a file."""
+
+    required = {
+        "tests": "tests/test_ok.py",
+        "scripts": "scripts/tool.py",
+        "spa-web/src": "spa-web/src/app.ts",
+        "spa-bff/src": "spa-bff/src/server.ts",
+        "spa-bff/test": "spa-bff/test/server.test.ts",
+    }
+    for rel in required.values():
+        target = tmp_path / rel
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text("export const ok = 1;\n", encoding="utf-8")
+    return tmp_path
+
+
+def test_main_reports_clean_on_a_tree_it_can_actually_scan(tmp_path: Path) -> None:
+    assert verify_secret_hygiene.main(root=_valid_tree(tmp_path)) == 0
+
+
+def test_main_refuses_to_pass_on_an_empty_tree(tmp_path: Path) -> None:
+    """The original failure mode: nothing to scan looked identical to nothing found."""
+
+    assert verify_secret_hygiene.main(root=tmp_path) == (
+        verify_secret_hygiene.EXIT_CANNOT_SCAN
+    )
+
+
+def test_main_refuses_to_pass_when_a_required_root_is_missing(tmp_path: Path) -> None:
+    _valid_tree(tmp_path)
+    (tmp_path / "spa-web" / "src").rename(tmp_path / "spa-web" / "moved")
+
+    assert verify_secret_hygiene.main(root=tmp_path) == (
+        verify_secret_hygiene.EXIT_CANNOT_SCAN
+    )
+
+
+def test_main_refuses_to_pass_when_a_required_root_is_empty(tmp_path: Path) -> None:
+    """Present but contributing nothing is the same silent-disabling problem."""
+
+    _valid_tree(tmp_path)
+    for path in (tmp_path / "spa-bff" / "test").rglob("*"):
+        if path.is_file():
+            path.unlink()
+
+    assert verify_secret_hygiene.main(root=tmp_path) == (
+        verify_secret_hygiene.EXIT_CANNOT_SCAN
+    )
+
+
+def test_an_optional_root_may_contribute_nothing(tmp_path: Path) -> None:
+    """`.github` is a real scan root that holds no Python; that must not fail the gate."""
+
+    _valid_tree(tmp_path)
+    assert (tmp_path / ".github").is_dir() is False
+
+    assert verify_secret_hygiene.main(root=tmp_path) == 0
+
+
+def test_main_reports_findings_with_a_distinct_exit_code(tmp_path: Path) -> None:
+    _valid_tree(tmp_path)
+    planted = tmp_path / "spa-web" / "src" / "leak.ts"
+    planted.write_text(
+        f'export const c = {{ new_password: "{_SAMPLE_CREDENTIAL}" }};\n',
+        encoding="utf-8",
+    )
+
+    assert verify_secret_hygiene.main(root=tmp_path) == (
+        verify_secret_hygiene.EXIT_FINDINGS
+    )
+
+
+def test_the_exclusion_is_load_bearing_end_to_end(tmp_path: Path) -> None:
+    """Proves the skip is what suppresses the finding, not that the file was harmless.
+
+    The same credential is written to a vendored path and to a scanned path. If the
+    exclusion were removed, or matched nothing, the vendored copy would be reported too -
+    so this fails if the skip stops working, unlike a test whose excluded files are empty.
+    """
+
+    _valid_tree(tmp_path)
+    body = f'export const c = {{ new_password: "{_SAMPLE_CREDENTIAL}" }};\n'
+
+    vendored = tmp_path / "spa-web/src/node_modules/pkg/index.ts"
+    vendored.parent.mkdir(parents=True, exist_ok=True)
+    vendored.write_text(body, encoding="utf-8")
+
+    # Only the vendored copy exists so far: clean, because it is skipped.
+    assert verify_secret_hygiene.main(root=tmp_path) == 0
+
+    scanned = tmp_path / "spa-web/src/leak.ts"
+    scanned.write_text(body, encoding="utf-8")
+
+    # The identical content in a scanned path is reported, so the credential is live.
+    assert verify_secret_hygiene.main(root=tmp_path) == (
+        verify_secret_hygiene.EXIT_FINDINGS
+    )
+
+
+def test_the_real_tree_is_scannable() -> None:
+    """Guards against the checkout moving out from under the configured roots."""
+
+    assert verify_secret_hygiene._unscannable_reasons(verify_secret_hygiene.ROOT) == []
