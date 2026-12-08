@@ -162,6 +162,24 @@ def _scan_typescript_file(path: Path) -> list[str]:
 _PYTHON_SCAN_ROOTS = ("tests", "scripts", ".github")
 _TYPESCRIPT_SCAN_ROOTS = ("spa-web/src", "spa-bff/src", "spa-bff/test")
 
+# Roots that must exist and must contribute at least one file. Without this, a renamed or
+# moved tree makes the gate scan nothing and still report success - a green check that
+# proves only that discovery broke. `.github` is deliberately absent: it is a legitimate
+# scan root that currently holds no Python, so requiring output from it would be wrong.
+_REQUIRED_SCAN_ROOTS = (
+    "tests",
+    "scripts",
+    "spa-web/src",
+    "spa-bff/src",
+    "spa-bff/test",
+)
+
+# Exit codes. `main` distinguishes "found something" from "could not do its job", because
+# the two failures look identical in CI output but need different responses.
+EXIT_CLEAN = 0
+EXIT_FINDINGS = 1
+EXIT_CANNOT_SCAN = 2
+
 # Directory names never descended into, for either language. Matched as exact path
 # components so `spa-web/src/lib/generated-name.ts` is still scanned while `generated/`
 # is not - a substring test would have skipped legitimate files whose names merely
@@ -182,6 +200,54 @@ _SKIPPED_DIRECTORIES = frozenset(
 )
 
 
+def _should_skip(path: Path) -> bool:
+    """True when a relative path is outside the scan scope.
+
+    Exact component match, plus any dot-directory other than `.github`, which the Python
+    scope has always included and this must not narrow.
+    """
+
+    for part in path.parts:
+        if part in _SKIPPED_DIRECTORIES:
+            return True
+        if part.startswith(".") and part != ".github":
+            return True
+    return False
+
+
+def _collect_by_root(root: Path | None = None) -> dict[str, list[Path]]:
+    """Map every configured scan root to the files discovered under it.
+
+    Kept separate from the flattened list so a caller can tell "this root contributed
+    nothing because it is empty" from "this root contributed nothing because it is gone".
+    """
+
+    base = root or ROOT
+    collected: dict[str, list[Path]] = {}
+
+    for pattern in _PYTHON_SCAN_ROOTS + _TYPESCRIPT_SCAN_ROOTS:
+        scan_root = base / pattern
+        if not scan_root.is_dir():
+            collected[pattern] = []
+            continue
+        found: list[Path] = []
+        if pattern in _TYPESCRIPT_SCAN_ROOTS:
+            for path in sorted(scan_root.rglob("*")):
+                if path.suffix not in (".ts", ".tsx"):
+                    continue
+                if _should_skip(path.relative_to(base)):
+                    continue
+                found.append(path)
+        else:
+            for path in sorted(scan_root.rglob("*.py")):
+                if _should_skip(path.relative_to(base)):
+                    continue
+                found.append(path)
+        collected[pattern] = found
+
+    return collected
+
+
 def _iter_scan_targets(root: Path | None = None) -> list[Path]:
     """Every file this gate scans, in a stable order.
 
@@ -189,45 +255,50 @@ def _iter_scan_targets(root: Path | None = None) -> list[Path]:
     depending on what happens to be in the checkout.
     """
 
+    targets: list[Path] = []
+    for found in _collect_by_root(root).values():
+        targets.extend(found)
+    return targets
+
+
+def _unscannable_reasons(base: Path) -> list[str]:
+    """Why this gate cannot honestly claim a pass, if it cannot."""
+
+    reasons: list[str] = []
+    collected = _collect_by_root(base)
+
+    for pattern in _REQUIRED_SCAN_ROOTS:
+        if not (base / pattern).is_dir():
+            reasons.append(f"required scan root is missing: {pattern}")
+        elif not collected.get(pattern):
+            reasons.append(f"required scan root matched no files: {pattern}")
+
+    if not any(collected.values()):
+        reasons.append("no file matched the scan scope at all")
+
+    return reasons
+
+
+def main(root: Path | None = None) -> int:
+    """Report inline credentials. Returns 0 clean, 1 findings, 2 could not scan."""
+
     base = root or ROOT
-    target_files: list[Path] = []
+    reasons = _unscannable_reasons(base)
+    if reasons:
+        print(
+            "[SECRET-HYGIENE] Refusing to report a pass: the scan could not be performed."
+        )
+        for reason in reasons:
+            print(f" - {reason}")
+        print(
+            "A gate that scanned nothing looks exactly like a clean tree, so this is a "
+            "failure rather than a pass. Update the scan roots in "
+            "scripts/verify_secret_hygiene.py if the tree was moved."
+        )
+        return EXIT_CANNOT_SCAN
 
-    def _skip(path: Path) -> bool:
-        # Exact component match, plus any dot-directory other than `.github`, which the
-        # Python scope has always included and this must not narrow.
-        for part in path.parts:
-            if part in _SKIPPED_DIRECTORIES:
-                return True
-            if part.startswith(".") and part != ".github":
-                return True
-        return False
-
-    for pattern in _PYTHON_SCAN_ROOTS:
-        scan_root = base / pattern
-        if not scan_root.is_dir():
-            continue
-        for path in sorted(scan_root.rglob("*.py")):
-            if _skip(path.relative_to(base)):
-                continue
-            target_files.append(path)
-
-    for pattern in _TYPESCRIPT_SCAN_ROOTS:
-        scan_root = base / pattern
-        if not scan_root.is_dir():
-            continue
-        for path in sorted(scan_root.rglob("*")):
-            if path.suffix not in (".ts", ".tsx"):
-                continue
-            if _skip(path.relative_to(base)):
-                continue
-            target_files.append(path)
-
-    return target_files
-
-
-def main() -> int:
     issues: list[str] = []
-    for file in _iter_scan_targets():
+    for file in _iter_scan_targets(base):
         if file.suffix in (".ts", ".tsx"):
             issues.extend(_scan_typescript_file(file))
         else:
@@ -243,10 +314,10 @@ def main() -> int:
             "A reviewed false positive can be waived with a `secret-hygiene: ignore` comment "
             "on the line, which records the decision in the code rather than in a dashboard."
         )
-        return 1
+        return EXIT_FINDINGS
 
     print("[SECRET-HYGIENE] No inline secret-likely credentials detected.")
-    return 0
+    return EXIT_CLEAN
 
 
 if __name__ == "__main__":
