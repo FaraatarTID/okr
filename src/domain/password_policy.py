@@ -23,10 +23,11 @@ _STRONG_PASSWORD_MIN_LENGTH = 12
 # longer. Versions before that silently hashed the first 72 bytes, so a password and its
 # 72-byte prefix were the same credential.
 #
-# The limit is BYTES, not characters, and the two are not interchangeable in a
-# Persian-language deployment: `"س" * 40` is 40 characters but 80 bytes, so it is over
-# the limit while a 40-character ASCII password is not. Checking `len(value)` here would
-# pass passwords bcrypt then refuses, which is how this produced a 500 rather than a 400.
+# The limit is BYTES, not characters, and the two are not interchangeable: a character
+# outside ASCII costs more than one byte, so `"س" * 40` is 40 characters but 80 bytes and
+# is over the limit, while a 40-character ASCII password is not. Checking `len(value)`
+# here would pass passwords bcrypt then refuses, which is how this produced a 500 rather
+# than a validation message.
 _BCRYPT_MAX_PASSWORD_BYTES = 72
 
 
@@ -40,6 +41,23 @@ def password_exceeds_bcrypt_limit(password: str) -> bool:
     return password_byte_length(password) > _BCRYPT_MAX_PASSWORD_BYTES
 
 
+def _password_limit_detail(value: str) -> str:
+    """Explain an over-limit password in the terms the person typing it can check.
+
+    A byte count alone is not actionable: someone who typed 40 characters is told they
+    are over a limit of 72 and reasonably concludes the message is wrong. Naming both
+    counts shows which one ran out, and the note is conditional so an all-ASCII password
+    (where the two agree) is not given an irrelevant explanation.
+    """
+
+    characters = len(value)
+    length = password_byte_length(value)
+    detail = f"this one is {characters} characters and {length} bytes"
+    if characters == length:
+        return detail
+    return f"{detail}; characters outside ASCII use more than one byte each"
+
+
 def validate_password_bytes(password: str, *, field_name: str = "Password") -> None:
     """Refuse a password the hash function cannot take whole.
 
@@ -48,12 +66,10 @@ def validate_password_bytes(password: str, *, field_name: str = "Password") -> N
     cannot be hashed.
     """
 
-    length = password_byte_length(password)
-    if length > _BCRYPT_MAX_PASSWORD_BYTES:
+    if password_exceeds_bcrypt_limit(password):
         raise ValueError(
             f"{field_name} must be at most {_BCRYPT_MAX_PASSWORD_BYTES} bytes "
-            f"(this one is {length}). Characters outside ASCII use more than one byte, "
-            "so the limit can be reached well before 72 characters."
+            f"({_password_limit_detail(password)})."
         )
 
 

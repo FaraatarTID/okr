@@ -3,6 +3,7 @@
 import { useState } from "react";
 
 import { changeOwnPassword, type AuthUser } from "@/lib/api/auth";
+import { passwordLimitMessage } from "@/lib/password-limit";
 
 export default function PasswordChangePanel({
   user,
@@ -30,6 +31,14 @@ export default function PasswordChangePanel({
     }
     if (!newPassword || newPassword !== confirmPassword) {
       setError("Passwords must match.");
+      return;
+    }
+    // Checked here, before the request, so an over-long password is reported without the
+    // caller losing what they typed to a server round trip. The backend enforces the same
+    // limit; this only moves the answer earlier.
+    const limitMessage = passwordLimitMessage(newPassword);
+    if (limitMessage) {
+      setError(limitMessage);
       return;
     }
     setPending(true);

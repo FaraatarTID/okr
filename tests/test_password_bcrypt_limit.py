@@ -59,16 +59,49 @@ def test_a_password_one_byte_over_the_limit_is_rejected() -> None:
 
 
 def test_the_limit_counts_bytes_not_characters() -> None:
-    """A 37-character Persian password is 74 bytes and must be refused.
+    """The Persian over-limit fixture is refused for its byte count, not its characters.
 
-    This is the case a `len(value) > 72` check would miss, and the one that matters in
-    this deployment.
+    This is the case a `len(value) > 72` check would miss, and the one that matters for
+    any password in a non-Latin script.
     """
 
-    assert len(_PERSIAN_OVER) == 39
+    # Both assertions are the claim: it is under the limit by characters and over it by
+    # bytes, so only a byte-based check refuses it.
     assert len(_PERSIAN_OVER) < _LIMIT
+    assert password_byte_length(_PERSIAN_OVER) > _LIMIT
     with pytest.raises(ValueError, match="at most 72 bytes"):
         validate_password_policy(_PERSIAN_OVER, strict=True)
+
+
+def test_the_message_names_characters_and_bytes_so_the_typing_can_be_counted() -> None:
+    """A byte count alone reads as wrong to someone who typed fewer than 72 characters.
+
+    Naming both counts shows which one ran out, which is what makes the message
+    actionable rather than something to work around.
+    """
+
+    with pytest.raises(ValueError) as excinfo:
+        validate_password_policy(_PERSIAN_OVER, strict=True)
+
+    message = str(excinfo.value)
+    # Derived, not hardcoded: the fixture is defined by the limit, so a hardcoded count
+    # silently becomes a lie the moment the fixture changes.
+    assert f"{len(_PERSIAN_OVER)} characters" in message
+    assert f"{password_byte_length(_PERSIAN_OVER)} bytes" in message
+    assert "more than one byte" in message
+    # Both counts must differ, or the message would not show which limit was hit.
+    assert len(_PERSIAN_OVER) != password_byte_length(_PERSIAN_OVER)
+
+
+def test_an_ascii_password_is_not_told_about_multi_byte_characters() -> None:
+    """The note is conditional, so it does not confuse the common case."""
+
+    with pytest.raises(ValueError) as excinfo:
+        validate_password_policy(_ASCII_OVER, strict=True)
+
+    message = str(excinfo.value)
+    assert "73 characters and 73 bytes" in message
+    assert "more than one byte" not in message
 
 
 def test_the_limit_is_enforced_even_when_the_strict_policy_is_off(

@@ -39,6 +39,16 @@ Runtime environment
   72 bytes. A longer password is refused when it is set rather than silently shortened,
   and `bcrypt` is pinned to `5.0.0`, which truncates nothing, so no stored hash can be of
   a truncated value.
+  - The browser applies the same limit before submitting, from
+    [`spa-web/src/lib/password-limit.ts`](../spa-web/src/lib/password-limit.ts), so the
+    refusal does not cost anyone their typing to a round trip. It measures encoded length,
+    because `maxLength` counts UTF-16 code units and a `maxLength={72}` would accept 72
+    characters of a non-Latin script that encode to well over 72 bytes. The password
+    inputs therefore carry no `maxLength`, and the check lives in code.
+  - The login password is deliberately **not** capped in the browser, only at the server
+    where it is verified. It is an existing credential under someone else's control, and
+    refusing it client-side would lock out an account whose stored password predates this
+    limit without ever asking the backend whether it is correct.
 
 - Precedence is deliberate: `OKR_ENV` then `OKR_RUNTIME_ENV`, then `NODE_ENV`. An explicit
   `OKR_ENV=development` therefore beats `NODE_ENV=production`; the deployment profile and

@@ -13,6 +13,7 @@ import type {
   ReadQueryTeam,
   ReadQueryUser,
 } from "@/lib/api";
+import { passwordLimitMessage } from "@/lib/password-limit";
 
 export type AdminTab = "cycles" | "users" | "teams" | "backup" | "audit" | "ai";
 
@@ -361,6 +362,11 @@ export default function AdminModePanel({
                     onChange={(event) => setAdminUserDraft((prev) => ({ ...prev, password: event.target.value }))}
                     placeholder="Password"
                   />
+                  {passwordLimitMessage(adminUserDraft.password) ? (
+                    <p style={{ margin: "0.3rem 0 0", color: "var(--danger, #b3261e)", fontSize: "0.82rem" }}>
+                      {passwordLimitMessage(adminUserDraft.password)}
+                    </p>
+                  ) : null}
                   <select
                     className="input"
                     value={adminUserDraft.role}
@@ -760,6 +766,11 @@ export default function AdminModePanel({
                           autoComplete="new-password"
                           style={{ marginTop: "0.4rem" }}
                         />
+                        {passwordLimitMessage(adminResetDraft.newPassword) ? (
+                          <p style={{ margin: "0.3rem 0 0", color: "var(--danger, #b3261e)", fontSize: "0.82rem" }}>
+                            {passwordLimitMessage(adminResetDraft.newPassword)}
+                          </p>
+                        ) : null}
                         <label style={{ marginTop: "0.4rem", display: "flex", alignItems: "center", gap: "0.4rem", fontSize: "0.86rem" }}>
                           <input
                             type="checkbox"
