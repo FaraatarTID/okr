@@ -17,7 +17,6 @@ from src.models import (
     KeyResult,
     Retrospective,
     Team,
-    Task,
     User,
     WeeklyPlan,
 )

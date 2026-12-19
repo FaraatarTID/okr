@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from typing import Optional
+
 from src.domain.progress import (
     calculate_goal_progress,
     calculate_objective_progress,
@@ -35,7 +37,10 @@ def calculate_progress_from_crud(
 
 
 def update_progress_chain_from_crud(
-    *, crud_module, task_id: int = None, initiative_id: int = None
+    *,
+    crud_module,
+    task_id: Optional[int] = None,
+    initiative_id: Optional[int] = None,
 ):
     resolved_id = initiative_id if initiative_id is not None else task_id
     with crud_module.get_session_context() as session:

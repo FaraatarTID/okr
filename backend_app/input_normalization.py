@@ -25,7 +25,6 @@ from src.models import (
     MetricType,
     InitiativeStatus,
     ScoreMode,
-    TaskStatus,
     UserRole,
 )
 from src.serialization_helpers import _enum_value

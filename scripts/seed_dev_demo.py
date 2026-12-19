@@ -31,13 +31,14 @@ from src.models import (  # noqa: E402
     LifecycleState,
     MetricType,
     Objective,
-    # Deprecated compatibility aliases used by older seeds/tests.
-    Task,
-    TaskStatus,
     Team,
     User,
     UserRole,
 )
+
+# Deprecated compatibility aliases used by older seeds/tests.
+Task = Initiative
+TaskStatus = InitiativeStatus
 
 
 DEMO_USERNAME = "admin"

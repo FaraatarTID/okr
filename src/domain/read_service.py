@@ -22,7 +22,6 @@ from src.models import (
     KeyResult,
     Initiative,
     Retrospective,
-    Task,
     Team,
     WeeklyPlan,
 )

@@ -35,12 +35,13 @@ from src.models import (
     KeyResult,
     LifecycleState,
     Objective,
-    # Deprecated compatibility aliases.
-    Task,
-    TaskStatus,
     User,
     UserRole,
 )
+
+# Deprecated compatibility aliases.
+Task = Initiative
+TaskStatus = InitiativeStatus
 
 
 FIXTURE_USERNAME = "perf-fixture-admin"

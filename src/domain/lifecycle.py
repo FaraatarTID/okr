@@ -3,7 +3,7 @@ Domain logic for OKR lifecycle states (Draft, Active, Grading, Archived).
 """
 
 from typing import List, Set, Dict
-from src.models import InitiativeStatus, LifecycleState, TaskStatus
+from src.models import InitiativeStatus, LifecycleState
 
 # Allowed transitions for a state machine approach
 ALLOWED_TRANSITIONS: Dict[LifecycleState, Set[LifecycleState]] = {

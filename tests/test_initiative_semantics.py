@@ -10,7 +10,6 @@ This test pins that separation at the scoring boundary so time tracking or
 from datetime import timedelta
 
 import pytest
-from sqlmodel import select
 
 from conftest import utc_now_naive
 from src.models import VariationType

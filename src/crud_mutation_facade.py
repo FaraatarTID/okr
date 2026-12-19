@@ -31,11 +31,11 @@ from src.models import (
     ExperimentDecision,
     Goal,
     Initiative,
+    InitiativeStatus,
     KeyResult,
     Objective,
     Retrospective,
     RetroExperimentOutcome,
-    Task,
     Team,
     TaskStatus,
     User,
@@ -445,7 +445,7 @@ def update_key_result(
 
 
 def update_initiative(
-    initiative_id: int = None,
+    initiative_id: Optional[int] = None,
     title: Optional[str] = None,
     status: Optional[InitiativeStatus] = None,
     estimated_minutes: Optional[int] = None,
@@ -500,7 +500,7 @@ def delete_goal(goal_id: int, actor_username: Optional[str] = None) -> bool:
 
 
 def delete_initiative(
-    initiative_id: int = None,
+    initiative_id: Optional[int] = None,
     actor_username: Optional[str] = None,
     task_id: Optional[int] = None,
 ) -> bool:

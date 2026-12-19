@@ -673,11 +673,11 @@ class WorkLog(SQLModelTable, table=True):
         """Deprecated alias for ``initiative_id`` (query-capable)."""
         return self.initiative_id
 
-    @task_id.setter
+    @task_id.setter  # type: ignore[no-redef]
     def task_id(self, value):
         self.initiative_id = value
 
-    @task_id.expression
+    @task_id.expression  # type: ignore[no-redef]
     def task_id(cls):
         return cls.initiative_id
 
