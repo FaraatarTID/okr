@@ -19,14 +19,14 @@
     "check:gen:api": "node scripts/check-generated-api.mjs"
   },
   "devDependencies": {
-    "@types/node": "26.6.11",
+    "@types/node": "26.6.12",
     "openapi-typescript": "7.13.0",
-    "tsx": "4.23.15",
+    "tsx": "4.23.16",
     "typescript": "5.9.3",
     "vitest": "5.1.2"
   },
   "optionalDependencies": {
-    "@rollup/rollup-linux-x64-gnu": "4.70.2"
+    "@rollup/rollup-linux-x64-gnu": "4.71.1"
   },
   "overrides": {
     "esbuild": "0.28.2",
@@ -34,7 +34,7 @@
     "source-map-js": "1.2.2"
   },
   "dependencies": {
-    "fastify": "5.12.9",
+    "fastify": "5.12.10",
     "jose": "6.3.1"
   }
 }
