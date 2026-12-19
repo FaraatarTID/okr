@@ -255,7 +255,9 @@ def _run_pip_licenses() -> list[LicenseFinding]:
     return findings
 
 
-def _run_npm_lock_scan(lockfile_relative: str = "package-lock.json") -> list[LicenseFinding]:
+def _run_npm_lock_scan(
+    lockfile_relative: str = "package-lock.json",
+) -> list[LicenseFinding]:
     # spa-bff and spa-web are npm workspaces of this repository, so one root
     # lockfile describes both dependency trees.
     lock_path = ROOT / lockfile_relative
