@@ -17,7 +17,7 @@ multi-tenancy and RLS are not part of this architecture.
 | Factor | Current status | Evidence | Remaining work | Owner | Required artifact |
 |---|---|---|---|---|---|
 | I. Codebase | PASS | One revision-controlled repository builds all service artifacts. | None identified. | Engineering | CI run |
-| II. Dependencies | PASS | `pyproject.toml`/`uv.lock` and npm workspace lockfiles are checked by CI. `backend_app/requirements.txt` is generated as a compatibility export from these manifests. | Keep lockfiles synchronized. | Engineering | CI dependency report |
+| II. Dependencies | PASS | `pyproject.toml`/`uv.lock` and the root npm workspace lockfile are checked by CI. `backend_app/requirements.txt` is generated as a compatibility export from these manifests. | Keep lockfiles synchronized. | Engineering | CI dependency report |
 | III. Config | PASS | Runtime configuration and production secrets are environment-injected and validated. | Keep provider secret names aligned. | Engineering + provider operator | Sanitized config report |
 | IV. Backing services | PASS | PostgreSQL and external services are configured by URL/resource settings. | Attach provider evidence when configured. | Provider operator | Resource inventory |
 | V. Build, release, run | PASS | CI builds immutable GHCR artifacts and promotion uses the release manifest. | Reconfirm on each release workflow change. | Release operator | Signed release manifest |

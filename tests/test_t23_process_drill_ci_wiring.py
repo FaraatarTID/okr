@@ -34,8 +34,10 @@ def test_backend_quality_requires_process_drill_with_bff_dependencies_and_no_red
         step for step in steps if step["name"] == "T23 Session Registry Process Drill"
     )
     suite = next(step for step in steps if step["name"] == "Python Test Suite")
-    assert "npm ci" in install["run"]
-    assert "spa-bff" in install["run"]
+    # spa-bff is an npm workspace: the job installs from the root lockfile, not
+    # from a retired spa-bff/package-lock.json.
+    assert "npm ci --include=optional" in install["run"]
+    assert "--prefix spa-bff" not in install["run"]
     assert (
         "python -m pytest -q tests/test_session_registry_process_integration.py"
         in drill["run"]

@@ -135,23 +135,20 @@ if not exist "%ROOT%spa-web\package.json" (
     exit /b 1
 )
 
-if not exist "%ROOT%spa-bff\node_modules" (
-    echo [INFO] Installing spa-bff dependencies...
-    call npm --prefix "%ROOT%spa-bff" install
+set "NEED_NODE_INSTALL="
+if not exist "%ROOT%node_modules\tsx" set "NEED_NODE_INSTALL=1"
+if not exist "%ROOT%node_modules\next" set "NEED_NODE_INSTALL=1"
+if defined NEED_NODE_INSTALL (
+    echo [INFO] Installing npm workspace dependencies...
+    pushd "%ROOT%"
+    call npm ci --include=optional
     if errorlevel 1 (
-        echo [ERROR] Failed to install spa-bff dependencies.
+        popd
+        echo [ERROR] Failed to install npm workspace dependencies.
         pause
         exit /b 1
     )
-)
-if not exist "%ROOT%spa-web\node_modules" (
-    echo [INFO] Installing spa-web dependencies...
-    call npm --prefix "%ROOT%spa-web" install
-    if errorlevel 1 (
-        echo [ERROR] Failed to install spa-web dependencies.
-        pause
-        exit /b 1
-    )
+    popd
 )
 
 echo [INFO] Clearing stale Next.js cache...

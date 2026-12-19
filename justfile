@@ -8,7 +8,7 @@ default:
 
 install:
     uv sync --group dev
-    npm install
+    npm ci
 
 test: test-python test-javascript
 

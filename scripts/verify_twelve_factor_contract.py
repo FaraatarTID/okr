@@ -92,11 +92,12 @@ def _exists(root: Path, relative: str) -> bool:
 
 
 def _check_dependencies(root: Path) -> str | None:
+    # spa-bff and spa-web are npm workspaces: the root package-lock.json is the
+    # one lockfile CI and Docker install from. A member lockfile would drift from
+    # the root graph and tempt installs away from the canonical entrypoint.
     required = (
         ("pyproject.toml", "uv.lock"),
         ("package.json", "package-lock.json"),
-        ("spa-bff/package.json", "spa-bff/package-lock.json"),
-        ("spa-web/package.json", "spa-web/package-lock.json"),
     )
     missing = [
         f"{manifest} -> {lockfile}"
@@ -105,6 +106,17 @@ def _check_dependencies(root: Path) -> str | None:
     ]
     if missing:
         return "dependency lockfiles are missing for one or more manifests"
+
+    nested = [
+        relative
+        for relative in ("spa-bff/package-lock.json", "spa-web/package-lock.json")
+        if _exists(root, relative)
+    ]
+    if nested:
+        return (
+            "npm workspace members must not carry their own lockfile; "
+            "install from the root package-lock.json"
+        )
     return None
 
 

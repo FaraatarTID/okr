@@ -120,7 +120,7 @@ These are local tooling facts, not product defects. They cost time to rediscover
   returns `EPERM`. Vitest's default pool is `forks`, which needs piped stdio, so
   `npm test` (vitest) cannot start workers and neither can `next build` or
   `npm run check:gen:api`. The tooling itself is installed and fine —
-  `spa-bff/node_modules/.bin/vitest` exists. `npm run typecheck` in `spa-web` and
+  `node_modules/.bin/vitest` exists at the repository root. `npm run typecheck` in `spa-web` and
   `npm run build` in `spa-bff` (its typecheck) both pass. Treat CI as the
   authoritative signal for the blocked commands.
 - **pytest temp directories.** A stale or unwritable pytest basetemp causes mass

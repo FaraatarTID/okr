@@ -56,8 +56,15 @@ def test_local_hybrid_launcher_exists_and_starts_backend_bff_spa_without_docker(
     assert ":spawn_spa_failed" in payload
     assert "python -m venv" in payload
     assert "backend_app\\requirements.txt" in payload
-    assert 'call npm --prefix "%ROOT%spa-bff" install' in payload
-    assert 'call npm --prefix "%ROOT%spa-web" install' in payload
+    # spa-bff and spa-web are npm workspaces of the root; the launcher installs
+    # from the single root lockfile instead of running per-service npm installs.
+    assert "call npm ci --include=optional" in payload
+    assert 'if not exist "%ROOT%node_modules\\tsx" set "NEED_NODE_INSTALL=1"' in payload
+    assert (
+        'if not exist "%ROOT%node_modules\\next" set "NEED_NODE_INSTALL=1"' in payload
+    )
+    assert 'call npm --prefix "%ROOT%spa-bff" install' not in payload
+    assert 'call npm --prefix "%ROOT%spa-web" install' not in payload
     assert 'set "OKR_BACKEND_API_URL=http://127.0.0.1:8100"' in payload
     assert "Failed to launch Backend API process." in payload
     assert "Failed to launch Backend Worker process." in payload

@@ -53,10 +53,11 @@ aliases; runtime requests still go through the BFF boundary.
 
 ## Local development
 
+Run from the repository root; `spa-web` is an npm workspace of the root:
+
 ```bash
-cd spa-web
-npm install
-npm run dev
+npm ci
+npm run dev --workspace spa-web
 ```
 
 Open:

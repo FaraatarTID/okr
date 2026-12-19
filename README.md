@@ -236,24 +236,27 @@ This repository uses workspace manifests to make its service boundaries explicit
 
 - Python dependencies are declared in the root `pyproject.toml` and resolved with `uv`.
 - JavaScript services are declared as npm workspaces in the root `package.json`.
-- `spa-bff/` and `spa-web/` retain their own lockfiles and can still be installed independently.
+- The root `package-lock.json` is the single JavaScript lockfile for both workspaces; `spa-bff/` and `spa-web/` have no lockfile of their own.
 
-From the repository root, use `uv sync --group dev` for Python tooling and `npm install` for both JavaScript services. `backend_app/requirements.txt` is now treated as a generated compatibility export (created from `pyproject.toml`/`uv.lock`) for legacy installation surfaces only.
+From the repository root, use `uv sync --group dev` for Python tooling and `npm ci` for both JavaScript workspaces. `backend_app/requirements.txt` is now treated as a generated compatibility export (created from `pyproject.toml`/`uv.lock`) for legacy installation surfaces only.
 ### Package inventory and ownership
 
 | Manifest | Owner | Purpose | Canonical command |
 |---|---|---|---|
 | `pyproject.toml` + `uv.lock` (root) | Python backend (`backend_app/` + shared `src/`) | Authoritative Python dependencies and dev tooling | `uv sync --group dev`, `uv run pytest -q` |
 | `backend_app/requirements.txt` | Generated compatibility export | Legacy pip installs only; do not edit by hand | `uv run python scripts/export_requirements.py` |
-| `package.json` + `package-lock.json` (root) | npm workspaces `spa-bff`, `spa-web` | Canonical JS install/test/build entrypoint | `npm install`, `npm test`, `npm run build` |
-| `spa-web/package.json` (+ service lockfile) | Next.js SPA (`spa-web/`) | Presentation, browser state, generated API client | `npm --prefix spa-web run dev`, `npm --prefix spa-web test --silent` |
-| `spa-bff/package.json` (+ service lockfile) | Browser-facing BFF (`spa-bff/`) | Session mediation, allowlisted proxy, signing | `npm --prefix spa-bff run dev`, `npm --prefix spa-bff test` |
+| `package.json` + `package-lock.json` (root) | npm workspaces `spa-bff`, `spa-web` | Canonical JS install/test/build entrypoint | `npm ci`, `npm test`, `npm run build` |
+| `spa-web/package.json` | Next.js SPA (`spa-web/`); workspace member of the root lockfile | Presentation, browser state, generated API client | `npm --prefix spa-web run dev`, `npm --prefix spa-web test --silent` |
+| `spa-bff/package.json` | Browser-facing BFF (`spa-bff/`); workspace member of the root lockfile | Session mediation, allowlisted proxy, signing | `npm --prefix spa-bff run dev`, `npm --prefix spa-bff test` |
 | `alembic.ini` + `alembic/` | Persistence (`src/models.py`, `src/database.py`) | Schema migrations for provisioned databases | `uv run alembic upgrade head` |
 
 Decision: keep npm workspaces (root `package.json` lists `spa-bff` and
 `spa-web`) with isolated service manifests per sub-application. Root-level
-`npm install`/`npm test` are the canonical monorepo operations; service-local
-`npm install` remains supported for focused work. No pnpm migration is planned.
+`npm ci`/`npm test` are the canonical monorepo operations; run a service's
+scripts with `npm --prefix <service> run ...` or
+`npm run ... --workspace <service>`, which use the root install. Do not run
+`npm install` inside a service directory: it would create a second lockfile that
+CI and Docker do not install from. No pnpm migration is planned.
 
 Generated artifacts (`pytest-results*.xml`, `coverage/`, `.next/`, `dist/`,
 `*.tsbuildinfo`, `.cache/`, Python caches, local `.env` files, `tmp/`,
@@ -427,12 +430,11 @@ This repository includes a Node.js BFF service for browser-facing API mediation:
 Run locally:
 
 ```bash
-cd spa-bff
-npm install
+npm ci
 OKR_BACKEND_API_URL=http://127.0.0.1:8100 \
 OKR_BACKEND_SERVICE_TOKEN=CHANGE_ME \
 OKR_BACKEND_SIGNING_SECRET=CHANGE_ME \
-npm run dev
+npm run dev --workspace spa-bff
 ```
 
 Docker Compose:
@@ -451,9 +453,8 @@ A Next.js frontend is the primary UI:
 Run locally:
 
 ```bash
-cd spa-web
-npm install
-npm run dev
+npm ci
+npm run dev --workspace spa-web
 ```
 
 Docker Compose:
@@ -547,8 +548,9 @@ pip install -r backend_app/requirements.txt
 export OKR_DATABASE_URL='postgresql+psycopg://...'
 python -m backend_app.run_api &
 python -m backend_app.worker &
-npm --prefix spa-bff install && npm --prefix spa-bff run dev &
-npm --prefix spa-web install && npm --prefix spa-web run dev
+npm ci
+npm run dev --workspace spa-bff &
+npm run dev --workspace spa-web
 ```
 
 Optional provider health check:

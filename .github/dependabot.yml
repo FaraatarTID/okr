@@ -6,10 +6,11 @@ updates:
       interval: "weekly"
     open-pull-requests-limit: 10
 
-  # npm, one entry per lockfile. These are independent installs - the workspace
-  # root, and the BFF installed standalone in CI (`npm ci --prefix spa-bff`) - and
-  # the root and member lockfiles have drifted apart before, so each lockfile gets
-  # its own update stream rather than being updated through the root and left stale.
+  # npm, one entry for the workspace root lockfile. spa-bff and spa-web are npm
+  # workspaces, so the root package-lock.json is their only lockfile: CI, Docker
+  # and local installs all run `npm ci` at the root. A separate per-workspace
+  # entry updated a member manifest while the lockfile CI actually installs from
+  # stayed stale, which is how the #286-#319 batch failed.
   #
   # Direct dependencies are pinned exactly, so an update lands as a visible manifest
   # diff instead of a lockfile-only change no reviewer reads. These entries are what
@@ -26,29 +27,11 @@ updates:
         update-types:
           - "minor"
           - "patch"
-
-  - package-ecosystem: "npm"
-    directory: "/spa-web"
-    schedule:
-      interval: "weekly"
-    open-pull-requests-limit: 5
-    groups:
-      npm-spa-web:
-        patterns:
-          - "*"
+    ignore:
+      # openapi-typescript@7.13.0, used by both workspaces' generated API types,
+      # declares a peer dependency on typescript ^5.x. A TypeScript 7 install
+      # fails npm's peer resolution (ERESOLVE), so major TypeScript updates stay
+      # out of the queue until the generator supports them.
+      - dependency-name: "typescript"
         update-types:
-          - "minor"
-          - "patch"
-
-  - package-ecosystem: "npm"
-    directory: "/spa-bff"
-    schedule:
-      interval: "weekly"
-    open-pull-requests-limit: 5
-    groups:
-      npm-spa-bff:
-        patterns:
-          - "*"
-        update-types:
-          - "minor"
-          - "patch"
+          - "version-update:semver-major"
