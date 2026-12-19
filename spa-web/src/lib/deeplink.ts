@@ -119,7 +119,7 @@ export function buildDeepLinkQuery(state: Partial<AtlasDeepLinkState>): string {
 
 export function normalizeFocusTaskRef(raw: string | null | undefined): string {
   const typedRef = normalizeTypedRef(raw);
-  if (!typedRef.startsWith("task_")) {
+  if (!typedRef.startsWith("task_") && !typedRef.startsWith("initiative_")) {
     return "";
   }
   return typedRef;

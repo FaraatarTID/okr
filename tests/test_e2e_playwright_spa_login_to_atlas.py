@@ -1303,7 +1303,7 @@ def _assert_mode_content(page, mode: str) -> None:
         "daily": page.get_by_role("heading", name="Time Distribution", exact=True),
         "ritual": page.get_by_role("button", name="2. Check-Ins", exact=True),
         "timeline": page.get_by_placeholder(
-            "Filter timeline by task, owner, objective, goal, or status"
+            "Filter timeline by initiative, owner, objective, goal, or status"
         ),
         "weekly": page.get_by_role("button", name="Export Weekly PDF", exact=True),
         "retrobox": page.get_by_role("button", name="Add retrospective", exact=True),

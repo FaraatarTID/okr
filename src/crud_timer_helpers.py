@@ -79,16 +79,16 @@ def stop_all_active_timers_from_crud(
     exclude_task_id: Optional[int] = None,
 ) -> int:
     statement = (
-        crud_module.select(crud_module.Task)
+        crud_module.select(crud_module.Initiative)
         .join(crud_module.KeyResult)
         .join(crud_module.Objective)
         .join(crud_module.Goal)
         .where(crud_module._timer_owner_predicate_by_username(user_id))
-        .where(crud_module.Task.timer_started_at.isnot(None))
+        .where(crud_module.Initiative.timer_started_at.isnot(None))
         .with_for_update()
     )
     if exclude_task_id is not None:
-        statement = statement.where(crud_module.Task.id != exclude_task_id)
+        statement = statement.where(crud_module.Initiative.id != exclude_task_id)
     active_tasks = session.exec(statement).all()
 
     count = 0
