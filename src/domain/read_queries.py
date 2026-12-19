@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import hashlib
+import json
 from typing import Any, Callable, Iterable, Optional, cast
 
 from sqlalchemy import func
@@ -19,6 +21,68 @@ def _normalize_owner_ids(owner_ids: Optional[Iterable[int]]) -> Optional[list[in
     return normalized
 
 
+def _atlas_snapshot_revision(
+    goals_payload: list[dict],
+    users_map: dict[int, str],
+    *,
+    cycle_id: int,
+    owner_ids: Optional[list[int]],
+    include_analysis: bool,
+    include_legacy_mirrors: bool,
+) -> str:
+    """Opaque revision tied to the requested scope and response representation."""
+    canonical = {
+        "scope": {
+            "cycle_id": int(cycle_id),
+            "owner_ids": owner_ids,
+            "include_analysis": bool(include_analysis),
+            "include_legacy_mirrors": bool(include_legacy_mirrors),
+        },
+        "goals": goals_payload,
+        "users_map": users_map,
+    }
+    encoded = json.dumps(
+        canonical,
+        sort_keys=True,
+        separators=(",", ":"),
+        default=str,
+        ensure_ascii=False,
+    )
+    return hashlib.sha256(encoded.encode("utf-8")).hexdigest()
+
+
+def _finalize_atlas_snapshot(
+    goals_payload: list[dict],
+    users_map: dict[int, str],
+    *,
+    cycle_id: int,
+    owner_ids: Optional[list[int]],
+    include_analysis: bool,
+    include_legacy_mirrors: bool,
+) -> dict:
+    snapshot = {
+        "goals": goals_payload,
+        "users_map": users_map,
+        "revision": _atlas_snapshot_revision(
+            goals_payload,
+            users_map,
+            cycle_id=cycle_id,
+            owner_ids=owner_ids,
+            include_analysis=include_analysis,
+            include_legacy_mirrors=include_legacy_mirrors,
+        ),
+    }
+    if include_legacy_mirrors:
+        for goal in goals_payload:
+            for objective in goal.get("objectives", []):
+                for key_result in objective.get("key_results", []):
+                    initiatives = key_result.get("initiatives", [])
+                    key_result["tasks"] = initiatives
+                    for initiative in initiatives:
+                        initiative["progress"] = initiative.get("effort_ratio", 0)
+    return snapshot
+
+
 def _atlas_extract_ai_snapshot_fields(raw_analysis):
     ai_overall_score = None
     ai_deadline_state = None
@@ -26,8 +90,6 @@ def _atlas_extract_ai_snapshot_fields(raw_analysis):
         return ai_overall_score, ai_deadline_state
 
     try:
-        import json
-
         analysis = json.loads(raw_analysis)
     except Exception:
         return ai_overall_score, ai_deadline_state
@@ -63,6 +125,7 @@ def build_atlas_scope_snapshot(
     cycle_id: int,
     owner_ids: Optional[Iterable[int]],
     include_analysis: bool = False,
+    include_legacy_mirrors: bool = True,
     extract_ai_snapshot_fields_fn: Callable[[Any], tuple[int | None, str | None]]
     | None = None,
 ) -> dict:
@@ -84,12 +147,26 @@ def build_atlas_scope_snapshot(
     )
     if canonical_owner_ids is not None:
         if not canonical_owner_ids:
-            return {"goals": [], "users_map": {}}
+            return _finalize_atlas_snapshot(
+                [],
+                {},
+                cycle_id=cycle_id,
+                owner_ids=canonical_owner_ids,
+                include_analysis=include_analysis,
+                include_legacy_mirrors=include_legacy_mirrors,
+            )
         goal_stmt = goal_stmt.where(cast(Any, Goal.owner_id).in_(canonical_owner_ids))
 
     goal_rows = list(session.exec(goal_stmt).all())
     if not goal_rows:
-        return {"goals": [], "users_map": {}}
+        return _finalize_atlas_snapshot(
+            [],
+            {},
+            cycle_id=cycle_id,
+            owner_ids=canonical_owner_ids,
+            include_analysis=include_analysis,
+            include_legacy_mirrors=include_legacy_mirrors,
+        )
 
     goal_ids: list[int] = []
     goal_payload_by_id: dict[int, dict] = {}
@@ -122,7 +199,14 @@ def build_atlas_scope_snapshot(
         goal_payload_by_id[goal_id_int] = payload
 
     if not goal_ids:
-        return {"goals": [], "users_map": {}}
+        return _finalize_atlas_snapshot(
+            [],
+            {},
+            cycle_id=cycle_id,
+            owner_ids=canonical_owner_ids,
+            include_analysis=include_analysis,
+            include_legacy_mirrors=include_legacy_mirrors,
+        )
 
     objective_rows = list(
         session.exec(
@@ -234,8 +318,6 @@ def build_atlas_scope_snapshot(
                 "weight": weight,
                 "unit": unit,
                 "initiatives": [],
-                # Legacy snapshot key consumed by older clients.
-                "tasks": [],
             }
             if include_analysis:
                 payload["ai_analysis"] = ai_analysis
@@ -273,7 +355,7 @@ def build_atlas_scope_snapshot(
             key_result_id,
             title,
             description,
-            progress,
+            effort_ratio,
             deadline,
             timer_started_at,
             status,
@@ -290,9 +372,7 @@ def build_atlas_scope_snapshot(
                 "id": int(task_id),
                 "title": title,
                 "description": description or "",
-                "effort_ratio": int(progress or 0),
-                # Legacy alias for older clients.
-                "progress": int(progress or 0),
+                "effort_ratio": int(effort_ratio or 0),
                 "deadline": deadline,
                 "timer_started_at": timer_started_at,
                 "status": str(getattr(status, "value", status)),
@@ -301,6 +381,11 @@ def build_atlas_scope_snapshot(
                 "assignee_id": int(assignee_id) if assignee_id is not None else None,
             }
             key_result_payload["initiatives"].append(item)
-            # Legacy snapshot key: same initiative objects, one shape.
-            key_result_payload["tasks"].append(item)
-    return {"goals": goals_payload, "users_map": users_map}
+    return _finalize_atlas_snapshot(
+        goals_payload,
+        users_map,
+        cycle_id=cycle_id,
+        owner_ids=canonical_owner_ids,
+        include_analysis=include_analysis,
+        include_legacy_mirrors=include_legacy_mirrors,
+    )

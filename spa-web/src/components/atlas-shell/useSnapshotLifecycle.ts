@@ -29,8 +29,10 @@ export default function useSnapshotLifecycle({
   const [snapshotError, setSnapshotError] = useState("");
   const [snapshotPayload, setSnapshotPayload] = useState<AtlasSnapshotResponse | null>(null);
   const snapshotRequestIdRef = useRef(0);
+  const snapshotRevisionRef = useRef("");
 
   const clearSnapshot = useCallback(() => {
+    snapshotRevisionRef.current = "";
     setSnapshotPayload(null);
   }, []);
 
@@ -41,7 +43,8 @@ export default function useSnapshotLifecycle({
       }
       const requestId = snapshotRequestIdRef.current + 1;
       snapshotRequestIdRef.current = requestId;
-      const payload = await readAtlasSnapshot({
+      const previousRevision = snapshotRevisionRef.current;
+      const result = await readAtlasSnapshot({
         actor_username: activeUser.username,
         cycle_id: parsedCycleId,
         // Raw AI analysis is only needed by the Atlas inspector. Keeping it
@@ -49,14 +52,21 @@ export default function useSnapshotLifecycle({
         // transferring large JSON blobs on every navigation.
         include_analysis: modeRef.current === "atlas",
         owner_ids: ownerIds,
+        known_revision: previousRevision || undefined,
       });
-      if (snapshotRequestIdRef.current === requestId) {
-        // The 45 s poll usually returns exactly what is already on screen. A new
-        // object would re-run every memo and redraw the map for nothing, so the
-        // previous reference is kept when the content is identical.
-        setSnapshotPayload((previous) =>
-          previous !== null && JSON.stringify(previous) === JSON.stringify(payload) ? previous : payload,
-        );
+      if (snapshotRequestIdRef.current !== requestId) {
+        return;
+      }
+      if (result.revision) {
+        snapshotRevisionRef.current = result.revision;
+      }
+      // The server confirms unchanged snapshots with a lightweight revision
+      // response. Keep the existing object so memoized views do not redraw.
+      if (result.unchanged || (result.revision && result.revision === previousRevision)) {
+        return;
+      }
+      if (result.snapshot) {
+        setSnapshotPayload(result.snapshot);
       }
     },
     [ownerIds, ownerIdsError, parsedCycleId],
@@ -64,6 +74,7 @@ export default function useSnapshotLifecycle({
 
   useEffect(() => {
     if (!user || !parsedCycleId || ownerIdsError) {
+      snapshotRevisionRef.current = "";
       if (!parsedCycleId || ownerIdsError) {
         setSnapshotPayload(null);
       }
@@ -71,6 +82,9 @@ export default function useSnapshotLifecycle({
       return;
     }
 
+    // Cycle, owner filter, or mode changes produce a different snapshot scope.
+    // Start that scope with a full snapshot request rather than reusing the prior revision.
+    snapshotRevisionRef.current = "";
     let active = true;
     snapshotRequestIdRef.current += 1;
     setSnapshotPending(true);
@@ -91,6 +105,7 @@ export default function useSnapshotLifecycle({
           if (!active) {
             return;
           }
+          snapshotRevisionRef.current = "";
           setSnapshotError(String(error instanceof Error ? error.message : error));
           setSnapshotPayload(null);
         } finally {
@@ -114,8 +129,11 @@ export default function useSnapshotLifecycle({
     }
 
     let active = true;
-    const pollTimer = window.setInterval(() => {
+    const poll = () => {
       if (modeRef.current !== "atlas") {
+        return;
+      }
+      if (typeof document !== "undefined" && document.visibilityState !== "visible") {
         return;
       }
       void (async () => {
@@ -131,10 +149,18 @@ export default function useSnapshotLifecycle({
           setSnapshotError(String(error instanceof Error ? error.message : error));
         }
       })();
-    }, snapshotPollIntervalMs);
+    };
+    const pollTimer = window.setInterval(poll, snapshotPollIntervalMs);
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === "visible") {
+        poll();
+      }
+    };
+    document.addEventListener("visibilitychange", handleVisibilityChange);
 
     return () => {
       active = false;
+      document.removeEventListener("visibilitychange", handleVisibilityChange);
       window.clearInterval(pollTimer);
     };
   }, [loadSnapshotForUser, ownerIds, ownerIdsError, parsedCycleId, snapshotPollIntervalMs, user]);

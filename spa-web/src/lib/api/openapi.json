@@ -834,7 +834,7 @@
       },
       "AtlasInitiativeSnapshotResponse": {
         "additionalProperties": true,
-        "description": "Initiative effort and execution data inside an Atlas snapshot.\n\n``effort_ratio`` is time spent vs estimate (can exceed 100). ``progress`` is\na deprecated mirror for older clients and never means outcome movement.",
+        "description": "Initiative effort and execution data inside an Atlas snapshot.\n\n``effort_ratio`` is time spent vs estimate (can exceed 100). The\ndeprecated ``progress`` mirror is only sent to legacy callers and never\nmeans outcome movement.",
         "properties": {
           "assignee_id": {
             "anyOf": [
@@ -879,9 +879,17 @@
             "type": "integer"
           },
           "progress": {
-            "default": 0,
-            "title": "Progress",
-            "type": "number"
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "deprecated": true,
+            "description": "Deprecated effort mirror; omitted for canonical clients.",
+            "title": "Progress"
           },
           "status": {
             "default": "",
@@ -1154,6 +1162,25 @@
             "title": "Include Analysis",
             "type": "boolean"
           },
+          "include_legacy_mirrors": {
+            "default": true,
+            "description": "Include deprecated task/progress mirrors for legacy clients.",
+            "title": "Include Legacy Mirrors",
+            "type": "boolean"
+          },
+          "known_revision": {
+            "anyOf": [
+              {
+                "maxLength": 128,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Last snapshot revision; unchanged snapshots return a lightweight delta.",
+            "title": "Known Revision"
+          },
           "owner_ids": {
             "anyOf": [
               {
@@ -1184,6 +1211,18 @@
             },
             "title": "Goals",
             "type": "array"
+          },
+          "revision": {
+            "default": "",
+            "description": "Opaque content revision; send it back as known_revision.",
+            "title": "Revision",
+            "type": "string"
+          },
+          "unchanged": {
+            "default": false,
+            "description": "True when the response is only a lightweight revision acknowledgement.",
+            "title": "Unchanged",
+            "type": "boolean"
           },
           "users_map": {
             "additionalProperties": {
@@ -1243,9 +1282,17 @@
             "type": "integer"
           },
           "progress": {
-            "default": 0,
-            "title": "Progress",
-            "type": "number"
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "deprecated": true,
+            "description": "Deprecated effort mirror; omitted for canonical clients.",
+            "title": "Progress"
           },
           "status": {
             "default": "",

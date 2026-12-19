@@ -1,6 +1,104 @@
 import { describe, expect, it, vi, beforeEach } from "vitest";
 
-import { readBackendQuery, readCyclesQuery } from "@/lib/api/atlas";
+import { readAtlasSnapshot, readBackendQuery, readCyclesQuery } from "@/lib/api/atlas";
+
+describe("readAtlasSnapshot", () => {
+  const originalFetch = globalThis.fetch;
+
+  beforeEach(() => {
+    vi.restoreAllMocks();
+    globalThis.fetch = originalFetch;
+  });
+
+  it("requests canonical-only snapshots and drops the legacy mirror client-side", async () => {
+    const initiative = {
+      id: 4,
+      title: "Ship it",
+      description: "",
+      effort_ratio: 40,
+      progress: 40,
+      deadline: null,
+      timer_started_at: null,
+      status: "IN_PROGRESS",
+      total_time_spent: 20,
+      estimated_minutes: 50,
+      assignee_id: 1,
+    };
+    const fetchMock = vi.fn().mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          goals: [
+            {
+              id: 1,
+              title: "Goal",
+              objectives: [
+                {
+                  id: 2,
+                  title: "Objective",
+                  key_results: [
+                    {
+                      id: 3,
+                      title: "KR",
+                      initiatives: [initiative],
+                      // Simulate a legacy backend that still sends the mirror.
+                      tasks: [initiative],
+                    },
+                  ],
+                },
+              ],
+            },
+          ],
+          users_map: { 1: "Alice" },
+          revision: "rev-1",
+        }),
+        { status: 200 },
+      ),
+    );
+    globalThis.fetch = fetchMock;
+
+    const result = await readAtlasSnapshot({
+      actor_username: "alice",
+      cycle_id: 12,
+      known_revision: "rev-0",
+    });
+
+    const init = fetchMock.mock.calls[0]?.[1] as RequestInit;
+    expect(JSON.parse(String(init.body))).toMatchObject({
+      include_legacy_mirrors: false,
+      known_revision: "rev-0",
+    });
+    expect(result.revision).toBe("rev-1");
+    expect(result.unchanged).toBe(false);
+    const keyResult = result.snapshot?.goals[0]?.objectives[0]?.key_results[0];
+    expect(keyResult).not.toHaveProperty("tasks");
+    expect(keyResult?.initiatives?.[0]).not.toHaveProperty("progress");
+    expect(keyResult?.initiatives?.[0]?.effort_ratio).toBe(40);
+  });
+
+  it("returns a lightweight unchanged result without remapping goals", async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValue(
+        new Response(
+          JSON.stringify({ revision: "rev-1", unchanged: true }),
+          { status: 200 },
+        ),
+      );
+    globalThis.fetch = fetchMock;
+
+    const result = await readAtlasSnapshot({
+      actor_username: "alice",
+      cycle_id: 12,
+      known_revision: "rev-1",
+    });
+
+    expect(result).toEqual({
+      snapshot: null,
+      revision: "rev-1",
+      unchanged: true,
+    });
+  });
+});
 
 describe("readBackendQuery", () => {
   const originalFetch = globalThis.fetch;

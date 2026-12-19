@@ -75,6 +75,12 @@ export interface AtlasSnapshotResponse {
   users_map: Record<string, string>;
 }
 
+export interface AtlasSnapshotReadResult {
+  snapshot: AtlasSnapshotResponse | null;
+  revision: string;
+  unchanged: boolean;
+}
+
 export type AtlasNodePayload =
   | AtlasGoalSnapshot
   | AtlasObjectiveSnapshot
@@ -181,7 +187,13 @@ export function buildAtlasIndexFromSnapshot(snapshot: AtlasSnapshotResponse): {
 
     const title = asSafeText(payload.title) || "Untitled";
     const description = asSafeText(payload.description);
-    const progress = asSafeProgress(payload.progress);
+    const progressSource =
+      nodeType === "INITIATIVE" &&
+      "effort_ratio" in payload &&
+      payload.effort_ratio != null
+        ? payload.effort_ratio
+        : payload.progress;
+    const progress = asSafeProgress(progressSource);
     const nodeOwnerId =
       "owner_id" in payload && Number.isInteger(payload.owner_id)
         ? Number(payload.owner_id)

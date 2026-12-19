@@ -608,6 +608,15 @@ class AtlasSnapshotRequest(BaseModel):
     owner_ids: Optional[List[int]] = Field(default=None, max_length=200)
     include_analysis: bool = False
     actor_username: Optional[str] = None
+    include_legacy_mirrors: bool = Field(
+        default=True,
+        description="Include deprecated task/progress mirrors for legacy clients.",
+    )
+    known_revision: Optional[str] = Field(
+        default=None,
+        max_length=128,
+        description="Last snapshot revision; unchanged snapshots return a lightweight delta.",
+    )
 
 
 class LeadershipMetricsRequest(BaseModel):
@@ -619,8 +628,9 @@ class LeadershipMetricsRequest(BaseModel):
 class AtlasInitiativeSnapshotResponse(BaseModel):
     """Initiative effort and execution data inside an Atlas snapshot.
 
-    ``effort_ratio`` is time spent vs estimate (can exceed 100). ``progress`` is
-    a deprecated mirror for older clients and never means outcome movement.
+    ``effort_ratio`` is time spent vs estimate (can exceed 100). The
+    deprecated ``progress`` mirror is only sent to legacy callers and never
+    means outcome movement.
     """
 
     model_config = ConfigDict(extra="allow")
@@ -629,7 +639,11 @@ class AtlasInitiativeSnapshotResponse(BaseModel):
     title: str = ""
     description: str = ""
     effort_ratio: float = 0
-    progress: float = 0
+    progress: Optional[float] = Field(
+        default=None,
+        deprecated=True,
+        description="Deprecated effort mirror; omitted for canonical clients.",
+    )
     deadline: Optional[datetime] = None
     timer_started_at: Optional[datetime] = None
     status: str = ""
@@ -694,6 +708,14 @@ class AtlasGoalSnapshotResponse(BaseModel):
 class AtlasSnapshotResponse(BaseModel):
     goals: List[AtlasGoalSnapshotResponse] = Field(default_factory=list)
     users_map: Dict[Union[str, int], str] = Field(default_factory=dict)
+    revision: str = Field(
+        default="",
+        description="Opaque content revision; send it back as known_revision.",
+    )
+    unchanged: bool = Field(
+        default=False,
+        description="True when the response is only a lightweight revision acknowledgement.",
+    )
 
 
 class LeadershipMetricsResponse(BaseModel):
