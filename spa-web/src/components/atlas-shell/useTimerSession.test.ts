@@ -55,7 +55,7 @@ describe("useTimerSession", () => {
     });
     await waitFor(() => expect(result.current.timerModalOpen).toBe(true));
     expect(result.current.focusTaskRunning).toBe(true);
-    expect(result.current.timerMessage).toContain("Timer started for task #11");
+    expect(result.current.timerMessage).toContain("Timer started for initiative #11");
     expect(loadSnapshotForUser).toHaveBeenCalledWith(baseUser);
     expect(refreshDashboardModeData).toHaveBeenCalledWith(baseUser, "dashboard");
   });
@@ -83,7 +83,7 @@ describe("useTimerSession", () => {
     });
 
     expect(stopTaskTimerMock).not.toHaveBeenCalled();
-    expect(result.current.timerError).toBe("No running task timer was found.");
+    expect(result.current.timerError).toBe("No running initiative timer was found.");
   });
 
   it("stops timer, clears local session state, and resets summary", async () => {
@@ -127,7 +127,9 @@ describe("useTimerSession", () => {
     });
     expect(result.current.timerSummary).toBe("");
     expect(result.current.timerModalOpen).toBe(false);
-    expect(result.current.timerMessage).toContain("Timer stopped for task #11; duration 25 min.");
+    expect(result.current.timerMessage).toContain(
+      "Timer stopped for initiative #11; effort 25 min logged.",
+    );
     expect(loadSnapshotForUser).toHaveBeenCalledWith(baseUser);
     expect(refreshDashboardModeData).toHaveBeenCalledWith(baseUser, "timeline");
   });

@@ -26,13 +26,13 @@ Manager governance depends on strict semantic separation:
 - `Goal`: strategic narrative ("why this matters, where we are headed, and what shift is intended").
 - `Objective`: strategic outcome commitment for the cycle ("what must change").
 - `KR`: numeric proof line with baseline and target ("how we know it changed").
-- `Initiative/Task`: execution plan ("how we do the work"), not proof by itself.
+- `Initiative`: execution change work that serves a KR ("how we do the work"). It carries `effort_ratio` (time spent versus estimate, which may exceed 100) and a status; neither feeds KR, Objective, or Goal outcome scores, and neither is proof by itself.
 
 Manager quality checks:
 1. If a so-called objective is just one metric line, rewrite it as a KR.
 2. If a so-called KR is broad narrative without baseline/target, rewrite it as an objective.
 3. If a check-in reports activity without metric movement, reject it as KR evidence.
-4. If a KR is written as action steps, split it into initiative/tasks + a measurable KR.
+4. If a KR is written as action steps, split it into initiatives + a measurable KR.
 
 ## 1. Manager Role in This System
 
@@ -49,7 +49,7 @@ A manager can monitor and act only when all are true:
 3. Team has active Goals/Objectives/KRs in the manager-owned active cycle (or the authorized global fallback cycle).
 4. Objectives/KRs are moved from `DRAFT` to `ACTIVE` when execution starts.
 
-## 3. How Managers See Team OKRs and Tasks
+## 3. How Managers See Team OKRs and Initiatives
 
 Atlas Workspace (`Focus Map`):
 1. Open `Scope selector`.
@@ -64,7 +64,7 @@ Leadership Insights (`Strategic Dashboard`):
 
 Project Timeline:
 1. Open timeline dialog.
-2. It is role-filtered, so manager sees team-visible tasks for the selected owned cycle or authorized global cycle.
+2. It is role-filtered, so manager sees team-visible initiatives for the selected owned cycle or authorized global cycle.
 3. Use for deadline clustering and capacity pressure review.
 
 Inspector:
@@ -149,7 +149,7 @@ Mandatory weekly output format (external governance artifact, not in-app KR fiel
 - Items outside these two sections are invalid until classified.
 
 Manager red flags:
-- Repeating throughput tasks reported as KR progress.
+- Repeating throughput or initiative volume reported as KR progress.
 - Objectives that describe "run operations" rather than "change system behavior."
 - Check-ins with activity volume but no KPI delta.
 

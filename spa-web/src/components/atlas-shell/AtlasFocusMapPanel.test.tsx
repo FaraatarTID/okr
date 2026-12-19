@@ -117,7 +117,7 @@ describe("AtlasFocusMapPanel", () => {
     );
     fireEvent.click(screen.getByRole("button", { name: /Focus path/ }));
     expect(screen.getByRole("button", { name: /Select Task: Ship the first-run experience/ })).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: /Add task/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Add initiative/ }));
     expect(onAddChild).toHaveBeenCalledWith("key_result_1");
   });
 

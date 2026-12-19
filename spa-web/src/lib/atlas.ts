@@ -1,10 +1,21 @@
-export type AtlasNodeType = "GOAL" | "OBJECTIVE" | "KEY_RESULT" | "TASK";
+export type AtlasNodeType =
+  | "GOAL"
+  | "OBJECTIVE"
+  | "KEY_RESULT"
+  | "INITIATIVE"
+  // Deprecated compatibility type for cached/legacy payloads.
+  | "TASK";
 
 export interface AtlasTaskSnapshot {
   id: number;
   title: string;
   description: string;
-  progress: number;
+  /**
+   * @deprecated Time spent vs estimate. Prefer effort_ratio; both mirror
+   * the same time-based measure and never represent outcome progress.
+   */
+  progress?: number;
+  effort_ratio?: number;
   deadline: string | null;
   timer_started_at: string | null;
   status: string;
@@ -12,6 +23,13 @@ export interface AtlasTaskSnapshot {
   estimated_minutes: number;
   assignee_id: number | null;
 }
+
+export interface AtlasInitiativeSnapshot extends AtlasTaskSnapshot {
+  effort_ratio: number;
+}
+
+/** @deprecated Compatibility alias for AtlasInitiativeSnapshot. */
+export type AtlasFocusTaskSnapshot = AtlasTaskSnapshot;
 
 export interface AtlasKeyResultSnapshot {
   id: number;
@@ -28,7 +46,9 @@ export interface AtlasKeyResultSnapshot {
   unit?: string | null;
   ai_analysis?: string | null;
   analysis_updated_at?: string | null;
-  tasks: AtlasTaskSnapshot[];
+  initiatives?: AtlasTaskSnapshot[];
+  /** @deprecated Use initiatives. */
+  tasks?: AtlasTaskSnapshot[];
 }
 
 export interface AtlasObjectiveSnapshot {
@@ -59,7 +79,8 @@ export type AtlasNodePayload =
   | AtlasGoalSnapshot
   | AtlasObjectiveSnapshot
   | AtlasKeyResultSnapshot
-  | AtlasTaskSnapshot;
+  | AtlasTaskSnapshot
+  | AtlasInitiativeSnapshot;
 
 export interface AtlasIndexNode {
   ref: string;
@@ -92,11 +113,18 @@ export function parseTypedRef(value: string | null | undefined): {
   nodeId: number | null;
 } {
   const raw = String(value || "").trim().toLowerCase();
-  const matched = raw.match(/^(goal|objective|key_result|task)_([1-9]\d*)$/);
+  const matched = raw.match(
+    /^(goal|objective|key_result|initiative|task)_([1-9]\d*)$/,
+  );
   if (!matched) {
     return { nodeType: null, nodeId: null };
   }
-  const mappedType = matched[1] === "key_result" ? "KEY_RESULT" : matched[1].toUpperCase();
+  const mappedType =
+    matched[1] === "key_result"
+      ? "KEY_RESULT"
+      : matched[1] === "task"
+        ? "TASK"
+        : matched[1].toUpperCase();
   const nodeType = mappedType as AtlasNodeType;
   return {
     nodeType,
@@ -173,8 +201,12 @@ export function buildAtlasIndexFromSnapshot(snapshot: AtlasSnapshotResponse): {
       childrenPayload = [...(objectivePayload.key_results || [])];
     } else if (nodeType === "KEY_RESULT") {
       const keyResultPayload = payload as AtlasKeyResultSnapshot;
-      childType = "TASK";
-      childrenPayload = [...(keyResultPayload.tasks || [])];
+      childType = "INITIATIVE";
+      childrenPayload = [
+        ...(keyResultPayload.initiatives?.length
+          ? keyResultPayload.initiatives
+          : keyResultPayload.tasks || []),
+      ];
     }
 
     const childRefs: string[] = [];
@@ -262,19 +294,21 @@ export function nodeTypeLabel(nodeType: AtlasNodeType): string {
   if (nodeType === "KEY_RESULT") {
     return "Key Result";
   }
-  return "Task";
+  return "Initiative";
 }
 
 export function atlasRollup(index: Record<string, AtlasIndexNode>): {
   goals: number;
   objectives: number;
   keyResults: number;
+  initiatives: number;
+  /** @deprecated Use initiatives. */
   tasks: number;
 } {
   let goals = 0;
   let objectives = 0;
   let keyResults = 0;
-  let tasks = 0;
+  let initiatives = 0;
 
   for (const meta of Object.values(index)) {
     if (meta.type === "GOAL") {
@@ -283,8 +317,8 @@ export function atlasRollup(index: Record<string, AtlasIndexNode>): {
       objectives += 1;
     } else if (meta.type === "KEY_RESULT") {
       keyResults += 1;
-    } else if (meta.type === "TASK") {
-      tasks += 1;
+    } else if (meta.type === "INITIATIVE" || meta.type === "TASK") {
+      initiatives += 1;
     }
   }
 
@@ -292,6 +326,7 @@ export function atlasRollup(index: Record<string, AtlasIndexNode>): {
     goals,
     objectives,
     keyResults,
-    tasks,
+    initiatives,
+    tasks: initiatives,
   };
 }

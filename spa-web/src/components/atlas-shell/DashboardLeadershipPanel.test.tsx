@@ -74,7 +74,7 @@ describe("DashboardLeadershipPanel", () => {
     expect(screen.getByText(/Quick wins: Close stale incidents/i)).toBeInTheDocument();
     expect(screen.getByText(/Watch-outs: Latency variance/i)).toBeInTheDocument();
     expect(screen.getByText(/Burnout risk: moderate \(43\/100\)/i)).toBeInTheDocument();
-    expect(screen.getByText(/Avg daily focus: 78m \| 14d output: 19 tasks/i)).toBeInTheDocument();
+    expect(screen.getByText(/Avg daily focus: 78m \| 14d output: 19 initiatives/i)).toBeInTheDocument();
     expect(screen.getByText(/Outlook: on-track with watch \(confidence 71%\)/i)).toBeInTheDocument();
     expect(screen.getByText(/Gap signals: handoff risk/i)).toBeInTheDocument();
 

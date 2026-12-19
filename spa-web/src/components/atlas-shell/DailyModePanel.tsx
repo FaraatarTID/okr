@@ -146,7 +146,7 @@ export default function DailyModePanel({
               className="input"
               value={dailyLogQuery}
               onChange={(event) => onDailyLogQueryChange(event.target.value)}
-              placeholder="Filter by task, summary, or time"
+              placeholder="Filter by initiative, summary, or time"
               style={{ maxWidth: "17rem" }}
             />
           </div>
@@ -189,7 +189,7 @@ export default function DailyModePanel({
 
           <div className="report-list" style={{ marginTop: "0.45rem" }}>
             <article className="report-list-row compact">
-              <strong>Top Tasks</strong>
+              <strong>Top Initiative Effort</strong>
               {dailyTopTasks.length ? (
                 dailyTopTasks.map((row) => (
                   <span key={`${row.taskId || "none"}-${row.title}`}>
@@ -197,7 +197,7 @@ export default function DailyModePanel({
                   </span>
                 ))
               ) : (
-                <span className="muted">No tasks captured in today logs.</span>
+                <span className="muted">No initiative effort captured in today logs.</span>
               )}
             </article>
           </div>
@@ -211,7 +211,7 @@ export default function DailyModePanel({
             {dailyLogsFiltered.length ? (
               dailyLogsFiltered.map((log) => (
                 <article key={log.id} className="report-list-row">
-                  <strong>{String(log.task?.title || `Task #${log.task_id || "-"}`)}</strong>
+                  <strong>{String(log.task?.title || `Initiative #${log.task_id || "-"}`)}</strong>
                   <span>
                     {Math.round(Number(log.duration_minutes || 0))} min • {formatOptionalDate(log.start_time)}
                   </span>

@@ -109,16 +109,18 @@ export default function useTimerSession({
       const resumedElapsedSeconds = parsedStart
         ? Math.max(0, Math.floor((Date.now() - parsedStart.getTime()) / 1000))
         : 0;
+      const resolvedInitiativeId =
+        response.initiative_id ?? response.task_id ?? null;
       if (resumedElapsedSeconds >= 60) {
         setTimerMessage(
-          `Timer resumed for task #${response.task_id} (already running for ${formatElapsedClock(resumedElapsedSeconds)}).`,
+          `Timer resumed for initiative #${resolvedInitiativeId} (already running for ${formatElapsedClock(resumedElapsedSeconds)}).`,
         );
       } else {
         setTimerMessage(
-          `Timer started for task #${response.task_id} at ${formatOptionalDate(response.start_time)}.`,
+          `Timer started for initiative #${resolvedInitiativeId} at ${formatOptionalDate(response.start_time)}.`,
         );
       }
-      setTimerSessionTaskId(response.task_id);
+      setTimerSessionTaskId(resolvedInitiativeId);
       setTimerSessionStartAt(String(response.start_time || ""));
       setTimerClockNowMs(Date.now());
       setTimerModalOpen(true);
@@ -151,7 +153,7 @@ export default function useTimerSession({
     const resolvedTaskId = timerSessionTaskId || focusTaskId || null;
     if (!resolvedTaskId) {
       timerBusyRef.current = false;
-      setTimerError("No running task timer was found.");
+      setTimerError("No running initiative timer was found.");
       return;
     }
     setTimerPending(true);
@@ -163,8 +165,10 @@ export default function useTimerSession({
         task_id: resolvedTaskId,
         summary: timerSummary,
       });
+      const resolvedResponseId =
+        response.initiative_id ?? response.task_id ?? null;
       setTimerMessage(
-        `Timer stopped for task #${response.task_id}; duration ${response.duration_minutes} min.`,
+        `Timer stopped for initiative #${resolvedResponseId}; effort ${response.duration_minutes} min logged. Outcome scores are unchanged.`,
       );
       setTimerSessionTaskId(null);
       setTimerSessionStartAt("");

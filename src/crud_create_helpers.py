@@ -293,7 +293,7 @@ def create_task_from_crud(
             if not assignee:
                 raise ValueError(f"Assignee user {assignee_id} not found")
             # Verify assignee belongs to the same team as the parent Goal
-            # to prevent cross-team task assignment privilege escalation
+            # to prevent cross-team initiative assignment privilege escalation
             goal = crud_module._authorize_node_mutation(
                 session,
                 node_type="KEY_RESULT",
@@ -317,14 +317,14 @@ def create_task_from_crud(
         actor = crud_module._require_actor_user(session, actor_username)
 
         existing = session.exec(
-            crud_module.select(crud_module.Task).where(
-                crud_module.Task.key_result_id == key_result_id
+            crud_module.select(crud_module.Initiative).where(
+                crud_module.Initiative.key_result_id == key_result_id
             )
         ).all()
         if not title or title.startswith("New "):
-            title = f"Task #{len(existing) + 1}"
+            title = f"Initiative #{len(existing) + 1}"
 
-        task = crud_module.Task(
+        initiative = crud_module.Initiative(
             key_result_id=key_result_id,
             owner_id=actor.id,
             team_id=actor.team_id,
@@ -339,12 +339,16 @@ def create_task_from_crud(
             created_by=actor.username,
             updated_by=actor.username,
         )
-        session.add(task)
+        session.add(initiative)
         session.commit()
-        session.refresh(task)
+        session.refresh(initiative)
         crud_module.audit_log(
             "create",
-            "task",
-            details={"task_id": task.id, "key_result_id": key_result_id},
+            "initiative",
+            details={
+                "initiative_id": initiative.id,
+                "task_id": initiative.id,
+                "key_result_id": key_result_id,
+            },
         )
-        return task
+        return initiative

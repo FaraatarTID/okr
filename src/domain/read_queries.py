@@ -7,7 +7,7 @@ from typing import Any, Callable, Iterable, Optional, cast
 from sqlalchemy import func
 from sqlmodel import Session, select
 
-from src.models import Goal, KeyResult, Objective, Task, User
+from src.models import Goal, Initiative, KeyResult, Objective, User
 
 
 def _normalize_owner_ids(owner_ids: Optional[Iterable[int]]) -> Optional[list[int]]:
@@ -233,6 +233,8 @@ def build_atlas_scope_snapshot(
                 "metric_type": metric_type,
                 "weight": weight,
                 "unit": unit,
+                "initiatives": [],
+                # Legacy snapshot key consumed by older clients.
                 "tasks": [],
             }
             if include_analysis:
@@ -246,20 +248,22 @@ def build_atlas_scope_snapshot(
         task_rows = list(
             session.exec(
                 select(
-                    Task.id,
-                    Task.key_result_id,
-                    Task.title,
-                    Task.description,
-                    Task.progress,
-                    Task.deadline,
-                    Task.timer_started_at,
-                    Task.status,
-                    Task.total_time_spent,
-                    Task.estimated_minutes,
-                    Task.assignee_id,
+                    Initiative.id,
+                    Initiative.key_result_id,
+                    Initiative.title,
+                    Initiative.description,
+                    Initiative.effort_ratio,
+                    Initiative.deadline,
+                    Initiative.timer_started_at,
+                    Initiative.status,
+                    Initiative.total_time_spent,
+                    Initiative.estimated_minutes,
+                    Initiative.assignee_id,
                 )
-                .where(cast(Any, Task.key_result_id).in_(key_result_ids))
-                .order_by(Task.key_result_id, func.lower(Task.title), Task.id)
+                .where(cast(Any, Initiative.key_result_id).in_(key_result_ids))
+                .order_by(
+                    Initiative.key_result_id, func.lower(Initiative.title), Initiative.id
+                )
             ).all()
         )
         for (
@@ -280,20 +284,21 @@ def build_atlas_scope_snapshot(
             key_result_payload = key_result_payload_by_id.get(int(key_result_id))
             if key_result_payload is None:
                 continue
-            key_result_payload["tasks"].append(
-                {
-                    "id": int(task_id),
-                    "title": title,
-                    "description": description or "",
-                    "progress": int(progress or 0),
-                    "deadline": deadline,
-                    "timer_started_at": timer_started_at,
-                    "status": str(getattr(status, "value", status)),
-                    "total_time_spent": int(total_time_spent or 0),
-                    "estimated_minutes": int(estimated_minutes or 0),
-                    "assignee_id": int(assignee_id)
-                    if assignee_id is not None
-                    else None,
-                }
-            )
+            item = {
+                "id": int(task_id),
+                "title": title,
+                "description": description or "",
+                "effort_ratio": int(progress or 0),
+                # Legacy alias for older clients.
+                "progress": int(progress or 0),
+                "deadline": deadline,
+                "timer_started_at": timer_started_at,
+                "status": str(getattr(status, "value", status)),
+                "total_time_spent": int(total_time_spent or 0),
+                "estimated_minutes": int(estimated_minutes or 0),
+                "assignee_id": int(assignee_id) if assignee_id is not None else None,
+            }
+            key_result_payload["initiatives"].append(item)
+            # Legacy snapshot key: same initiative objects, one shape.
+            key_result_payload["tasks"].append(item)
     return {"goals": goals_payload, "users_map": users_map}

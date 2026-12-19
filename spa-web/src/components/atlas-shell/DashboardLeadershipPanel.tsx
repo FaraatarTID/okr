@@ -155,7 +155,7 @@ export default function DashboardLeadershipPanel({
                     ? " | "
                     : ""}
                   {strategyPulseSummary.completedTasks14d !== null
-                    ? `14d output: ${Math.round(strategyPulseSummary.completedTasks14d)} tasks`
+                    ? `14d output: ${Math.round(strategyPulseSummary.completedTasks14d)} initiatives`
                     : ""}
                 </p>
               ) : null}

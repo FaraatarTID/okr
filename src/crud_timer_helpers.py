@@ -109,14 +109,14 @@ def stop_all_active_timers_from_crud(
             work_log.duration_minutes = duration_minutes
 
             task.total_time_spent += duration_minutes
-            # Auto-recompute progress
+            # Auto-recompute effort ratio (effort signal, never KR progress)
             estimated = getattr(task, "estimated_minutes", 0) or 0
             if estimated > 0:
-                task.progress = min(
+                task.effort_ratio = min(
                     999, max(0, int(task.total_time_spent / estimated * 100))
                 )
             else:
-                task.progress = min(999, max(0, task.total_time_spent))
+                task.effort_ratio = min(999, max(0, task.total_time_spent))
             session.add(work_log)
 
         task.timer_started_at = None
@@ -138,12 +138,16 @@ def start_timer_from_crud(*, crud_module, task_id: int, user_id: str):
         ).first()
 
         if not task:
-            raise ValueError(f"Task {task_id} not found for user '{user_id}'")
+            raise ValueError(
+                f"Initiative {task_id} not found for user '{user_id}'"
+            )
 
         # Verify ownership after acquiring the lock
         auth_task = crud_module._query_owned_task_for_timer(session, task_id, user_id)
         if not auth_task:
-            raise ValueError(f"Task {task_id} not found for user '{user_id}'")
+            raise ValueError(
+                f"Initiative {task_id} not found for user '{user_id}'"
+            )
 
         active_work_log = crud_module._get_active_work_log_for_task(session, task_id)
         if task.timer_started_at is not None and active_work_log:
@@ -240,16 +244,16 @@ def stop_timer_from_crud(
         task.total_time_spent += credited_minutes
         task.timer_started_at = None
 
-        # Auto-compute progress from time spent vs estimate
+        # Auto-compute effort ratio from time spent vs estimate
         estimated = getattr(task, "estimated_minutes", 0) or 0
         if estimated > 0:
-            task.progress = min(
+            task.effort_ratio = min(
                 999,
                 max(0, int(task.total_time_spent / estimated * 100)),
             )
         else:
-            # No estimate: treat any time spent as progress indicator
-            task.progress = min(999, max(0, task.total_time_spent))
+            # No estimate: any time spent is still an effort signal
+            task.effort_ratio = min(999, max(0, task.total_time_spent))
 
         session.add(work_log)
         session.add(task)
@@ -323,7 +327,7 @@ def add_manual_log_from_crud(
             raise ValueError("duration_minutes must be > 0")
         task = session.get(crud_module.Task, task_id)
         if not task:
-            raise ValueError(f"Task {task_id} not found")
+            raise ValueError(f"Initiative {task_id} not found")
         crud_module._authorize_node_mutation(
             session,
             node_type="TASK",
@@ -389,15 +393,15 @@ def delete_work_log_from_crud(
                 task.total_time_spent = max(
                     0, task.total_time_spent - work_log.duration_minutes
                 )
-                # Auto-recompute progress after deletion
+                # Auto-recompute effort ratio after deletion
                 estimated = getattr(task, "estimated_minutes", 0) or 0
                 if estimated > 0:
-                    task.progress = min(
+                    task.effort_ratio = min(
                         999,
                         max(0, int(task.total_time_spent / estimated * 100)),
                     )
                 else:
-                    task.progress = min(999, max(0, task.total_time_spent))
+                    task.effort_ratio = min(999, max(0, task.total_time_spent))
                 session.add(task)
 
             session.delete(work_log)

@@ -30,6 +30,7 @@ from src.models import (
     Experiment,
     ExperimentDecision,
     Goal,
+    Initiative,
     KeyResult,
     Objective,
     Retrospective,
@@ -288,6 +289,38 @@ def create_key_result(
     )
 
 
+def create_initiative(
+    key_result_id: int,
+    title: str = "",
+    description: str = "",
+    estimated_minutes: int = 0,
+    external_id: Optional[str] = None,
+    created_at: Optional[datetime] = None,
+    start_date: Optional[datetime] = None,
+    deadline: Optional[datetime] = None,
+    assignee_id: Optional[int] = None,
+    actor_username: Optional[str] = None,
+) -> Initiative:
+    """Create an initiative attached to a Key Result.
+
+    Initiatives describe the deliberate work intended to move a KR. They carry
+    effort (time vs estimate) and execution status, not outcome progress.
+    """
+    return crud_create_helpers.create_task_from_crud(
+        crud_module=_crud_module(),
+        key_result_id=key_result_id,
+        title=title,
+        description=description,
+        estimated_minutes=estimated_minutes,
+        external_id=external_id,
+        created_at=created_at,
+        start_date=start_date,
+        deadline=deadline,
+        assignee_id=assignee_id,
+        actor_username=actor_username,
+    )
+
+
 def create_task(
     key_result_id: int,
     title: str = "",
@@ -299,9 +332,9 @@ def create_task(
     deadline: Optional[datetime] = None,
     assignee_id: Optional[int] = None,
     actor_username: Optional[str] = None,
-) -> Task:
-    return crud_create_helpers.create_task_from_crud(
-        crud_module=_crud_module(),
+) -> Initiative:
+    """Deprecated compatibility alias for :func:`create_initiative`."""
+    return create_initiative(
         key_result_id=key_result_id,
         title=title,
         description=description,
@@ -411,6 +444,32 @@ def update_key_result(
     )
 
 
+def update_initiative(
+    initiative_id: int = None,
+    title: Optional[str] = None,
+    status: Optional[InitiativeStatus] = None,
+    estimated_minutes: Optional[int] = None,
+    start_date=_UNSET,
+    actor_username: Optional[str] = None,
+    task_id: Optional[int] = None,
+    **kwargs,
+) -> Optional[Initiative]:
+    """Update an initiative's execution details and effort ratio."""
+    resolved_id = initiative_id if initiative_id is not None else task_id
+    if resolved_id is None:
+        raise ValueError("initiative_id is required")
+    return crud_update_helpers.update_task_from_crud(
+        crud_module=_crud_module(),
+        task_id=resolved_id,
+        title=title,
+        status=status,
+        estimated_minutes=estimated_minutes,
+        start_date=start_date,
+        actor_username=actor_username,
+        kwargs=kwargs,
+    )
+
+
 def update_task(
     task_id: int,
     title: Optional[str] = None,
@@ -419,16 +478,16 @@ def update_task(
     start_date=_UNSET,
     actor_username: Optional[str] = None,
     **kwargs,
-) -> Optional[Task]:
-    return crud_update_helpers.update_task_from_crud(
-        crud_module=_crud_module(),
+) -> Optional[Initiative]:
+    """Deprecated compatibility alias for :func:`update_initiative`."""
+    return update_initiative(
         task_id=task_id,
         title=title,
         status=status,
         estimated_minutes=estimated_minutes,
         start_date=start_date,
         actor_username=actor_username,
-        kwargs=kwargs,
+        **kwargs,
     )
 
 
@@ -440,12 +499,25 @@ def delete_goal(goal_id: int, actor_username: Optional[str] = None) -> bool:
     )
 
 
-def delete_task(task_id: int, actor_username: Optional[str] = None) -> bool:
+def delete_initiative(
+    initiative_id: int = None,
+    actor_username: Optional[str] = None,
+    task_id: Optional[int] = None,
+) -> bool:
+    """Delete an initiative; KR outcome scores are unaffected."""
+    resolved_id = initiative_id if initiative_id is not None else task_id
+    if resolved_id is None:
+        raise ValueError("initiative_id is required")
     return crud_delete_helpers.delete_task_from_crud(
         crud_module=_crud_module(),
-        task_id=task_id,
+        task_id=resolved_id,
         actor_username=actor_username,
     )
+
+
+def delete_task(task_id: int, actor_username: Optional[str] = None) -> bool:
+    """Deprecated compatibility alias for :func:`delete_initiative`."""
+    return delete_initiative(task_id=task_id, actor_username=actor_username)
 
 
 def delete_objective(objective_id: int, actor_username: Optional[str] = None) -> bool:

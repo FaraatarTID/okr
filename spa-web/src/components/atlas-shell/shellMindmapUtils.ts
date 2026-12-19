@@ -2,7 +2,7 @@ import { nodeTypeLabel, type AtlasIndexNode } from "@/lib/atlas";
 
 export type MindmapTreeNode = {
   id: number | null;
-  type: "GOAL" | "OBJECTIVE" | "KEY_RESULT" | "TASK" | "NODE";
+  type: "GOAL" | "OBJECTIVE" | "KEY_RESULT" | "INITIATIVE" | "TASK" | "NODE";
   title: string;
   progress: number | null;
   children: MindmapTreeNode[];
@@ -22,7 +22,13 @@ function parseNumberOrNull(value: unknown): number | null {
 
 export function normalizedMindmapType(raw: unknown): MindmapTreeNode["type"] {
   const text = String(raw || "").trim().toUpperCase();
-  if (text === "GOAL" || text === "OBJECTIVE" || text === "KEY_RESULT" || text === "TASK") {
+  if (
+    text === "GOAL" ||
+    text === "OBJECTIVE" ||
+    text === "KEY_RESULT" ||
+    text === "INITIATIVE" ||
+    text === "TASK"
+  ) {
     return text;
   }
   return "NODE";
@@ -36,7 +42,7 @@ export function inferChildType(parentType: MindmapTreeNode["type"]): MindmapTree
     return "KEY_RESULT";
   }
   if (parentType === "KEY_RESULT") {
-    return "TASK";
+    return "INITIATIVE";
   }
   return "NODE";
 }
@@ -50,12 +56,16 @@ export function buildMindmapTree(nodeRaw: unknown, nodeTypeRaw?: unknown): Mindm
   const idRaw = Number(node.id);
   const id = Number.isFinite(idRaw) ? idRaw : null;
   const title = String(node.title || `${type}${id ? ` #${id}` : ""}` || "Node").trim();
-  const progress = parseNumberOrNull(node.progress);
+  const progress = parseNumberOrNull(node.effort_ratio ?? node.progress);
   const childType = inferChildType(type);
   const childrenRaw =
     (Array.isArray(node.objectives) ? node.objectives : null) ||
     (Array.isArray(node.key_results) ? node.key_results : null) ||
-    (Array.isArray(node.tasks) ? node.tasks : null) ||
+    (Array.isArray(node.initiatives) && node.initiatives.length
+      ? node.initiatives
+      : Array.isArray(node.tasks)
+        ? node.tasks
+        : null) ||
     [];
   const children = childrenRaw
     .map((item) => buildMindmapTree(item, childType))
@@ -110,7 +120,11 @@ export function findMindmapNodeTitle(
     if (!current) {
       continue;
     }
-    if (current.type === nodeType && current.id === nodeId) {
+    const matchesType =
+      current.type === nodeType ||
+      (nodeType === "TASK" && current.type === "INITIATIVE") ||
+      (nodeType === "INITIATIVE" && current.type === "TASK");
+    if (matchesType && current.id === nodeId) {
       return String(current.title || "").trim();
     }
     for (const child of current.children) {

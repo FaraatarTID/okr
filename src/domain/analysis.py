@@ -193,7 +193,7 @@ def detect_strategy_gaps(
                         "progress": obj.progress,
                         "gap_type": "NO_TASKS",
                         "severity": 90,
-                        "detail": f"Objective has {len(krs)} KR(s) but no tasks.",
+                        "detail": f"Objective has {len(krs)} KR(s) but no initiatives.",
                     }
                 )
             elif active_tasks == 0 and obj.progress < 50:
@@ -205,7 +205,7 @@ def detect_strategy_gaps(
                         "gap_type": "STALLED",
                         "severity": max(60, 90 - obj.progress),
                         "detail": (
-                            f"{total_tasks} task(s) exist but none are in progress. "
+                            f"{total_tasks} initiative(s) exist but none are in progress. "
                             f"Total logged time: {total_time} min."
                         ),
                     }
@@ -219,7 +219,7 @@ def detect_strategy_gaps(
                         "gap_type": "ZERO_EFFORT",
                         "severity": 75,
                         "detail": (
-                            f"{total_tasks} task(s), {active_tasks} active, "
+                            f"{total_tasks} initiative(s), {active_tasks} active, "
                             f"but zero time has been logged."
                         ),
                     }

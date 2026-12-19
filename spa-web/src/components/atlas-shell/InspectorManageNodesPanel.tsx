@@ -1,6 +1,6 @@
 "use client";
 
-type CreateTypeView = "goal" | "objective" | "key_result" | "task";
+type CreateTypeView = "goal" | "objective" | "key_result" | "initiative" | "task";
 
 type NodeCreateDraftView = {
   createType: CreateTypeView;
@@ -97,7 +97,7 @@ export default function InspectorManageNodesPanel({
           <option value="goal">Goal</option>
           <option value="objective">Objective</option>
           <option value="key_result">Key Result</option>
-          <option value="task">Task</option>
+          <option value="initiative">Initiative</option>
         </select>
       )}
 
@@ -203,10 +203,14 @@ export default function InspectorManageNodesPanel({
         </>
       ) : null}
 
-      {createDraft.createType === "task" ? (
+      {createDraft.createType === "task" || createDraft.createType === "initiative" ? (
         <>
           <p style={{ margin: "0.36rem 0 0", fontSize: "0.8rem", color: "var(--ink-soft)" }}>
             Parent Key Result ID: {createContext.keyResultId ?? "-"}
+          </p>
+          <p style={{ margin: "0.25rem 0 0", fontSize: "0.76rem", color: "var(--ink-soft)" }}>
+            Initiative effort tracks time spent versus estimate and never changes KR,
+            objective, or goal scores.
           </p>
           <label
             htmlFor="create-task-estimate"

@@ -13,6 +13,7 @@ from src.models import (
     DashboardGoal,
     Experiment,
     Goal,
+    Initiative,
     KeyResult,
     Retrospective,
     Team,
@@ -217,19 +218,29 @@ def get_all_krs_by_cycle(
     )
 
 
-def get_all_tasks_by_cycle(
+def get_all_initiatives_by_cycle(
     cycle_id: int,
     *,
     limit: Optional[int] = None,
     offset: int = 0,
-) -> List[Task]:
-    """Paged task read for cycle scans with optional query limits."""
-    return read_service.get_all_tasks_by_cycle_from_crud(
+) -> List[Initiative]:
+    """Paged initiative read for cycle scans with optional query limits."""
+    return read_service.get_all_initiatives_by_cycle_from_crud(
         crud_module=_crud_module(),
         cycle_id=cycle_id,
         limit=limit,
         offset=offset,
     )
+
+
+def get_all_tasks_by_cycle(
+    cycle_id: int,
+    *,
+    limit: Optional[int] = None,
+    offset: int = 0,
+) -> List[Initiative]:
+    """Deprecated compatibility alias for :func:`get_all_initiatives_by_cycle`."""
+    return get_all_initiatives_by_cycle(cycle_id, limit=limit, offset=offset)
 
 
 def get_hours_by_goal(user_id: int, days: int = 7) -> dict:

@@ -173,7 +173,7 @@ def test_authorized_actor_reaches_real_read_dispatch(
     if kind in {"node.get", "mindmap.root"}:
         assert payload["node"]["id"] == ids["task"]
     elif kind == "node.detect_type":
-        assert payload["node_type"] == "TASK"
+        assert payload["node_type"] == "INITIATIVE"
     elif kind in {"experiments.for_kr", "experiments.active_for_kr"}:
         assert len(payload["experiments"]) == 1
 

@@ -168,8 +168,8 @@ export default function useInspectorNodeActions({
           : selectedMeta.type === "OBJECTIVE"
             ? "key_result"
             : selectedMeta.type === "KEY_RESULT"
-              ? "task"
-              : "task",
+              ? "initiative"
+              : "initiative",
     }));
     setInspectError("");
     setInspectMessage("");
@@ -226,11 +226,18 @@ export default function useInspectorNodeActions({
       return;
     }
     const parsedProgress = Number.parseInt(inspectDraft.progress, 10);
-    const isTask = selectedMeta.type === "TASK";
-    if (!Number.isFinite(parsedProgress) || parsedProgress < 0 || (!isTask && parsedProgress > 100)) {
-      setInspectError(isTask
-        ? "Progress must be a non-negative integer."
-        : "Progress must be an integer between 0 and 100.");
+    const isInitiative =
+      selectedMeta.type === "TASK" || selectedMeta.type === "INITIATIVE";
+    if (
+      !Number.isFinite(parsedProgress) ||
+      parsedProgress < 0 ||
+      (!isInitiative && parsedProgress > 100)
+    ) {
+      setInspectError(
+        isInitiative
+          ? "Effort ratio must be a non-negative integer."
+          : "Progress must be an integer between 0 and 100.",
+      );
       setInspectMessage("");
       return;
     }
@@ -242,7 +249,9 @@ export default function useInspectorNodeActions({
       const updates: Record<string, unknown> = {
           title: inspectDraft.title.trim(),
           description: inspectDraft.description.trim(),
-          progress: parsedProgress,
+          ...(isInitiative
+            ? { effort_ratio: parsedProgress }
+            : { progress: parsedProgress }),
         };
         const deadlineVal = inspectDraft.deadline.trim();
         if (deadlineVal) {
@@ -250,7 +259,7 @@ export default function useInspectorNodeActions({
         } else {
           updates.deadline = null;
         }
-        if (isTask) {
+        if (isInitiative) {
           const estMin = Number.parseInt(inspectDraft.estimatedMinutes, 10);
           updates.estimated_minutes = Number.isFinite(estMin) && estMin >= 0 ? estMin : 0;
         }

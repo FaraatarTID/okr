@@ -38,6 +38,7 @@ export const ALLOWLIST_POLICY_ROUTES: readonly AllowlistRule[] = [
   { pathTemplate: "/v1/jobs/{job_id}/cancel", methods: ["POST"], pathRegex: new RegExp("^/v1/jobs/[^/]+/cancel$"), actorRequired: true, operationIds: {"POST": "api_cancel_job_v1_jobs__job_id__cancel_post"} },
   { pathTemplate: "/v1/jobs/{job_id}/retry", methods: ["POST"], pathRegex: new RegExp("^/v1/jobs/[^/]+/retry$"), actorRequired: true, operationIds: {"POST": "api_retry_dead_job_v1_jobs__job_id__retry_post"} },
   { pathTemplate: "/v1/nodes/goal", methods: ["POST"], pathRegex: new RegExp("^/v1/nodes/goal$"), actorRequired: true, operationIds: {"POST": "api_create_goal_v1_nodes_goal_post"} },
+  { pathTemplate: "/v1/nodes/initiative", methods: ["POST"], pathRegex: new RegExp("^/v1/nodes/initiative$"), actorRequired: true, operationIds: {"POST": "api_create_initiative_v1_nodes_initiative_post"} },
   { pathTemplate: "/v1/nodes/key_result", methods: ["POST"], pathRegex: new RegExp("^/v1/nodes/key_result$"), actorRequired: true, operationIds: {"POST": "api_create_key_result_v1_nodes_key_result_post"} },
   { pathTemplate: "/v1/nodes/objective", methods: ["POST"], pathRegex: new RegExp("^/v1/nodes/objective$"), actorRequired: true, operationIds: {"POST": "api_create_objective_v1_nodes_objective_post"} },
   { pathTemplate: "/v1/nodes/task", methods: ["POST"], pathRegex: new RegExp("^/v1/nodes/task$"), actorRequired: true, operationIds: {"POST": "api_create_task_v1_nodes_task_post"} },

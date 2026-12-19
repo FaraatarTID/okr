@@ -13,9 +13,11 @@ from src.domain.scoring import calculate_kr_score
 def calculate_progress_from_crud(
     *, crud_module, session, node_type: str, node_id: int
 ) -> int:
-    if node_type == "task":
-        task = session.get(crud_module.Task, node_id)
-        return 100 if task and task.status == crud_module.TaskStatus.DONE else 0
+    if node_type in {"task", "initiative"}:
+        # An initiative has no outcome progress. Its only progress-like value
+        # is the effort ratio, which never rolls up into KR/objective/goal scores.
+        initiative = session.get(crud_module.Initiative, node_id)
+        return int(getattr(initiative, "effort_ratio", 0) or 0) if initiative else 0
 
     if node_type == "key_result":
         kr = session.get(crud_module.KeyResult, node_id)
@@ -32,14 +34,19 @@ def calculate_progress_from_crud(
     return 0
 
 
-def update_progress_chain_from_crud(*, crud_module, task_id: int):
+def update_progress_chain_from_crud(
+    *, crud_module, task_id: int = None, initiative_id: int = None
+):
+    resolved_id = initiative_id if initiative_id is not None else task_id
     with crud_module.get_session_context() as session:
-        task = session.get(crud_module.Task, task_id)
-        if not task:
+        initiative = session.get(crud_module.Initiative, resolved_id)
+        if not initiative:
             return
 
-        kr = session.get(crud_module.KeyResult, task.key_result_id)
+        kr = session.get(crud_module.KeyResult, initiative.key_result_id)
         if kr:
+            # Recompute from KR metric values; initiative effort never enters
+            # the score chain.
             refresh_hierarchy_progress(session, int(kr.id), "KEY_RESULT")
 
         session.commit()

@@ -77,7 +77,11 @@ def get_deadline_status(node: Any) -> Tuple[str, str, int]:
     - health_score: 0-100 score (100 = healthy, 0 = critical)
     """
     deadline_ms = _to_millis(_get_value(node, "deadline"))
-    progress = _to_progress(_get_value(node, "progress", default=0))
+    # Initiatives expose effort_ratio; legacy payloads used "progress" for the
+    # same time-based effort signal.
+    progress = _to_progress(
+        _get_value(node, "effort_ratio", "progress", default=0)
+    )
 
     # If progress is 100%, always completed.
     if progress >= 100:
@@ -192,7 +196,7 @@ def get_deadline_summary(nodes: dict) -> dict:
 
     for _, node in nodes.items():
         node_type = _get_value(node, "type")
-        if node_type != "TASK":
+        if node_type not in {"TASK", "INITIATIVE"}:
             continue
         if not _get_value(node, "deadline"):
             continue

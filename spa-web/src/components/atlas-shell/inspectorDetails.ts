@@ -17,14 +17,19 @@ export function selectedNodeDetails(
   meta: AtlasIndexNode,
   { formatOptionalDate, formatOptionalNumber }: InspectorDetailFormatters,
 ): Array<[string, string]> {
-  if (meta.type === "TASK") {
-    const task = meta.node as AtlasTaskSnapshot;
+  if (meta.type === "INITIATIVE" || meta.type === "TASK") {
+    const initiative = meta.node as AtlasTaskSnapshot;
     return [
-      ["Status", String(task.status || "-")],
-      ["Deadline", formatOptionalDate(task.deadline)],
-      ["Timer Started", formatOptionalDate(task.timer_started_at)],
-      ["Total Time (min)", formatOptionalNumber(task.total_time_spent)],
-      ["Assignee", task.assignee_id ? `#${task.assignee_id}` : "-"],
+      ["Status", String(initiative.status || "-")],
+      [
+        "Effort Ratio",
+        formatOptionalNumber(initiative.effort_ratio ?? initiative.progress),
+      ],
+      ["Estimated Minutes", formatOptionalNumber(initiative.estimated_minutes)],
+      ["Deadline", formatOptionalDate(initiative.deadline)],
+      ["Timer Started", formatOptionalDate(initiative.timer_started_at)],
+      ["Total Time (min)", formatOptionalNumber(initiative.total_time_spent)],
+      ["Assignee", initiative.assignee_id ? `#${initiative.assignee_id}` : "-"],
     ];
   }
 
@@ -38,7 +43,10 @@ export function selectedNodeDetails(
       ["Unit", String(keyResult.unit || "-")],
       ["AI Score", formatOptionalNumber(keyResult.ai_overall_score)],
       ["AI Deadline State", String(keyResult.ai_deadline_state || "-")],
-      ["Task Count", `${(keyResult.tasks || []).length}`],
+      [
+        "Initiative Count",
+        `${(keyResult.initiatives || keyResult.tasks || []).length}`,
+      ],
     ];
   }
 

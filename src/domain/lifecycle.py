@@ -3,7 +3,7 @@ Domain logic for OKR lifecycle states (Draft, Active, Grading, Archived).
 """
 
 from typing import List, Set, Dict
-from src.models import LifecycleState, TaskStatus
+from src.models import InitiativeStatus, LifecycleState, TaskStatus
 
 # Allowed transitions for a state machine approach
 ALLOWED_TRANSITIONS: Dict[LifecycleState, Set[LifecycleState]] = {
@@ -13,13 +13,23 @@ ALLOWED_TRANSITIONS: Dict[LifecycleState, Set[LifecycleState]] = {
     LifecycleState.ARCHIVED: {LifecycleState.ACTIVE},  # Allow recovery if needed
 }
 
-# Allowed transitions for TaskStatus
-ALLOWED_TASK_TRANSITIONS: Dict[TaskStatus, Set[TaskStatus]] = {
-    TaskStatus.TODO: {TaskStatus.IN_PROGRESS, TaskStatus.BLOCKED},
-    TaskStatus.IN_PROGRESS: {TaskStatus.DONE, TaskStatus.BLOCKED, TaskStatus.TODO},
-    TaskStatus.DONE: {TaskStatus.TODO},  # Allow reopening
-    TaskStatus.BLOCKED: {TaskStatus.TODO, TaskStatus.IN_PROGRESS},
+# Allowed execution transitions for InitiativeStatus.
+ALLOWED_INITIATIVE_TRANSITIONS: Dict[InitiativeStatus, Set[InitiativeStatus]] = {
+    InitiativeStatus.TODO: {InitiativeStatus.IN_PROGRESS, InitiativeStatus.BLOCKED},
+    InitiativeStatus.IN_PROGRESS: {
+        InitiativeStatus.DONE,
+        InitiativeStatus.BLOCKED,
+        InitiativeStatus.TODO,
+    },
+    InitiativeStatus.DONE: {InitiativeStatus.TODO},  # Allow reopening
+    InitiativeStatus.BLOCKED: {
+        InitiativeStatus.TODO,
+        InitiativeStatus.IN_PROGRESS,
+    },
 }
+
+# Deprecated compatibility alias for ALLOWED_INITIATIVE_TRANSITIONS.
+ALLOWED_TASK_TRANSITIONS = ALLOWED_INITIATIVE_TRANSITIONS
 
 
 def validate_transition(
@@ -31,13 +41,20 @@ def validate_transition(
     return next_state in ALLOWED_TRANSITIONS.get(current_state, set())
 
 
-def validate_task_transition(
-    current_status: TaskStatus, next_status: TaskStatus
+def validate_initiative_transition(
+    current_status: InitiativeStatus, next_status: InitiativeStatus
 ) -> bool:
-    """Check if a transition between task statuses is allowed."""
+    """Check whether an initiative execution status transition is allowed."""
     if current_status == next_status:
         return True
-    return next_status in ALLOWED_TASK_TRANSITIONS.get(current_status, set())
+    return next_status in ALLOWED_INITIATIVE_TRANSITIONS.get(current_status, set())
+
+
+def validate_task_transition(
+    current_status: InitiativeStatus, next_status: InitiativeStatus
+) -> bool:
+    """Deprecated compatibility alias for validate_initiative_transition."""
+    return validate_initiative_transition(current_status, next_status)
 
 
 def get_allowed_transitions(current_state: LifecycleState) -> List[LifecycleState]:

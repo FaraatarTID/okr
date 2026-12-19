@@ -52,6 +52,8 @@ const TYPE_LABEL: Record<string, string> = {
   GOAL: "Goal",
   OBJECTIVE: "Objective",
   KEY_RESULT: "Key result",
+  INITIATIVE: "Initiative",
+  // Deprecated compatibility label for legacy payloads.
   TASK: "Task",
 };
 
@@ -317,7 +319,7 @@ export default function AtlasFocusMapPanel({
           <input
             value={nodeQuery}
             onChange={(event) => onNodeQueryChange(event.target.value)}
-            placeholder="Find an outcome, owner, or task…"
+            placeholder="Find an outcome, owner, or initiative…"
           />
           {nodeQuery ? <button type="button" aria-label="Clear search" onClick={() => onNodeQueryChange("")}>×</button> : <kbd>⌘ K</kbd>}
         </label>
@@ -474,7 +476,7 @@ export default function AtlasFocusMapPanel({
                 <strong>{selectedNode.title}</strong>
                 <span>{statusLabel(selectedNode.progress)}{selectedNode.ownerName && selectedNode.ownerName !== "Unknown" ? ` · ${selectedNode.ownerName}` : ""}</span>
                 <button type="button" onClick={() => onOpenRef(selectedNode.ref)}>Open details</button>
-                {selectedNode.type !== "TASK" ? <button type="button" onClick={() => onAddChild(selectedNode.ref)}>＋ Add {selectedNode.type === "GOAL" ? "objective" : selectedNode.type === "OBJECTIVE" ? "key result" : "task"}</button> : null}
+                {selectedNode.type !== "TASK" && selectedNode.type !== "INITIATIVE" ? <button type="button" onClick={() => onAddChild(selectedNode.ref)}>＋ Add {selectedNode.type === "GOAL" ? "objective" : selectedNode.type === "OBJECTIVE" ? "key result" : "initiative"}</button> : null}
               </aside>
             ) : null}
           </div>
@@ -497,7 +499,7 @@ export default function AtlasFocusMapPanel({
                     <span className="orbit-map__outline-tag" aria-hidden="true">{nodeTagForType(node.type)}</span><span>{node.title}</span>
                   </button>
                   <span className="orbit-map__outline-progress">{node.progress}%</span>
-                  {node.type !== "TASK" ? <button type="button" className="orbit-map__outline-add" aria-label={`Add child to ${node.title}`} onClick={() => onAddChild(ref)}>＋</button> : null}
+                  {node.type !== "TASK" && node.type !== "INITIATIVE" ? <button type="button" className="orbit-map__outline-add" aria-label={`Add child to ${node.title}`} onClick={() => onAddChild(ref)}>＋</button> : null}
                   {childrenVisible && !collapsed ? <span className="orbit-map__sr-only">Has visible children</span> : null}
                 </div>
               );
@@ -508,7 +510,7 @@ export default function AtlasFocusMapPanel({
       </div>
 
       <footer className="orbit-map__footer">
-        <div className="orbit-map__footer-stats"><span><strong>{allNodes.filter((node) => node.type === "GOAL").length}</strong> goals</span><i /> <span><strong>{allNodes.filter((node) => node.type === "OBJECTIVE").length}</strong> objectives</span><i /> <span><strong>{allNodes.filter((node) => node.type === "KEY_RESULT").length}</strong> measures</span><i /> <span><strong>{allNodes.filter((node) => node.type === "TASK").length}</strong> actions</span></div>
+        <div className="orbit-map__footer-stats"><span><strong>{allNodes.filter((node) => node.type === "GOAL").length}</strong> goals</span><i /> <span><strong>{allNodes.filter((node) => node.type === "OBJECTIVE").length}</strong> objectives</span><i /> <span><strong>{allNodes.filter((node) => node.type === "KEY_RESULT").length}</strong> measures</span><i /> <span><strong>{allNodes.filter((node) => node.type === "INITIATIVE" || node.type === "TASK").length}</strong> initiatives</span></div>
         <span className="orbit-map__footer-hint"><kbd>←</kbd><kbd>→</kbd> Move through the strategy</span>
       </footer>
     </div>

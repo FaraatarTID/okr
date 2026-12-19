@@ -51,8 +51,8 @@ describe("WeeklyModePanel", () => {
     );
 
     expect(screen.getByText(/Jan 1 - Jan 7/i)).toBeInTheDocument();
-    expect(screen.getByText(/320 min/i)).toBeInTheDocument();
-    expect(screen.getByText(/8 sessions this week/i)).toBeInTheDocument();
+    expect(screen.getByText("320 min")).toBeInTheDocument();
+    expect(screen.getByText(/8 initiative work-log sessions this week/i)).toBeInTheDocument();
     expect(screen.getByText(/67%/i)).toBeInTheDocument();
     expect(screen.getByText(/Auth hardening: 120 min \(3 sessions\)/i)).toBeInTheDocument();
     expect(screen.getByText(/KR reliability \(40%\)/i)).toBeInTheDocument();
@@ -150,7 +150,7 @@ describe("WeeklyModePanel", () => {
     expect(screen.getByRole("button", { name: "Generating..." })).toBeDisabled();
     expect(screen.getByRole("button", { name: "Saving..." })).toBeDisabled();
     expect(screen.getByText("No active weekly plan yet.")).toBeInTheDocument();
-    expect(screen.getByText("No task-level focus logs this week.")).toBeInTheDocument();
+    expect(screen.getByText("No initiative-level effort logs this week.")).toBeInTheDocument();
     expect(screen.getByText("No outstanding KR check-ins this week.")).toBeInTheDocument();
     expect(screen.getByText("No experiments recorded in this review window.")).toBeInTheDocument();
   });

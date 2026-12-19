@@ -109,8 +109,8 @@ export default function useInspectorAuxData({
     try {
       const payload = await readBackendQuery({
         actor_username: activeUser.username,
-        kind: "work_logs.by_task",
-        params: { task_id: taskId },
+        kind: "work_logs.by_initiative",
+        params: { initiative_id: taskId },
       });
       setInspectTaskWorkLogs((payload.work_logs || []).slice(0, 200));
     } catch (error) {
@@ -123,7 +123,11 @@ export default function useInspectorAuxData({
 
   const handleInspectorDeleteWorkLog = useCallback(
     async (workLogId: number): Promise<void> => {
-      if (!user || !selectedMeta || selectedMeta.type !== "TASK") {
+      if (
+        !user ||
+        !selectedMeta ||
+        (selectedMeta.type !== "TASK" && selectedMeta.type !== "INITIATIVE")
+      ) {
         return;
       }
       if (typeof window !== "undefined") {
@@ -256,7 +260,11 @@ export default function useInspectorAuxData({
   }, [loadAlignmentContext, selectedMeta, user]);
 
   useEffect(() => {
-    if (!user || !selectedMeta || selectedMeta.type !== "TASK") {
+    if (
+      !user ||
+      !selectedMeta ||
+      (selectedMeta.type !== "TASK" && selectedMeta.type !== "INITIATIVE")
+    ) {
       setInspectTaskWorkLogs([]);
       setInspectTaskWorkLogsPending(false);
       setInspectTaskWorkLogsError("");

@@ -22,7 +22,7 @@ from src.models import (
     Goal,
     KeyResult,
     Objective,
-    Task,
+    Initiative,
     User,
     WorkLog,
     LifecycleState,
@@ -350,12 +350,12 @@ def get_leadership_metrics(usernames: List[str], cycle_id: int):
             task_rows = session.exec(
                 select(
                     Goal.owner_id,
-                    Task.progress,
-                    Task.deadline,
-                    Task.created_at,
+                    Initiative.effort_ratio,
+                    Initiative.deadline,
+                    Initiative.created_at,
                 )
-                .select_from(Task)
-                .join(KeyResult, Task.key_result_id == KeyResult.id)
+                .select_from(Initiative)
+                .join(KeyResult, Initiative.key_result_id == KeyResult.id)
                 .join(Objective, KeyResult.objective_id == Objective.id)
                 .join(Goal, Objective.goal_id == Goal.id)
                 .where(Goal.cycle_id == cycle_id)
@@ -587,13 +587,13 @@ def get_work_logs_by_date_range(
     with get_session_context() as session:
         statement = (
             select(WorkLog)
-            .join(Task)
+            .join(Initiative)
             .join(KeyResult)
             .join(Objective)
             .join(Goal)
             .options(
-                selectinload(WorkLog.task)
-                .selectinload(Task.key_result)
+                selectinload(WorkLog.initiative)
+                .selectinload(Initiative.key_result)
                 .selectinload(KeyResult.objective)
                 .selectinload(Objective.goal)
             )
@@ -630,23 +630,23 @@ def get_all_krs_by_cycle(
         return list(session.exec(statement).all())
 
 
-def get_all_tasks_by_cycle(
+def get_all_initiatives_by_cycle(
     cycle_id: int,
     *,
     limit: Optional[int] = None,
     offset: int = 0,
-) -> List[Task]:
-    """Fetch Tasks for a cycle with optional windowing."""
+) -> List[Initiative]:
+    """Fetch initiative change work for a cycle with optional windowing."""
     with get_session_context() as session:
         statement = (
-            select(Task)
+            select(Initiative)
             .join(KeyResult)
             .join(Objective)
             .join(Goal)
             .where(Goal.cycle_id == cycle_id)
-            .order_by(Task.id)
+            .order_by(Initiative.id)
             .options(
-                selectinload(Task.key_result)
+                selectinload(Initiative.key_result)
                 .selectinload(KeyResult.objective)
                 .selectinload(Objective.goal)
             )
@@ -658,6 +658,10 @@ def get_all_tasks_by_cycle(
             safe_limit = max(1, int(limit))
             statement = statement.limit(safe_limit)
         return list(session.exec(statement).all())
+
+
+# Compatibility window for the legacy CRUD name.
+get_all_tasks_by_cycle = get_all_initiatives_by_cycle
 
 
 def get_hours_by_goal(user_id: int, days: int = 7) -> dict:
@@ -677,11 +681,11 @@ def get_hours_by_goal(user_id: int, days: int = 7) -> dict:
                 .select_from(Goal)
                 .outerjoin(Objective, Objective.goal_id == Goal.id)
                 .outerjoin(KeyResult, KeyResult.objective_id == Objective.id)
-                .outerjoin(Task, Task.key_result_id == KeyResult.id)
+                .outerjoin(Initiative, Initiative.key_result_id == KeyResult.id)
                 .outerjoin(
                     WorkLog,
                     and_(
-                        WorkLog.task_id == Task.id,
+                        WorkLog.initiative_id == Initiative.id,
                         WorkLog.start_time >= start_date,
                         WorkLog.start_time <= end_date,
                     ),

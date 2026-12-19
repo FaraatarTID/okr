@@ -8,7 +8,7 @@ This guide documents AI behavior that is currently implemented in code (`src/ser
 AI is used in these places:
 - **AI Analysis button** (Atlas workspace, below Focus Map): batch-analyzes all KRs in scope.
 - **KR Inspector modal** (popup): shows cached AI analysis for a Key Result, with "Run Analysis" button to re-analyze.
-- **Suggest Next Task** (timer section, top sidebar): picks the single best next task.
+- **Suggest Next Initiative** (timer section, top sidebar): picks the single best next initiative.
 - `Weekly Check-In` step 1 (AI weekly summary generation).
 - `Weekly Report` (AI executive brief generation).
 - `Leadership Insights -> Execution` (`AI Team Coach`, manager/admin).
@@ -38,7 +38,7 @@ The primary AI interaction point. A single "AI Analysis" button analyzes all KRs
 
 **Data sent to AI per KR:**
 - KR title, description, metrics (target/current/progress).
-- Children (tasks) with title, description, progress, time spent, deadlines, work log summaries.
+- Children (initiatives) with title, description, effort ratio (`effort_ratio`), time spent, deadlines, work log summaries.
 - Check-in history (cycle-scoped, last 10): value, confidence (0-10), variation type, comment.
 - Experiments (cycle-scoped): hypothesis, change description, status, decision, expected effect direction.
 - Parent context: Objective title/progress + Goal title/progress.
@@ -50,18 +50,18 @@ The primary AI interaction point. A single "AI Analysis" button analyzes all KRs
 Available as a read-only display in the Inspector modal for Key Results only. Shows:
 - Efficiency/effectiveness/overall scores
 - Gap analysis, quality assessment
-- Proposed tasks, deadline warnings
+- Proposed initiatives, deadline warnings
 - Summary
 
 If no analysis exists, a "Run Analysis" button appears to trigger on-demand analysis.
 
 **Objectives do NOT have AI analysis** — their score is a weighted rollup from child KRs.
 
-### C) Suggest Next Task (Timer section)
+### C) Suggest Next Initiative (Timer section)
 
-Located in the task timer section of the top sidebar.
+Located in the initiative timer section of the top sidebar.
 
-Uses local priority scoring (urgency, progress gaps, parent KR scores) to pick the single best next task.
+Uses local priority scoring (urgency, progress gaps, parent KR scores) to pick the single best next initiative.
 
 ### D) AI Team Coach (Dashboard)
 
@@ -83,18 +83,19 @@ Capabilities:
 - AI predictive forecast generation.
 - Achievement portfolio generation and PDF export.
 
-## 3. Task Progress: Auto-Computed
+## 3. Initiative Effort: Auto-Computed, Never an Outcome Score
 
-Task progress is no longer manually set. It is auto-computed from time tracking:
+Initiative effort is auto-computed from time tracking and stored as `effort_ratio`:
 
 ```
-progress = total_time_spent / estimated_minutes * 100
+effort_ratio = total_time_spent / estimated_minutes * 100
 ```
 
-- If `estimated_minutes > 0`: progress is computed as percentage (can exceed 100% when task takes longer than estimated).
+- If `estimated_minutes > 0`: `effort_ratio` is computed as percentage (it may exceed 100% when the initiative takes longer than estimated).
 - If `estimated_minutes = 0` (no estimate): falls back to `total_time_spent` as raw minutes.
-- Progress is recomputed automatically when a work log is created (timer stopped) or deleted.
-- The `progress <= 100` CHECK constraint has been removed for tasks.
+- Effort is recomputed automatically when a work log is created (timer stopped) or deleted.
+- There is no `progress <= 100` constraint for initiatives.
+- Effort and initiative status never feed KR, Objective, or Goal scores. Only measured KR metric values and check-in deltas determine outcome progress.
 
 ## 4. AI Analysis Data Storage
 
@@ -122,7 +123,7 @@ AI output quality depends on:
 - current KR metric values (`start/current/target`)
 - clean work log summaries
 - regular Weekly Check-In check-ins (confidence + comments)
-- task estimated minutes (for AI to assess effort allocation)
+- initiative estimated minutes (for AI to assess effort allocation)
 
 If these inputs are weak, AI recommendations become generic.
 
@@ -139,7 +140,7 @@ This ensures AI analysis works even when direct database connectivity is unavail
 The current implementation does not guarantee:
 - citation-number outputs in every response,
 - autonomous background retraining from every user edit,
-- automatic execution of proposed tasks,
+- automatic execution of proposed initiatives,
 - a separate global AI control center outside Atlas/Dashboard surfaces.
 
 Deployment policy control:

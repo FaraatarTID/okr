@@ -124,8 +124,8 @@ describe("useInspectorAuxData", () => {
     await waitFor(() =>
       expect(readBackendQueryMock).toHaveBeenCalledWith({
         actor_username: "alice",
-        kind: "work_logs.by_task",
-        params: { task_id: 44 },
+        kind: "work_logs.by_initiative",
+        params: { initiative_id: 44 },
       }),
     );
 

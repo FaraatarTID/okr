@@ -208,7 +208,7 @@ export default function RitualModePanel({
               </span>
               <span>Remaining: {Math.max(0, ritualKrs.length - ritualSubmittedCount)}</span>
               <span>
-                7-day focus:{" "}
+                Effort logged:{" "}
                 {Math.round(
                   ritualReviewLogs.reduce((sum, item) => sum + Number(item.duration_minutes || 0), 0),
                 )}{" "}
@@ -223,6 +223,45 @@ export default function RitualModePanel({
                   Review window: {toDateShortLabel(ritualReviewRange.start)} to{" "}
                   {toDateShortLabel(ritualReviewRange.end)}
                 </p>
+
+                <div style={{ marginTop: "0.5rem", border: "1px solid var(--line)", borderRadius: 10, padding: "0.55rem" }}>
+                  <p className="kicker" style={{ margin: 0 }}>Effort versus Outcome</p>
+                  <p style={{ margin: "0.22rem 0 0", fontSize: "0.78rem", color: "var(--ink-soft)" }}>
+                    Effort is time logged on initiatives. Outcome is measured KR movement
+                    from check-in values. Effort never enters KR, objective, or goal scores.
+                  </p>
+                  <div className="report-list" style={{ marginTop: "0.35rem" }}>
+                    <article className="report-list-row compact">
+                      <strong>Effort (initiative time logged)</strong>
+                      <span>
+                        {Math.round(
+                          ritualReviewLogs.reduce(
+                            (sum, item) => sum + Number(item.duration_minutes || 0),
+                            0,
+                          ),
+                        )}{" "}
+                        minutes in the review window
+                      </span>
+                    </article>
+                    {ritualKrs.slice(0, 6).map((kr) => (
+                      <article key={kr.id} className="report-list-row compact">
+                        <strong>{kr.objective?.title || "Key Result"}</strong>
+                        <span>
+                          {kr.title || `KR #${kr.id}`}:{" "}
+                          {Math.round(Number(kr.progress || 0))}% outcome
+                          {kr.current_value != null
+                            ? ` (current ${kr.current_value}${kr.unit ? ` ${kr.unit}` : ""}`
+                            : ""}
+                          {kr.current_value != null
+                            ? kr.target_value != null
+                              ? ` vs target ${kr.target_value}${kr.unit ? ` ${kr.unit}` : ""})`
+                              : ")"
+                            : ""}
+                        </span>
+                      </article>
+                    ))}
+                  </div>
+                </div>
 
                 <div style={{ marginTop: "0.5rem", border: "1px solid var(--line)", borderRadius: 10, padding: "0.55rem" }}>
                   <p className="kicker" style={{ margin: 0 }}>Retrospective</p>

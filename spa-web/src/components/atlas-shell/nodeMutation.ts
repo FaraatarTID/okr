@@ -13,6 +13,10 @@ export function nodeTypeToPath(nodeType: AtlasIndexNode["type"]): NodeTypePath {
   if (nodeType === "KEY_RESULT") {
     return "key_result";
   }
+  if (nodeType === "INITIATIVE") {
+    return "initiative";
+  }
+  // Deprecated TASK nodes keep the compatibility route during the API window.
   return "task";
 }
 
@@ -31,6 +35,10 @@ export function createTypeLabel(createType: NodeTypePath): string {
   if (createType === "key_result") {
     return "Key Result";
   }
+  if (createType === "initiative") {
+    return "Initiative";
+  }
+  // Deprecated compatibility label for legacy task payloads.
   return "Task";
 }
 

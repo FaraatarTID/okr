@@ -1,4 +1,4 @@
-﻿# OKR Rollout Charter Template
+# OKR Rollout Charter Template
 
 Documentation HQ: [README](../../README.md)
 
@@ -33,9 +33,9 @@ KR proof lines (`how success is measured`):
 |  |  |  |  |  |
 |  |  |  |  |  |
 
-Execution commitments (`how work will be done` as initiatives/tasks):
-- Initiative/task 1:
-- Initiative/task 2:
+Execution commitments (`how work will be done` as initiatives serving KRs):
+- Initiative 1:
+- Initiative 2:
 
 ## 3. Pilot Design
 

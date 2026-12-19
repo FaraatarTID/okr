@@ -52,8 +52,12 @@ def get_read_query_allowed_kinds() -> set[str]:
         "ritual.snapshot",
         "retros.user",
         "retros.team",
+        "initiatives.by_cycle",
+        # Deprecated compatibility kind.
         "tasks.by_cycle",
         "work_logs.by_range",
+        "work_logs.by_initiative",
+        # Deprecated compatibility kind.
         "work_logs.by_task",
         "alignments.context",
         "mindmap.root",
@@ -79,12 +83,14 @@ _ROW_SCOPED_READ_KINDS = frozenset(
     {
         "node.get",
         "node.detect_type",
+        "work_logs.by_initiative",
         "work_logs.by_task",
         "experiments.for_kr",
         "experiments.active_for_kr",
         "alignments.context",
         "mindmap.root",
         "krs.by_cycle",
+        "initiatives.by_cycle",
         "tasks.by_cycle",
         "experiments.for_retro_window",
         "cycles.all",
@@ -476,7 +482,7 @@ def read_query_payload(
 
     if kind == "node.detect_type":
         node_id = main._coerce_int(params.get("node_id"), field_name="node_id")
-        for label in ("TASK", "KEY_RESULT", "OBJECTIVE", "GOAL"):
+        for label in ("INITIATIVE", "TASK", "KEY_RESULT", "OBJECTIVE", "GOAL"):
             candidate = main.get_node(node_id, label, actor_username=actor)
             if candidate:
                 return {"node_type": label}
@@ -532,7 +538,8 @@ def read_query_payload(
             ]
         }
 
-    if kind == "tasks.by_cycle":
+    if kind in {"initiatives.by_cycle", "tasks.by_cycle"}:
+        legacy_kind = kind == "tasks.by_cycle"
         cycle_id = main._resolve_effective_cycle_id_for_scope(
             scope,
             main._coerce_int(params.get("cycle_id"), field_name="cycle_id"),
@@ -551,26 +558,38 @@ def read_query_payload(
                 status_code=400, detail="limit must be between 1 and 500."
             )
         offset = main._coerce_int(offset_raw, field_name="offset")
-        tasks = list(
-            main.get_all_tasks_by_cycle(cycle_id, limit=limit, offset=offset) or []
-        )
-        tasks = main._filter_tasks_for_scope(tasks, scope)
-        return {
-            "tasks": [
-                payload
-                for payload in (
-                    main._serialize_task(
-                        task,
-                        include_key_result=True,
-                        include_work_logs=False,
-                        minimal_parent_context=not main._task_goal_owner_in_scope(
-                            task, scope
-                        ),
-                    )
-                    for task in tasks
+        if legacy_kind:
+            initiatives = list(
+                main.get_all_tasks_by_cycle(cycle_id, limit=limit, offset=offset) or []
+            )
+        else:
+            initiatives = list(
+                main.get_all_initiatives_by_cycle(
+                    cycle_id, limit=limit, offset=offset
                 )
-                if payload is not None
-            ]
+                or []
+            )
+        initiatives = main._filter_tasks_for_scope(initiatives, scope)
+        serialized = [
+            payload
+            for payload in (
+                main._serialize_task(
+                    initiative,
+                    include_key_result=True,
+                    include_work_logs=False,
+                    minimal_parent_context=not main._task_goal_owner_in_scope(
+                        initiative, scope
+                    ),
+                    legacy=legacy_kind,
+                )
+                for initiative in initiatives
+            )
+            if payload is not None
+        ]
+        return {
+            "initiatives": serialized,
+            # Deprecated compatibility mirror of initiatives.
+            "tasks": serialized,
         }
 
     if kind == "work_logs.by_range":
@@ -605,13 +624,24 @@ def read_query_payload(
             ]
         }
 
-    if kind == "work_logs.by_task":
-        task_id = main._coerce_int(params.get("task_id"), field_name="task_id")
-        task_node = main.get_node(task_id, "TASK", actor_username=actor)
-        if not task_node:
+    if kind in {"work_logs.by_initiative", "work_logs.by_task"}:
+        legacy_kind = kind == "work_logs.by_task"
+        if legacy_kind:
+            initiative_id = main._coerce_int(params.get("task_id"), field_name="task_id")
+        else:
+            raw_id = params.get("initiative_id")
+            if raw_id is None:
+                raw_id = params.get("task_id")
+            initiative_id = main._coerce_int(raw_id, field_name="initiative_id")
+        initiative_node = main.get_node(
+            initiative_id,
+            "TASK" if legacy_kind else "INITIATIVE",
+            actor_username=actor,
+        )
+        if not initiative_node:
             return {"work_logs": []}
         work_logs = sorted(
-            list(getattr(task_node, "work_logs", []) or []),
+            list(getattr(initiative_node, "work_logs", []) or []),
             key=lambda row: getattr(row, "start_time", datetime.min),
             reverse=True,
         )
@@ -995,7 +1025,7 @@ def read_query_payload(
         node_type_raw = str(params.get("node_type") or "").strip()
         resolved_node_type = node_type_raw.upper() if node_type_raw else None
         if resolved_node_type is None:
-            for label in ("GOAL", "OBJECTIVE", "KEY_RESULT", "TASK"):
+            for label in ("GOAL", "OBJECTIVE", "KEY_RESULT", "INITIATIVE", "TASK"):
                 candidate = main.get_node(node_id, label, actor_username=actor)
                 if candidate:
                     resolved_node_type = label
@@ -1024,12 +1054,18 @@ def read_query_payload(
                 include_check_ins=False,
                 include_objective=False,
             )
-        elif resolved_node_type == "TASK":
+        elif resolved_node_type in {"INITIATIVE", "TASK"}:
             node_payload = main._serialize_task(
                 scoped_node,
                 include_key_result=False,
                 include_work_logs=True,
             )
+            if resolved_node_type == "TASK" and isinstance(node_payload, dict):
+                node_payload = {
+                    **node_payload,
+                    "__tablename__": "task",
+                    "node_type": "TASK",
+                }
         else:
             node_payload = main._serialize_node_for_type(
                 resolved_node_type, scoped_node

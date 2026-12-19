@@ -61,7 +61,10 @@ export default function useSelectionFocusSync<TCreateDraft extends { cycleId: st
   }, [focusTaskRef, setFocusTaskRef, taskRefs]);
 
   useEffect(() => {
-    if (selectedMeta?.type === "TASK" && selectedMeta.ref !== focusTaskRef) {
+    if (
+      (selectedMeta?.type === "TASK" || selectedMeta?.type === "INITIATIVE") &&
+      selectedMeta.ref !== focusTaskRef
+    ) {
       setFocusTaskRef(selectedMeta.ref);
     }
   }, [focusTaskRef, selectedMeta, setFocusTaskRef]);

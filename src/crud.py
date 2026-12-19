@@ -32,6 +32,8 @@ from src.models import (
     Goal,  # noqa: F401
     Objective,  # noqa: F401
     KeyResult,  # noqa: F401
+    Initiative,  # noqa: F401
+    InitiativeStatus,  # noqa: F401
     Task,  # noqa: F401
     TaskStatus,  # noqa: F401
     Cycle,  # noqa: F401
@@ -132,6 +134,7 @@ get_leadership_metrics = _crud_read_facade.get_leadership_metrics
 get_work_logs_by_date_range = _crud_read_facade.get_work_logs_by_date_range
 get_all_krs_by_cycle = _crud_read_facade.get_all_krs_by_cycle
 get_all_tasks_by_cycle = _crud_read_facade.get_all_tasks_by_cycle
+get_all_initiatives_by_cycle = _crud_read_facade.get_all_initiatives_by_cycle
 get_hours_by_goal = _crud_read_facade.get_hours_by_goal
 get_daily_work_trend = _crud_read_facade.get_daily_work_trend
 get_active_weekly_plan = _crud_read_facade.get_active_weekly_plan
@@ -225,6 +228,7 @@ delete_cycle = _crud_mutation_facade.delete_cycle
 create_goal = _crud_mutation_facade.create_goal
 create_objective = _crud_mutation_facade.create_objective
 create_key_result = _crud_mutation_facade.create_key_result
+create_initiative = _crud_mutation_facade.create_initiative
 create_task = _crud_mutation_facade.create_task
 update_goal = _crud_mutation_facade.update_goal
 update_key_result_analysis = _crud_mutation_facade.update_key_result_analysis
@@ -234,8 +238,10 @@ delete_alignment = _crud_mutation_facade.delete_alignment
 create_objective_alignment_link = _crud_mutation_facade.create_objective_alignment_link
 delete_objective_alignment_link = _crud_mutation_facade.delete_objective_alignment_link
 update_key_result = _crud_mutation_facade.update_key_result
+update_initiative = _crud_mutation_facade.update_initiative
 update_task = _crud_mutation_facade.update_task
 delete_goal = _crud_mutation_facade.delete_goal
+delete_initiative = _crud_mutation_facade.delete_initiative
 delete_task = _crud_mutation_facade.delete_task
 delete_objective = _crud_mutation_facade.delete_objective
 delete_key_result = _crud_mutation_facade.delete_key_result

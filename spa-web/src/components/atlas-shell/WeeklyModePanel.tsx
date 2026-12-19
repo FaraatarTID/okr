@@ -118,9 +118,9 @@ export default function WeeklyModePanel({
 
       <div className="report-card-grid" style={{ marginTop: "0.45rem" }}>
         <article className="report-metric-card">
-          <p className="kicker" style={{ margin: 0 }}>Focus Minutes</p>
+          <p className="kicker" style={{ margin: 0 }}>Effort Minutes</p>
           <strong>{weeklyTotalMinutes} min</strong>
-          <span>{weeklySessionCount} sessions this week</span>
+          <span>{weeklySessionCount} initiative work-log sessions this week</span>
         </article>
         <article className="report-metric-card">
           <p className="kicker" style={{ margin: 0 }}>Average Session</p>
@@ -200,7 +200,17 @@ export default function WeeklyModePanel({
           </div>
           <div className="report-list" style={{ marginTop: "0.35rem" }}>
             <article className="report-list-row compact">
-              <strong>Top Focus Tasks</strong>
+              <strong>Effort versus Outcome</strong>
+              <span>
+                Effort: {weeklyTotalMinutes} min logged on initiatives. Outcome:
+                KR movement is only the check-in metric delta below.
+              </span>
+              <span className="muted">
+                Initiative effort and status never feed KR, objective, or goal scores.
+              </span>
+            </article>
+            <article className="report-list-row compact">
+              <strong>Top Initiative Effort</strong>
               {weeklyTopTasks.length ? (
                 weeklyTopTasks.map((row) => (
                   <span key={`${row.taskId || "none"}-${row.title}`}>
@@ -208,7 +218,7 @@ export default function WeeklyModePanel({
                   </span>
                 ))
               ) : (
-                <span className="muted">No task-level focus logs this week.</span>
+                <span className="muted">No initiative-level effort logs this week.</span>
               )}
             </article>
             <article className="report-list-row compact">

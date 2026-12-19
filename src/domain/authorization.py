@@ -298,7 +298,7 @@ def _resolve_goal_for_node(
         return _get_goal_for_objective(session, int(node_id))
     if normalized_type in {"KEY_RESULT", "KEYRESULT"}:
         return _get_goal_for_key_result(session, int(node_id))
-    if normalized_type in {"TASK"}:
+    if normalized_type in {"INITIATIVE", "TASK"}:
         return _get_goal_for_task(session, int(node_id))
     if normalized_type in {"WORK_LOG", "WORKLOG"}:
         return _get_goal_for_work_log(session, int(node_id))

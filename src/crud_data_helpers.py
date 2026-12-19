@@ -45,10 +45,10 @@ def get_user_data_from_sql_from_crud(
         eager_load = (
             crud_module.selectinload(crud_module.Goal.objectives)
             .selectinload(crud_module.Objective.key_results)
-            .selectinload(crud_module.KeyResult.tasks)
+            .selectinload(crud_module.KeyResult.initiatives)
         )
         if include_work_logs:
-            eager_load = eager_load.selectinload(crud_module.Task.work_logs)
+            eager_load = eager_load.selectinload(crud_module.Initiative.work_logs)
 
         statement = statement.options(eager_load)
         goals = list(session.exec(statement).all())
@@ -140,8 +140,8 @@ def get_user_data_from_sql_from_crud(
                         "aiAnalysis": ai_analysis_data,
                     }
 
-                    for task in kr.tasks:
-                        t_id = task.external_id or f"task_{task.id}"
+                    for task in kr.initiatives:
+                        t_id = task.external_id or f"initiative_{task.id}"
                         nodes[k_id]["children"].append(t_id)
 
                         work_log = []
@@ -158,10 +158,12 @@ def get_user_data_from_sql_from_crud(
 
                         nodes[t_id] = {
                             "id": t_id,
-                            "type": "TASK",
+                            "type": "INITIATIVE",
                             "title": task.title,
                             "description": task.description,
-                            "progress": task.progress,
+                            "effort_ratio": task.effort_ratio,
+                            # Legacy alias consumed by older clients.
+                            "progress": task.effort_ratio,
                             "children": [],
                             "parentId": k_id,
                             "createdAt": to_epoch_millis(task.created_at),
@@ -213,9 +215,20 @@ def get_all_krs_by_cycle_from_crud(*, cycle_id: int, limit=None, offset: int = 0
     )
 
 
-def get_all_tasks_by_cycle_from_crud(*, cycle_id: int, limit=None, offset: int = 0):
-    return domain_analytics.get_all_tasks_by_cycle(
+def get_all_initiatives_by_cycle_from_crud(
+    *, cycle_id: int, limit=None, offset: int = 0
+):
+    return domain_analytics.get_all_initiatives_by_cycle(
         cycle_id,
+        limit=limit,
+        offset=offset,
+    )
+
+
+def get_all_tasks_by_cycle_from_crud(*, cycle_id: int, limit=None, offset: int = 0):
+    """Deprecated compatibility alias for the initiative read."""
+    return get_all_initiatives_by_cycle_from_crud(
+        cycle_id=cycle_id,
         limit=limit,
         offset=offset,
     )

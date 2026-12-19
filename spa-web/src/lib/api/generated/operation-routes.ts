@@ -20,6 +20,7 @@ export const OPERATION_ROUTES = {
   "api_create_cycle_v1_cycles_post": { method: "POST", pathTemplate: "/v1/cycles" },
   "api_create_experiment_v1_experiments_post": { method: "POST", pathTemplate: "/v1/experiments" },
   "api_create_goal_v1_nodes_goal_post": { method: "POST", pathTemplate: "/v1/nodes/goal" },
+  "api_create_initiative_v1_nodes_initiative_post": { method: "POST", pathTemplate: "/v1/nodes/initiative" },
   "api_create_key_result_v1_nodes_key_result_post": { method: "POST", pathTemplate: "/v1/nodes/key_result" },
   "api_create_objective_alignment_link_v1_objective_alignment_links_post": { method: "POST", pathTemplate: "/v1/objective-alignment-links" },
   "api_create_objective_v1_nodes_objective_post": { method: "POST", pathTemplate: "/v1/nodes/objective" },
@@ -80,6 +81,7 @@ export const BFF_PUBLIC_OPERATION_IDS = [
   "api_create_cycle_v1_cycles_post",
   "api_create_experiment_v1_experiments_post",
   "api_create_goal_v1_nodes_goal_post",
+  "api_create_initiative_v1_nodes_initiative_post",
   "api_create_key_result_v1_nodes_key_result_post",
   "api_create_objective_alignment_link_v1_objective_alignment_links_post",
   "api_create_objective_v1_nodes_objective_post",
@@ -134,6 +136,7 @@ export interface BackendOperationPaths {
   "api_create_cycle_v1_cycles_post": `/v1/cycles`;
   "api_create_experiment_v1_experiments_post": `/v1/experiments`;
   "api_create_goal_v1_nodes_goal_post": `/v1/nodes/goal`;
+  "api_create_initiative_v1_nodes_initiative_post": `/v1/nodes/initiative`;
   "api_create_key_result_v1_nodes_key_result_post": `/v1/nodes/key_result`;
   "api_create_objective_alignment_link_v1_objective_alignment_links_post": `/v1/objective-alignment-links`;
   "api_create_objective_v1_nodes_objective_post": `/v1/nodes/objective`;

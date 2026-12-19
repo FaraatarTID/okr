@@ -1079,7 +1079,7 @@ def _run_timer_path(page) -> None:
 
     if option_count < 1:
         pytest.fail(
-            "Active Task selector has no option elements after login; cannot start timer."
+            "Active Initiative selector has no option elements after login; cannot start timer."
         )
     if not valid_task_indices:
         options_snapshot = []
@@ -1092,7 +1092,7 @@ def _run_timer_path(page) -> None:
         except Exception:
             options_snapshot = ["<unavailable>"]
         raise AssertionError(
-            "Active Task selector has no task values; cannot start timer. "
+            "Active Initiative selector has no initiative values; cannot start timer. "
             f"Options seen: {options_snapshot!r}"
         )
 

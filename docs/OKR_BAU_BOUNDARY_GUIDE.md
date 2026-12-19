@@ -1,4 +1,4 @@
-﻿# OKR vs BAU Boundary Guide
+# OKR vs BAU Boundary Guide
 Documentation HQ: [README](../README.md)
 
 This guide defines a strict boundary between strategic OKR work and Business as Usual (BAU) operations.
@@ -79,11 +79,11 @@ OKR work:
 Quick split rule:
 - If it is one metric delta with time boundary (`A -> B by date`), write it as a KR.
 - If it is a broader outcome that needs multiple indicators, write it as an Objective.
-- If it is an action step, keep it as initiative/task, not Objective/KR wording.
+- If it is an action step, keep it as an initiative serving a KR, not Objective/KR wording.
 
 ## 3. The `SHIFT` Test (Fast Classification)
 
-Use this for every proposed KR task or check-in narrative:
+Use this for every proposed KR initiative or check-in narrative:
 
 | Letter | Question | BAU signal | OKR signal |
 | --- | --- | --- | --- |
@@ -154,9 +154,9 @@ Implementation note:
 Track these at manager/admin review:
 
 - BAU contamination rate:
-  - `BAU-classified tasks linked to KRs / total KR-linked tasks`
+  - `BAU-classified initiatives linked to KRs / total KR-linked initiatives`
 - Strategic change ratio:
-  - `KR tasks with explicit hypothesis / total KR tasks`
+  - `KR initiatives with explicit hypothesis / total KR initiatives`
 - BAU release cycle time:
   - `time from candidate logging in external governance artifact to manager decision`
 

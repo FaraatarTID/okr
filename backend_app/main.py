@@ -96,6 +96,7 @@ from src.crud import (
     get_active_weekly_plan,  # noqa: F401
     get_all_cycles,  # noqa: F401
     get_all_krs_by_cycle,  # noqa: F401
+    get_all_initiatives_by_cycle,  # noqa: F401
     get_all_tasks_by_cycle,  # noqa: F401
     get_all_teams,  # noqa: F401
     get_all_users,  # noqa: F401
@@ -112,6 +113,7 @@ from src.crud import (
     create_goal,  # noqa: F401
     create_objective,  # noqa: F401
     create_key_result,  # noqa: F401
+    create_initiative,  # noqa: F401
     create_task,  # noqa: F401
     create_user,  # noqa: F401
     create_check_in,  # noqa: F401
@@ -164,6 +166,7 @@ from src.crud import (
     delete_key_result,  # noqa: F401
     delete_objective,  # noqa: F401
     delete_objective_alignment_link,  # noqa: F401
+    delete_initiative,  # noqa: F401
     delete_task,  # noqa: F401
     delete_team,  # noqa: F401
     delete_work_log,  # noqa: F401
@@ -178,6 +181,7 @@ from src.crud import (
     update_goal,  # noqa: F401
     update_key_result,  # noqa: F401
     update_objective,  # noqa: F401
+    update_initiative,  # noqa: F401
     update_task,  # noqa: F401
     update_team,  # noqa: F401
     update_user,  # noqa: F401
@@ -199,6 +203,7 @@ from backend_app.main_mutation_handlers import (
     api_create_goal,  # noqa: F401
     api_create_objective,  # noqa: F401
     api_create_key_result,  # noqa: F401
+    api_create_initiative,  # noqa: F401
     api_create_task,  # noqa: F401
     api_create_cycle,  # noqa: F401
     api_create_team,  # noqa: F401

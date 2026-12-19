@@ -182,16 +182,18 @@ def _serialize_key_result(
             include_goal=True,
         )
     if include_tasks:
-        serialized_tasks = []
-        for task in list(getattr(key_result, "tasks", []) or []):
-            task_payload = _serialize_task(
-                task,
+        serialized_initiatives = []
+        for initiative in list(getattr(key_result, "initiatives", []) or []):
+            initiative_payload = _serialize_task(
+                initiative,
                 include_key_result=False,
                 include_work_logs=False,
             )
-            if task_payload is not None:
-                serialized_tasks.append(task_payload)
-        payload["tasks"] = serialized_tasks
+            if initiative_payload is not None:
+                serialized_initiatives.append(initiative_payload)
+        payload["initiatives"] = serialized_initiatives
+        # Deprecated compatibility mirror of initiatives for older clients.
+        payload["tasks"] = serialized_initiatives
     if include_check_ins:
         serialized_check_ins = []
         for check_in in list(getattr(key_result, "check_ins", []) or []):
@@ -208,19 +210,32 @@ def _serialize_task(
     include_key_result: bool = False,
     include_work_logs: bool = False,
     minimal_parent_context: bool = False,
+    legacy: bool = False,
 ):
+    """Serialize an Initiative (legacy function name kept for compatibility).
+
+    The persisted effort measure is ``effort_ratio``. ``progress`` is emitted
+    only as a deprecated compatibility mirror and never means outcome movement.
+    """
     if not task:
         return None
     task_id = getattr(task, "id", None)
     if task_id is None:
         return None
+    effort_raw = getattr(task, "effort_ratio", None)
+    if effort_raw is None:
+        effort_raw = getattr(task, "progress", 0)
+    effort_ratio = int(effort_raw or 0)
     payload = {
-        "__tablename__": "task",
+        "__tablename__": "task" if legacy else "initiative",
+        "node_type": "TASK" if legacy else "INITIATIVE",
         "id": int(task_id),
         "key_result_id": getattr(task, "key_result_id", None),
         "title": str(getattr(task, "title", "") or ""),
         "description": getattr(task, "description", None),
-        "progress": int(getattr(task, "progress", 0) or 0),
+        "effort_ratio": effort_ratio,
+        # Deprecated compatibility mirror; do not read as outcome progress.
+        "progress": effort_ratio,
         "status": _enum_value(getattr(task, "status", None)),
         "start_date": getattr(task, "start_date", None),
         "deadline": getattr(task, "deadline", None),
@@ -278,9 +293,14 @@ def _serialize_work_log(
     work_log_id = getattr(work_log, "id", None)
     if work_log_id is None:
         return None
+    initiative_id = getattr(work_log, "initiative_id", None)
+    if initiative_id is None:
+        initiative_id = getattr(work_log, "task_id", None)
     payload = {
         "id": int(work_log_id),
-        "task_id": getattr(work_log, "task_id", None),
+        "initiative_id": initiative_id,
+        # Deprecated compatibility mirror of initiative_id.
+        "task_id": initiative_id,
         "start_time": getattr(work_log, "start_time", None),
         "end_time": getattr(work_log, "end_time", None),
         "duration_minutes": float(getattr(work_log, "duration_minutes", 0.0) or 0.0),
@@ -288,11 +308,16 @@ def _serialize_work_log(
         "note": getattr(work_log, "note", None),
     }
     if include_task:
-        payload["task"] = _serialize_task(
-            getattr(work_log, "task", None),
+        initiative_obj = getattr(work_log, "initiative", None)
+        if initiative_obj is None:
+            initiative_obj = getattr(work_log, "task", None)
+        payload["initiative"] = _serialize_task(
+            initiative_obj,
             include_key_result=True,
             include_work_logs=False,
         )
+        # Deprecated compatibility key.
+        payload["task"] = payload["initiative"]
     return payload
 
 
@@ -360,7 +385,7 @@ def _node_owner_id(node_type: str, node_payload: dict) -> int | None:
         goal_payload = objective_payload.get("goal") or {}
         owner_id = goal_payload.get("owner_id")
         return int(owner_id) if owner_id is not None else None
-    if nt == "TASK":
+    if nt in {"TASK", "INITIATIVE"}:
         key_result_payload = node_payload.get("key_result") or {}
         objective_payload = key_result_payload.get("objective") or {}
         goal_payload = objective_payload.get("goal") or {}
@@ -388,11 +413,12 @@ def _serialize_node_for_type(node_type: str, node):
             include_check_ins=True,
             include_objective=True,
         )
-    if nt == "TASK":
+    if nt in {"TASK", "INITIATIVE"}:
         return _serialize_task(
             node,
             include_key_result=True,
             include_work_logs=True,
+            legacy=nt == "TASK",
         )
     return None
 

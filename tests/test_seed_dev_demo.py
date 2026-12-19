@@ -54,6 +54,7 @@ def test_seed_is_idempotent_and_creates_minimal_hierarchy(isolated_db) -> None:
         "goal": 1,
         "objective": 1,
         "key_result": 2,
+        "initiative": 1,
         "task": 1,
     }
     assert all(value == 0 for value in second["created"].values())

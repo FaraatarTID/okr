@@ -45,6 +45,8 @@ from backend_app.schemas import (
     CycleUpdateRequest,
     GoalCreateRequest,
     GoalUpdateRequest,
+    InitiativeCreateRequest,
+    InitiativeUpdateRequest,
     KeyResultCreateRequest,
     KeyResultUpdateRequest,
     NodeDeleteResponse,
@@ -197,11 +199,56 @@ def api_create_key_result(
     return result
 
 
+def api_create_initiative(
+    payload: InitiativeCreateRequest,
+    x_okr_actor: Optional[str] = Header(default=None),
+    x_okr_idempotency_key: Optional[str] = Header(default=None),
+) -> NodeMutationView:
+    """Create an Initiative serving a Key Result (canonical API)."""
+    actor = _resolve_actor(
+        header_actor=x_okr_actor, payload_actor=payload.actor_username
+    )
+    idempotency_scope = "initiatives.create"
+    idempotency_payload = _payload_to_jsonable(payload)
+    replay = _atomic_idempotent_check(
+        scope=idempotency_scope,
+        actor=actor,
+        idempotency_key=x_okr_idempotency_key,
+        payload=idempotency_payload,
+    )
+    if replay:
+        return _node_view_from_obj("INITIATIVE", replay)
+    try:
+        initiative = _resolve_backend_main().create_initiative(
+            key_result_id=payload.key_result_id,
+            title=payload.title,
+            description=payload.description,
+            estimated_minutes=payload.estimated_minutes,
+            start_date=payload.start_date,
+            deadline=payload.deadline,
+            assignee_id=payload.assignee_id,
+            actor_username=actor,
+        )
+    except PermissionError as exc:
+        raise HTTPException(status_code=403, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    result = _node_view_from_obj("INITIATIVE", initiative)
+    _complete_idempotent_response(
+        scope=idempotency_scope,
+        actor=actor,
+        idempotency_key=x_okr_idempotency_key,
+        response_payload=_payload_to_jsonable(result.model_dump()),
+    )
+    return result
+
+
 def api_create_task(
     payload: TaskCreateRequest,
     x_okr_actor: Optional[str] = Header(default=None),
     x_okr_idempotency_key: Optional[str] = Header(default=None),
 ) -> NodeMutationView:
+    """Deprecated compatibility endpoint for creating an initiative."""
     actor = _resolve_actor(
         header_actor=x_okr_actor, payload_actor=payload.actor_username
     )
@@ -244,6 +291,7 @@ _NODE_UPDATE_SCHEMAS = {
     "GOAL": GoalUpdateRequest,
     "OBJECTIVE": ObjectiveUpdateRequest,
     "KEY_RESULT": KeyResultUpdateRequest,
+    "INITIATIVE": InitiativeUpdateRequest,
     "TASK": TaskUpdateRequest,
 }
 
@@ -288,6 +336,12 @@ def api_update_node(
             node = main_module.update_key_result(
                 node_id, actor_username=actor, **updates
             )
+        elif normalized_type == "INITIATIVE":
+            from backend_app import main as main_module
+
+            node = main_module.update_initiative(
+                node_id, actor_username=actor, **updates
+            )
         else:
             # Keep task mutation patchable by test via backend_app.main.update_task.
             from backend_app import main as main_module
@@ -325,6 +379,10 @@ def api_delete_node(
             from backend_app import main as main_module
 
             deleted = main_module.delete_key_result(node_id, actor_username=actor)
+        elif normalized_type == "INITIATIVE":
+            from backend_app import main as main_module
+
+            deleted = main_module.delete_initiative(node_id, actor_username=actor)
         else:
             from backend_app import main as main_module
 
