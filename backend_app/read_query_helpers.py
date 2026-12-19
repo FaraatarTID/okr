@@ -564,9 +564,7 @@ def read_query_payload(
             )
         else:
             initiatives = list(
-                main.get_all_initiatives_by_cycle(
-                    cycle_id, limit=limit, offset=offset
-                )
+                main.get_all_initiatives_by_cycle(cycle_id, limit=limit, offset=offset)
                 or []
             )
         initiatives = main._filter_tasks_for_scope(initiatives, scope)
@@ -627,7 +625,9 @@ def read_query_payload(
     if kind in {"work_logs.by_initiative", "work_logs.by_task"}:
         legacy_kind = kind == "work_logs.by_task"
         if legacy_kind:
-            initiative_id = main._coerce_int(params.get("task_id"), field_name="task_id")
+            initiative_id = main._coerce_int(
+                params.get("task_id"), field_name="task_id"
+            )
         else:
             raw_id = params.get("initiative_id")
             if raw_id is None:

@@ -58,7 +58,10 @@ class TimerStartRequest(BaseModel):
 
     initiative_id: Optional[int] = Field(default=None, gt=0)
     task_id: Optional[int] = Field(
-        default=None, gt=0, deprecated=True, description="Deprecated alias for initiative_id."
+        default=None,
+        gt=0,
+        deprecated=True,
+        description="Deprecated alias for initiative_id.",
     )
     user_id: Optional[str] = None
 
@@ -68,7 +71,10 @@ class TimerStopRequest(BaseModel):
 
     initiative_id: Optional[int] = Field(default=None, gt=0)
     task_id: Optional[int] = Field(
-        default=None, gt=0, deprecated=True, description="Deprecated alias for initiative_id."
+        default=None,
+        gt=0,
+        deprecated=True,
+        description="Deprecated alias for initiative_id.",
     )
     summary: Optional[str] = Field(default=None, max_length=5000)
     user_id: Optional[str] = None
@@ -195,7 +201,9 @@ class NodeMutationView(BaseModel):
     """
 
     progress: Optional[int] = Field(
-        default=None, deprecated=True, description="Deprecated alias for effort_ratio on initiatives."
+        default=None,
+        deprecated=True,
+        description="Deprecated alias for effort_ratio on initiatives.",
     )
     effort_ratio: Optional[int] = None
     owner_id: Optional[int] = None
@@ -424,7 +432,10 @@ class InitiativeUpdateRequest(BaseModel):
     description: Optional[str] = Field(default=None, max_length=5000)
     effort_ratio: Optional[int] = Field(default=None, ge=0)
     progress: Optional[int] = Field(
-        default=None, ge=0, deprecated=True, description="Deprecated alias for effort_ratio."
+        default=None,
+        ge=0,
+        deprecated=True,
+        description="Deprecated alias for effort_ratio.",
     )
     status: Optional[str] = Field(default=None, max_length=32)
     estimated_minutes: Optional[int] = Field(default=None, ge=0, le=100000)
@@ -651,7 +662,9 @@ class AtlasKeyResultSnapshotResponse(BaseModel):
     initiatives: List[AtlasInitiativeSnapshotResponse] = Field(default_factory=list)
     # Deprecated compatibility mirror of initiatives for older clients.
     tasks: List[AtlasTaskSnapshotResponse] = Field(
-        default_factory=list, deprecated=True, description="Deprecated alias for initiatives."
+        default_factory=list,
+        deprecated=True,
+        description="Deprecated alias for initiatives.",
     )
 
 
@@ -1010,7 +1023,9 @@ class AiAnalyzeNodeResponse(BaseModel):
     proposed_initiatives: Optional[List[Union[str, Dict[str, Any]]]] = None
     # Deprecated compatibility name.
     proposed_tasks: Optional[List[Union[str, Dict[str, Any]]]] = Field(
-        default=None, deprecated=True, description="Deprecated alias for proposed_initiatives."
+        default=None,
+        deprecated=True,
+        description="Deprecated alias for proposed_initiatives.",
     )
     summary: Optional[str] = None
     analyzed_at: Optional[str] = None

@@ -406,9 +406,12 @@ def _analyze_node_inner(
         # effort signal (time vs estimate), never outcome progress.
         if c_type in {"TASK", "INITIATIVE"}:
             c_progress = getattr(child, "effort_ratio", 0) or 0
-            c_status = "DONE" if getattr(child, "status", None) and str(
-                getattr(child.status, "value", child.status)
-            ) == "done" else "IN PROGRESS"
+            c_status = (
+                "DONE"
+                if getattr(child, "status", None)
+                and str(getattr(child.status, "value", child.status)) == "done"
+                else "IN PROGRESS"
+            )
             child_metric_key = "effort_ratio"
         else:
             c_progress = getattr(child, "progress", 0) or 0

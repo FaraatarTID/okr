@@ -262,7 +262,9 @@ def build_atlas_scope_snapshot(
                 )
                 .where(cast(Any, Initiative.key_result_id).in_(key_result_ids))
                 .order_by(
-                    Initiative.key_result_id, func.lower(Initiative.title), Initiative.id
+                    Initiative.key_result_id,
+                    func.lower(Initiative.title),
+                    Initiative.id,
                 )
             ).all()
         )

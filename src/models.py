@@ -514,6 +514,7 @@ class KeyResult(NodeBase, SQLModelTable, table=True):
             cascade="all, delete-orphan",
         )
     )
+
     # Deprecated compatibility attribute for pre-Initiative callers.
     @property
     def tasks(self) -> List["Initiative"]:
@@ -543,7 +544,8 @@ class Initiative(SQLModelTable, table=True):
             "effort_ratio >= 0", name="ck_initiative_effort_ratio_non_negative"
         ),
         CheckConstraint(
-            "estimated_minutes >= 0", name="ck_initiative_estimated_minutes_non_negative"
+            "estimated_minutes >= 0",
+            name="ck_initiative_estimated_minutes_non_negative",
         ),
         CheckConstraint(
             "total_time_spent >= 0", name="ck_initiative_total_time_spent_non_negative"

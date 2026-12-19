@@ -147,9 +147,7 @@ def test_initiative_status_effort_and_time_never_feed_kr_objective_goal_scores(
     update_progress_chain(initiative.id)
 
     with get_session_context() as session:
-        initiative_row = session.get(
-            type(initiative), initiative.id
-        )
+        initiative_row = session.get(type(initiative), initiative.id)
         assert initiative_row.status == InitiativeStatus.DONE
         assert int(initiative_row.effort_ratio) >= 100
 
@@ -157,9 +155,7 @@ def test_initiative_status_effort_and_time_never_feed_kr_objective_goal_scores(
         obj_after = session.get(Objective, objective.id)
         goal_after = session.get(Goal, goal.id)
 
-        assert float(kr_after.current_value) == pytest.approx(
-            baseline_outcome[0]
-        )
+        assert float(kr_after.current_value) == pytest.approx(baseline_outcome[0])
         assert int(kr_after.progress) == baseline_outcome[1]
         assert int(obj_after.progress) == baseline_outcome[2]
         assert int(goal_after.progress) == baseline_outcome[3]
@@ -173,9 +169,7 @@ def test_initiative_status_effort_and_time_never_feed_kr_objective_goal_scores(
         after_objective_score = calculate_objective_score(
             [after_kr_score], weighted=False
         )
-        after_goal_score = calculate_goal_score(
-            [after_objective_score], weights=None
-        )
+        after_goal_score = calculate_goal_score([after_objective_score], weights=None)
         assert after_kr_score == pytest.approx(baseline_kr_score)
         assert after_objective_score == pytest.approx(baseline_objective_score)
         assert after_goal_score == pytest.approx(baseline_goal_score)
@@ -257,9 +251,7 @@ def test_outcome_score_changes_only_when_metric_value_changes(isolated_db):
         )
         assert score_after > score_before
         # And the initiative still contributes nothing to the KR metric.
-        initiative_row = session.get(
-            type(initiative), initiative.id
-        )
+        initiative_row = session.get(type(initiative), initiative.id)
         assert initiative_row.key_result_id == key_result.id
         assert initiative_row.effort_ratio == 999
 
@@ -298,12 +290,8 @@ def test_initiative_migration_round_trips_names_and_columns(tmp_path, monkeypatc
     inspector = inspect(create_engine(db_url))
     assert "task" in inspector.get_table_names()
     assert "initiative" not in inspector.get_table_names()
-    assert "progress" in {
-        column["name"] for column in inspector.get_columns("task")
-    }
-    assert "task_id" in {
-        column["name"] for column in inspector.get_columns("work_log")
-    }
+    assert "progress" in {column["name"] for column in inspector.get_columns("task")}
+    assert "task_id" in {column["name"] for column in inspector.get_columns("work_log")}
 
     command.upgrade(config, "head")
     inspector = inspect(create_engine(db_url))

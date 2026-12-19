@@ -79,9 +79,7 @@ def get_deadline_status(node: Any) -> Tuple[str, str, int]:
     deadline_ms = _to_millis(_get_value(node, "deadline"))
     # Initiatives expose effort_ratio; legacy payloads used "progress" for the
     # same time-based effort signal.
-    progress = _to_progress(
-        _get_value(node, "effort_ratio", "progress", default=0)
-    )
+    progress = _to_progress(_get_value(node, "effort_ratio", "progress", default=0))
 
     # If progress is 100%, always completed.
     if progress >= 100:

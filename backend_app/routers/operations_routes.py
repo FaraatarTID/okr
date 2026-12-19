@@ -33,7 +33,11 @@ def register_operations_routes(router: APIRouter, main: Any) -> None:
             header_actor=x_okr_actor,
             payload_actor=payload.user_id,
         )
-        initiative_id = payload.initiative_id if payload.initiative_id is not None else payload.task_id
+        initiative_id = (
+            payload.initiative_id
+            if payload.initiative_id is not None
+            else payload.task_id
+        )
         if initiative_id is None:
             raise HTTPException(
                 status_code=400,
@@ -76,7 +80,11 @@ def register_operations_routes(router: APIRouter, main: Any) -> None:
             header_actor=x_okr_actor,
             payload_actor=payload.user_id,
         )
-        initiative_id = payload.initiative_id if payload.initiative_id is not None else payload.task_id
+        initiative_id = (
+            payload.initiative_id
+            if payload.initiative_id is not None
+            else payload.task_id
+        )
         if initiative_id is None:
             raise HTTPException(
                 status_code=400,

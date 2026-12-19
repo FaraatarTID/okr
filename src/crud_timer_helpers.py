@@ -138,16 +138,12 @@ def start_timer_from_crud(*, crud_module, task_id: int, user_id: str):
         ).first()
 
         if not task:
-            raise ValueError(
-                f"Initiative {task_id} not found for user '{user_id}'"
-            )
+            raise ValueError(f"Initiative {task_id} not found for user '{user_id}'")
 
         # Verify ownership after acquiring the lock
         auth_task = crud_module._query_owned_task_for_timer(session, task_id, user_id)
         if not auth_task:
-            raise ValueError(
-                f"Initiative {task_id} not found for user '{user_id}'"
-            )
+            raise ValueError(f"Initiative {task_id} not found for user '{user_id}'")
 
         active_work_log = crud_module._get_active_work_log_for_task(session, task_id)
         if task.timer_started_at is not None and active_work_log:
