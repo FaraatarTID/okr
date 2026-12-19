@@ -1141,10 +1141,18 @@ def test_read_atlas_snapshot_endpoint_scopes_owner_ids_for_non_admin(monkeypatch
         },
     )
 
-    def _fake_snapshot(_session, *, cycle_id, owner_ids, include_analysis):
+    def _fake_snapshot(
+        _session,
+        *,
+        cycle_id,
+        owner_ids,
+        include_analysis,
+        include_legacy_mirrors,
+    ):
         captured["cycle_id"] = cycle_id
         captured["owner_ids"] = owner_ids
         captured["include_analysis"] = include_analysis
+        captured["include_legacy_mirrors"] = include_legacy_mirrors
         return {"goals": [], "users_map": {}}
 
     monkeypatch.setattr(backend_main, "build_atlas_scope_snapshot", _fake_snapshot)
@@ -1162,6 +1170,7 @@ def test_read_atlas_snapshot_endpoint_scopes_owner_ids_for_non_admin(monkeypatch
     assert captured["cycle_id"] == 7
     assert captured["owner_ids"] == [2]
     assert captured["include_analysis"] is False
+    assert captured["include_legacy_mirrors"] is True
 
 
 def test_read_atlas_snapshot_uses_session_actor_for_scope(monkeypatch):
@@ -1188,10 +1197,18 @@ def test_read_atlas_snapshot_uses_session_actor_for_scope(monkeypatch):
         ),
     )
 
-    def _fake_snapshot(_session, *, cycle_id, owner_ids, include_analysis):
+    def _fake_snapshot(
+        _session,
+        *,
+        cycle_id,
+        owner_ids,
+        include_analysis,
+        include_legacy_mirrors,
+    ):
         captured["cycle_id"] = cycle_id
         captured["owner_ids"] = owner_ids
         captured["include_analysis"] = include_analysis
+        captured["include_legacy_mirrors"] = include_legacy_mirrors
         return {"goals": [], "users_map": {}}
 
     monkeypatch.setattr(backend_main, "build_atlas_scope_snapshot", _fake_snapshot)
@@ -1237,11 +1254,19 @@ def test_read_atlas_snapshot_admin_without_owner_filter_reads_manager_cycle(
         },
     )
 
-    def _fake_snapshot(_session, *, cycle_id, owner_ids, include_analysis):
+    def _fake_snapshot(
+        _session,
+        *,
+        cycle_id,
+        owner_ids,
+        include_analysis,
+        include_legacy_mirrors,
+    ):
         captured.update(
             cycle_id=cycle_id,
             owner_ids=owner_ids,
             include_analysis=include_analysis,
+            include_legacy_mirrors=include_legacy_mirrors,
         )
         return {"goals": [{"id": 42, "owner_id": 20}], "users_map": {20: "Manager"}}
 
@@ -1258,8 +1283,106 @@ def test_read_atlas_snapshot_admin_without_owner_filter_reads_manager_cycle(
         "cycle_id": 42,
         "owner_ids": None,
         "include_analysis": True,
+        "include_legacy_mirrors": True,
     }
     assert response.json()["goals"][0]["owner_id"] == 20
+
+
+def test_read_atlas_snapshot_known_revision_returns_lightweight_unchanged(monkeypatch):
+    client, backend_main = _make_client(monkeypatch)
+    captured = {}
+    from contextlib import contextmanager
+
+    @contextmanager
+    def _fake_session_context():
+        yield object()
+
+    monkeypatch.setattr(backend_main, "get_session_context", _fake_session_context)
+    monkeypatch.setattr(
+        backend_main,
+        "_resolve_actor_scope",
+        lambda _session, actor, token_version=None: {
+            "is_admin": True,
+            "role": "admin",
+            "actor_id": 1,
+            "owner_ids": {1},
+            "usernames": {actor},
+        },
+    )
+
+    def _fake_snapshot(
+        _session,
+        *,
+        cycle_id,
+        owner_ids,
+        include_analysis,
+        include_legacy_mirrors,
+    ):
+        captured["include_legacy_mirrors"] = include_legacy_mirrors
+        return {
+            "goals": [
+                {
+                    "id": 1,
+                    "title": "Goal",
+                    "owner_id": 1,
+                    "objectives": [
+                        {
+                            "id": 2,
+                            "title": "Objective",
+                            "key_results": [
+                                {
+                                    "id": 3,
+                                    "title": "KR",
+                                    "initiatives": [
+                                        {
+                                            "id": 4,
+                                            "title": "Initiative",
+                                            "effort_ratio": 20,
+                                        }
+                                    ],
+                                }
+                            ],
+                        }
+                    ],
+                }
+            ],
+            "users_map": {1: "Admin"},
+            "revision": "rev-1",
+        }
+
+    monkeypatch.setattr(backend_main, "build_atlas_scope_snapshot", _fake_snapshot)
+
+    unchanged = client.post(
+        "/v1/read/atlas/snapshot",
+        headers={"X-OKR-Actor": "admin"},
+        json={
+            "cycle_id": 42,
+            "include_analysis": False,
+            "include_legacy_mirrors": False,
+            "known_revision": "rev-1",
+        },
+    )
+    assert unchanged.status_code == 200
+    assert unchanged.json() == {"revision": "rev-1", "unchanged": True}
+    assert captured["include_legacy_mirrors"] is False
+
+    changed = client.post(
+        "/v1/read/atlas/snapshot",
+        headers={"X-OKR-Actor": "admin"},
+        json={
+            "cycle_id": 42,
+            "include_analysis": False,
+            "include_legacy_mirrors": False,
+            "known_revision": "stale-revision",
+        },
+    )
+    assert changed.status_code == 200
+    body = changed.json()
+    assert body["revision"] == "rev-1"
+    assert "unchanged" not in body
+    key_result = body["goals"][0]["objectives"][0]["key_results"][0]
+    assert "tasks" not in key_result
+    assert "progress" not in key_result["initiatives"][0]
 
 
 def test_read_atlas_snapshot_rejects_mismatched_header_and_payload_actor(monkeypatch):

@@ -21,6 +21,11 @@ code-level causes have been checked or fixed:
 - Initial Atlas snapshot loading no longer waits 200 ms before starting.
 - Raw AI analysis is limited to Atlas inspector mode; other views use derived
   fields only.
+- Atlas snapshot polling is revision-conditional. Current SPA clients request
+  canonical-only snapshots (legacy `tasks`/`progress` mirrors are opt-in),
+  unchanged polls return a lightweight `{revision, unchanged: true}`
+  acknowledgement instead of the full payload, and polling pauses while the
+  page is hidden and resumes with an immediate poll when it becomes visible.
 
 The next evidence required is a browser waterfall correlated with backend
 timings, database query count, data-access strategy, fallback queueing, circuit

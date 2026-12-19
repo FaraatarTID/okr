@@ -76,24 +76,24 @@ that read it take it in `register_*_routes(router, main)`. A scan that follows i
 which is why `getattr(backend_main, "name", None)` and `_resolve_backend_main().x` have to be resolved by name.
 
 <!-- measured:facade-cost:start -->
-**184 sites on 60 distinct names in 23 test files.** They target the `backend_main` alias, none is a `delattr`, and 85
+**187 sites on 60 distinct names in 23 test files.** They target the `backend_main` alias, none is a `delattr`, and 86
 are multi-line calls.
 
 | Module | Names read through the facade | Of those, patched by tests | Patch sites |
 |---|---|---|---|
-| `main_runtime_helpers.py` | 10 | 5 | 49 |
+| `main_runtime_helpers.py` | 10 | 5 | 51 |
 | `main_workflow_handlers.py` | 12 | 3 | 8 |
 | `main_mutation_handlers.py` | 16 | 9 | 17 |
-| `read_query_helpers.py` (not in the first inventory) | 54 | 20 | 60 |
-| `routers/*` | 80 | 26 | 106 |
+| `read_query_helpers.py` (not in the first inventory) | 54 | 20 | 61 |
+| `routers/*` | 80 | 26 | 109 |
 
-The columns overlap: one patch site can target a name that several modules read, so the rows sum to 240, not to the
-184 total.
+The columns overlap: one patch site can target a name that several modules read, so the rows sum to 246, not to the
+187 total.
 
-Of those 184 sites, 155 target a name one of these five modules reads; the other 29 patch names the facade owns
+Of those 187 sites, 158 target a name one of these five modules reads; the other 29 patch names the facade owns
 itself, chiefly `init_database` (23).
 
-The most patched names are `init_database` (23), `_resolve_actor_scope` (18), `get_session_context` (17) and
+The most patched names are `init_database` (23), `_resolve_actor_scope` (19), `get_session_context` (18) and
 `_resolve_scope_for_actor` (9).
 <!-- measured:facade-cost:end -->
 
@@ -106,9 +106,9 @@ Why this is not a per-module job like `security.py`:
   patches the facade stop affecting it: it fails, or it passes against the real function. The seams have to move
   together with their tests.
 - The routers bind `Depends(main.require_service_access)` and three test files override it on the facade.
-- `_resolve_actor_scope` and `get_session_context` are patched together in the same tests (15 of the 17
+- `_resolve_actor_scope` and `get_session_context` are patched together in the same tests (16 of the 18
   `get_session_context` sites are in `tests/test_backend_mutation_api.py`, and a search of the 12 lines after each found a
-  `_resolve_actor_scope` patch for all 15: read as one seam, not two; that window is a heuristic, not a parse).
+  `_resolve_actor_scope` patch for all 16: read as one seam, not two; that window is a heuristic, not a parse).
 
 Limits of the scan: nine patch calls use a non-literal name and are not counted; patches made through another alias,
 through `monkeypatch.setitem` on `sys.modules`, or inside helper functions that take the module as a parameter are not

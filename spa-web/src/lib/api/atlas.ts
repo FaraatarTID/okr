@@ -1,4 +1,4 @@
-import type { AtlasSnapshotResponse } from "@/lib/atlas";
+import type { AtlasSnapshotReadResult } from "@/lib/atlas";
 import type {
   AtlasSnapshotRequest,
   ReadQueryRequest,
@@ -27,12 +27,17 @@ export async function readAtlasSnapshot(input: {
   cycle_id: number;
   owner_ids?: number[];
   include_analysis?: boolean;
-}): Promise<AtlasSnapshotResponse> {
+  known_revision?: string;
+}): Promise<AtlasSnapshotReadResult> {
   const requestBody: AtlasSnapshotRequest = {
     actor_username: input.actor_username,
     cycle_id: input.cycle_id,
     ...(input.owner_ids ? { owner_ids: input.owner_ids } : {}),
     include_analysis: Boolean(input.include_analysis),
+    // Canonical snapshots are the default for this client; legacy mirrors are
+    // still available to older callers through the request contract.
+    include_legacy_mirrors: false,
+    ...(input.known_revision ? { known_revision: input.known_revision } : {}),
   };
   const snapshot = await backendJsonRequest({
     operation: "api_read_atlas_snapshot_v1_read_atlas_snapshot_post",
@@ -42,75 +47,73 @@ export async function readAtlasSnapshot(input: {
     cache: "no-store",
     body: requestBody,
   });
+  if (snapshot.unchanged) {
+    return {
+      snapshot: null,
+      revision: String(snapshot.revision || input.known_revision || ""),
+      unchanged: true,
+    };
+  }
   return {
-    goals: (snapshot.goals || []).map((goal) => ({
-      ...goal,
-      title: goal.title || "",
-      description: goal.description || "",
-      progress: goal.progress || 0,
-      owner_id: goal.owner_id || 0,
-      objectives: (goal.objectives || []).map((objective) => ({
-        ...objective,
-        title: objective.title || "",
-        description: objective.description || "",
-        progress: objective.progress || 0,
-        key_results: (objective.key_results || []).map((keyResult) => ({
-          ...keyResult,
-          title: keyResult.title || "",
-          description: keyResult.description || "",
-          progress: keyResult.progress || 0,
-          // Canonical field is initiatives; accept legacy tasks payloads.
-          initiatives: (
-            keyResult.initiatives ||
-            keyResult.tasks ||
-            []
-          ).map((initiative) => {
-            const effortRatio = Number(
-              initiative.effort_ratio ?? initiative.progress ?? 0,
-            );
+    snapshot: {
+      goals: (snapshot.goals || []).map((goal) => ({
+        ...goal,
+        title: goal.title || "",
+        description: goal.description || "",
+        progress: goal.progress || 0,
+        owner_id: goal.owner_id || 0,
+        objectives: (goal.objectives || []).map((objective) => ({
+          ...objective,
+          title: objective.title || "",
+          description: objective.description || "",
+          progress: objective.progress || 0,
+          key_results: (objective.key_results || []).map((keyResult) => {
+            const {
+              tasks: legacyTasks,
+              initiatives: canonicalInitiatives,
+              ...keyResultBase
+            } = keyResult;
             return {
-              ...initiative,
-              title: initiative.title || "",
-              description: initiative.description || "",
-              // Compatibility mirror: UI reads effort_ratio in canonical paths.
-              effort_ratio: effortRatio,
-              progress: effortRatio,
-              status: initiative.status || "",
-              total_time_spent: initiative.total_time_spent || 0,
-              estimated_minutes: initiative.estimated_minutes || 0,
-              deadline: initiative.deadline ?? null,
-              timer_started_at: initiative.timer_started_at ?? null,
-              assignee_id: initiative.assignee_id ?? null,
-            };
-          }),
-          tasks: (
-            keyResult.initiatives ||
-            keyResult.tasks ||
-            []
-          ).map((initiative) => {
-            const effortRatio = Number(
-              initiative.effort_ratio ?? initiative.progress ?? 0,
-            );
-            return {
-              ...initiative,
-              title: initiative.title || "",
-              description: initiative.description || "",
-              effort_ratio: effortRatio,
-              progress: effortRatio,
-              status: initiative.status || "",
-              total_time_spent: initiative.total_time_spent || 0,
-              estimated_minutes: initiative.estimated_minutes || 0,
-              deadline: initiative.deadline ?? null,
-              timer_started_at: initiative.timer_started_at ?? null,
-              assignee_id: initiative.assignee_id ?? null,
+              ...keyResultBase,
+              title: keyResult.title || "",
+              description: keyResult.description || "",
+              progress: keyResult.progress || 0,
+              // Canonical field is initiatives; accept legacy tasks payloads
+              // during the compatibility window without re-emitting tasks.
+              initiatives: (
+                canonicalInitiatives ??
+                legacyTasks ??
+                []
+              ).map((initiative) => {
+                const { progress: legacyProgress, ...initiativeBase } = initiative;
+                const effortRatio = Number(
+                  initiative.effort_ratio ?? legacyProgress ?? 0,
+                );
+                return {
+                  ...initiativeBase,
+                  title: initiative.title || "",
+                  description: initiative.description || "",
+                  // UI effort reads use effort_ratio; outcome progress lives on
+                  // KRs and never on initiatives.
+                  effort_ratio: effortRatio,
+                  status: initiative.status || "",
+                  total_time_spent: initiative.total_time_spent || 0,
+                  estimated_minutes: initiative.estimated_minutes || 0,
+                  deadline: initiative.deadline ?? null,
+                  timer_started_at: initiative.timer_started_at ?? null,
+                  assignee_id: initiative.assignee_id ?? null,
+                };
+              }),
             };
           }),
         })),
       })),
-    })),
-    users_map: Object.fromEntries(
-      Object.entries(snapshot.users_map || {}).map(([id, name]) => [String(id), String(name || "")]),
-    ),
+      users_map: Object.fromEntries(
+        Object.entries(snapshot.users_map || {}).map(([id, name]) => [String(id), String(name || "")]),
+      ),
+    },
+    revision: String(snapshot.revision || ""),
+    unchanged: false,
   };
 }
 

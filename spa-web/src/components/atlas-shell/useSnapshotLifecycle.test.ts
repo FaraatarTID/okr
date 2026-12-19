@@ -16,6 +16,13 @@ const baseUser: AuthUser = {
   role: "member",
 };
 
+const fullResult = (snapshot: unknown, revision = "r1") =>
+  ({
+    snapshot,
+    revision,
+    unchanged: false,
+  }) as never;
+
 describe("useSnapshotLifecycle", () => {
   beforeEach(() => {
     vi.restoreAllMocks();
@@ -25,7 +32,9 @@ describe("useSnapshotLifecycle", () => {
 
   it("loads snapshot for a user with parsed cycle context", async () => {
     const readAtlasSnapshotMock = vi.mocked(api.readAtlasSnapshot);
-    readAtlasSnapshotMock.mockResolvedValue({ roots: [], index: {}, users_map: {} } as never);
+    readAtlasSnapshotMock.mockResolvedValue(
+      fullResult({ roots: [], index: {}, users_map: {} }),
+    );
 
     const { result } = renderHook(() =>
       useSnapshotLifecycle({
@@ -34,7 +43,6 @@ describe("useSnapshotLifecycle", () => {
         parsedCycleId: 12,
         ownerIds: [1, 2],
         ownerIdsError: "",
-
       }),
     );
 
@@ -52,28 +60,59 @@ describe("useSnapshotLifecycle", () => {
     expect(result.current.snapshotPayload).not.toBeNull();
   });
 
-
-  it("keeps the same snapshot object when a reload returns identical data", async () => {
+  it("uses the server revision and keeps the previous object on unchanged polls", async () => {
     const readAtlasSnapshotMock = vi.mocked(api.readAtlasSnapshot);
-    readAtlasSnapshotMock.mockImplementation(async () => ({ roots: [1], index: {}, users_map: {} }) as never);
+    const firstSnapshot = { roots: [1], index: {}, users_map: {} };
+    const changedSnapshot = { roots: [1, 2], index: {}, users_map: {} };
+    const ownerIds = [1];
+    let version = "r1";
+    readAtlasSnapshotMock.mockImplementation(async (input) => {
+      if (input.known_revision === "r1" && version === "r1") {
+        return { snapshot: null, revision: "r1", unchanged: true };
+      }
+      if (version === "r1") {
+        return fullResult(firstSnapshot, "r1");
+      }
+      return fullResult(changedSnapshot, "r2");
+    });
 
     const { result } = renderHook(() =>
-      useSnapshotLifecycle({ user: baseUser, mode: "dashboard", parsedCycleId: 12, ownerIds: [1], ownerIdsError: "" }),
+      useSnapshotLifecycle({
+        user: baseUser,
+        mode: "atlas",
+        parsedCycleId: 12,
+        ownerIds,
+        ownerIdsError: "",
+      }),
     );
-    await act(async () => { await result.current.loadSnapshotForUser(baseUser); });
+
+    await act(async () => {
+      await result.current.loadSnapshotForUser(baseUser);
+    });
     const first = result.current.snapshotPayload;
-    expect(first).not.toBeNull();
+    expect(first).toBe(firstSnapshot);
 
-    await act(async () => { await result.current.loadSnapshotForUser(baseUser); });
+    await act(async () => {
+      await result.current.loadSnapshotForUser(baseUser);
+    });
     expect(result.current.snapshotPayload).toBe(first);
+    expect(readAtlasSnapshotMock).toHaveBeenLastCalledWith(
+      expect.objectContaining({ known_revision: "r1" }),
+    );
 
-    readAtlasSnapshotMock.mockImplementation(async () => ({ roots: [1, 2], index: {}, users_map: {} }) as never);
-    await act(async () => { await result.current.loadSnapshotForUser(baseUser); });
+    version = "r2";
+    await act(async () => {
+      await result.current.loadSnapshotForUser(baseUser);
+    });
+    expect(result.current.snapshotPayload).toBe(changedSnapshot);
     expect(result.current.snapshotPayload).not.toBe(first);
-    expect((result.current.snapshotPayload as unknown as { roots: number[] }).roots).toEqual([1, 2]);
-  });  it("clears snapshot payload on explicit clear", async () => {
+  });
+
+  it("clears snapshot payload on explicit clear", async () => {
     const readAtlasSnapshotMock = vi.mocked(api.readAtlasSnapshot);
-    readAtlasSnapshotMock.mockResolvedValue({ roots: [], index: {}, users_map: {} } as never);
+    readAtlasSnapshotMock.mockResolvedValue(
+      fullResult({ roots: [], index: {}, users_map: {} }),
+    );
 
     const { result } = renderHook(() =>
       useSnapshotLifecycle({
@@ -82,7 +121,6 @@ describe("useSnapshotLifecycle", () => {
         parsedCycleId: 9,
         ownerIds: undefined,
         ownerIdsError: "",
-
       }),
     );
 
@@ -95,6 +133,14 @@ describe("useSnapshotLifecycle", () => {
       result.current.clearSnapshot();
     });
     expect(result.current.snapshotPayload).toBeNull();
+
+    readAtlasSnapshotMock.mockClear();
+    await act(async () => {
+      await result.current.loadSnapshotForUser(baseUser);
+    });
+    expect(readAtlasSnapshotMock).toHaveBeenCalledWith(
+      expect.not.objectContaining({ known_revision: expect.anything() }),
+    );
   });
 
   it("does not request snapshot when cycle is unresolved", async () => {
@@ -107,7 +153,6 @@ describe("useSnapshotLifecycle", () => {
         parsedCycleId: null,
         ownerIds: undefined,
         ownerIdsError: "",
-
       }),
     );
 
@@ -125,14 +170,16 @@ describe("useSnapshotLifecycle", () => {
     let resolveSecond: ((value: never) => void) | undefined;
     readAtlasSnapshotMock
       .mockImplementationOnce(
-        () => new Promise((resolve) => {
-          resolveFirst = resolve;
-        }),
+        () =>
+          new Promise((resolve) => {
+            resolveFirst = resolve;
+          }),
       )
       .mockImplementationOnce(
-        () => new Promise((resolve) => {
-          resolveSecond = resolve;
-        }),
+        () =>
+          new Promise((resolve) => {
+            resolveSecond = resolve;
+          }),
       );
 
     const { result } = renderHook(() =>
@@ -158,16 +205,16 @@ describe("useSnapshotLifecycle", () => {
       await Promise.resolve();
     });
 
-    const managerSnapshot = { goals: [{ id: 2 }], users_map: {} } as never;
-    const oldSnapshot = { goals: [{ id: 1 }], users_map: {} } as never;
+    const managerSnapshot = { goals: [{ id: 2 }], users_map: {} };
+    const oldSnapshot = { goals: [{ id: 1 }], users_map: {} };
     await act(async () => {
-      resolveSecond?.(managerSnapshot);
+      resolveSecond?.(fullResult(managerSnapshot, "r2"));
       await Promise.resolve();
     });
     expect(result.current.snapshotPayload).toEqual(managerSnapshot);
 
     await act(async () => {
-      resolveFirst?.(oldSnapshot);
+      resolveFirst?.(fullResult(oldSnapshot, "r1"));
       await Promise.resolve();
     });
     expect(result.current.snapshotPayload).toEqual(managerSnapshot);
@@ -178,7 +225,9 @@ describe("useSnapshotLifecycle", () => {
   it("keeps one polling interval across mode changes and polls only with current Atlas mode", async () => {
     vi.useFakeTimers();
     const readAtlasSnapshotMock = vi.mocked(api.readAtlasSnapshot);
-    readAtlasSnapshotMock.mockResolvedValue({ roots: [], index: {}, users_map: {} } as never);
+    readAtlasSnapshotMock.mockResolvedValue(
+      fullResult({ roots: [], index: {}, users_map: {} }),
+    );
     const setIntervalSpy = vi.spyOn(window, "setInterval");
     const clearIntervalSpy = vi.spyOn(window, "clearInterval");
     const ownerIds = [1, 2];
@@ -245,5 +294,109 @@ describe("useSnapshotLifecycle", () => {
 
     unmount();
     expect(clearedPollIntervals()).toHaveLength(1);
+  });
+
+  it("resets the revision when the cycle scope changes", async () => {
+    vi.useFakeTimers();
+    const readAtlasSnapshotMock = vi.mocked(api.readAtlasSnapshot);
+    const ownerIds = [1];
+    const cycle12Snapshot = { roots: [12], index: {}, users_map: {} };
+    const cycle13Snapshot = { roots: [13], index: {}, users_map: {} };
+    readAtlasSnapshotMock.mockImplementation(async (input) => {
+      if (input.cycle_id === 12) {
+        return fullResult(cycle12Snapshot, "r1");
+      }
+      // Deliberately reuse the same revision token to prove the SPA resets
+      // its cache key instead of trusting an unchanged response across scopes.
+      return fullResult(cycle13Snapshot, "r1");
+    });
+
+    const { result, rerender } = renderHook(
+      ({ cycleId }) =>
+        useSnapshotLifecycle({
+          user: baseUser,
+          mode: "atlas",
+          parsedCycleId: cycleId,
+          ownerIds,
+          ownerIdsError: "",
+        }),
+      { initialProps: { cycleId: 12 } },
+    );
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(0);
+    });
+    expect(result.current.snapshotPayload).toBe(cycle12Snapshot);
+    readAtlasSnapshotMock.mockClear();
+
+    rerender({ cycleId: 13 });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(0);
+    });
+    expect(readAtlasSnapshotMock).toHaveBeenCalledWith(
+      expect.objectContaining({ cycle_id: 13 }),
+    );
+    expect(readAtlasSnapshotMock).toHaveBeenCalledWith(
+      expect.not.objectContaining({ known_revision: expect.anything() }),
+    );
+    expect(result.current.snapshotPayload).toBe(cycle13Snapshot);
+  });
+
+  it("pauses snapshot polling while the page is hidden", async () => {
+    vi.useFakeTimers();
+    const readAtlasSnapshotMock = vi.mocked(api.readAtlasSnapshot);
+    readAtlasSnapshotMock.mockResolvedValue(
+      fullResult({ roots: [], index: {}, users_map: {} }),
+    );
+    const descriptor = Object.getOwnPropertyDescriptor(
+      document,
+      "visibilityState",
+    );
+    let visibility: DocumentVisibilityState = "hidden";
+    const ownerIds = [1];
+    Object.defineProperty(document, "visibilityState", {
+      configurable: true,
+      get: () => visibility,
+    });
+    try {
+      const { unmount } = renderHook(() =>
+        useSnapshotLifecycle({
+          user: baseUser,
+          mode: "atlas",
+          parsedCycleId: 12,
+          ownerIds,
+          ownerIdsError: "",
+        }),
+      );
+
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(0);
+      });
+      readAtlasSnapshotMock.mockClear();
+
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(45_000);
+      });
+      expect(readAtlasSnapshotMock).not.toHaveBeenCalled();
+
+      visibility = "visible";
+      await act(async () => {
+        document.dispatchEvent(new Event("visibilitychange"));
+        await Promise.resolve();
+      });
+      expect(readAtlasSnapshotMock).toHaveBeenCalledTimes(1);
+
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(45_000);
+      });
+      expect(readAtlasSnapshotMock).toHaveBeenCalledTimes(2);
+      unmount();
+    } finally {
+      if (descriptor) {
+        Object.defineProperty(document, "visibilityState", descriptor);
+      } else {
+        delete (document as unknown as { visibilityState?: string }).visibilityState;
+      }
+    }
   });
 });

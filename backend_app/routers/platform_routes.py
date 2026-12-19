@@ -464,6 +464,7 @@ def register_platform_routes(router: APIRouter, main: Any) -> None:
     @router.post(
         "/v1/read/atlas/snapshot",
         response_model=AtlasSnapshotResponse,
+        response_model_exclude_unset=True,
         dependencies=[Depends(main.require_service_access)],
     )
     def api_read_atlas_snapshot(
@@ -490,12 +491,18 @@ def register_platform_routes(router: APIRouter, main: Any) -> None:
             else:
                 owner_ids = sorted(allowed_owner_ids)
         with main.get_session_context() as session:
-            return main.build_atlas_scope_snapshot(
+            snapshot = main.build_atlas_scope_snapshot(
                 session,
                 cycle_id=int(cycle_id),
                 owner_ids=owner_ids,
                 include_analysis=bool(payload.include_analysis),
+                include_legacy_mirrors=bool(payload.include_legacy_mirrors),
             )
+        revision = str(snapshot.get("revision") or "")
+        known_revision = str(payload.known_revision or "").strip()
+        if known_revision and revision and known_revision == revision:
+            return {"revision": revision, "unchanged": True}
+        return snapshot
 
     @router.post(
         "/v1/read/leadership/metrics",

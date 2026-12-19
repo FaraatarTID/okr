@@ -1197,8 +1197,9 @@ export interface components {
          * AtlasInitiativeSnapshotResponse
          * @description Initiative effort and execution data inside an Atlas snapshot.
          *
-         *     ``effort_ratio`` is time spent vs estimate (can exceed 100). ``progress`` is
-         *     a deprecated mirror for older clients and never means outcome movement.
+         *     ``effort_ratio`` is time spent vs estimate (can exceed 100). The
+         *     deprecated ``progress`` mirror is only sent to legacy callers and never
+         *     means outcome movement.
          */
         AtlasInitiativeSnapshotResponse: {
             /** Assignee Id */
@@ -1224,9 +1225,10 @@ export interface components {
             id: number;
             /**
              * Progress
-             * @default 0
+             * @deprecated
+             * @description Deprecated effort mirror; omitted for canonical clients.
              */
-            progress: number;
+            progress?: number | null;
             /**
              * Status
              * @default
@@ -1336,6 +1338,17 @@ export interface components {
              * @default false
              */
             include_analysis: boolean;
+            /**
+             * Include Legacy Mirrors
+             * @description Include deprecated task/progress mirrors for legacy clients.
+             * @default true
+             */
+            include_legacy_mirrors: boolean;
+            /**
+             * Known Revision
+             * @description Last snapshot revision; unchanged snapshots return a lightweight delta.
+             */
+            known_revision?: string | null;
             /** Owner Ids */
             owner_ids?: number[] | null;
         };
@@ -1343,6 +1356,18 @@ export interface components {
         AtlasSnapshotResponse: {
             /** Goals */
             goals?: components["schemas"]["AtlasGoalSnapshotResponse"][];
+            /**
+             * Revision
+             * @description Opaque content revision; send it back as known_revision.
+             * @default
+             */
+            revision: string;
+            /**
+             * Unchanged
+             * @description True when the response is only a lightweight revision acknowledgement.
+             * @default false
+             */
+            unchanged: boolean;
             /** Users Map */
             users_map?: {
                 [key: string]: string;
@@ -1376,9 +1401,10 @@ export interface components {
             id: number;
             /**
              * Progress
-             * @default 0
+             * @deprecated
+             * @description Deprecated effort mirror; omitted for canonical clients.
              */
-            progress: number;
+            progress?: number | null;
             /**
              * Status
              * @default
