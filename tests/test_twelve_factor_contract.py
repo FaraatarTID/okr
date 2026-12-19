@@ -31,9 +31,7 @@ def _valid_repository(root: Path) -> None:
     _write(root, "package.json", '{"private": true}\n')
     _write(root, "package-lock.json", '{"lockfileVersion": 3}\n')
     _write(root, "spa-bff/package.json", '{"private": true}\n')
-    _write(root, "spa-bff/package-lock.json", '{"lockfileVersion": 3}\n')
     _write(root, "spa-web/package.json", '{"private": true}\n')
-    _write(root, "spa-web/package-lock.json", '{"lockfileVersion": 3}\n')
     _write(
         root, "deploy/docker/.env.example", "OKR_DATABASE_URL=\nBFF_SESSION_SECRET=\n"
     )
@@ -106,6 +104,18 @@ def test_missing_lockfile_is_reported_without_file_contents(tmp_path: Path) -> N
 
     assert any("dependency lockfiles" in failure for failure in failures)
     assert all("OKR_DATABASE_URL" not in failure for failure in failures)
+
+
+def test_nested_workspace_lockfile_is_reported(tmp_path: Path) -> None:
+    _valid_repository(tmp_path)
+    _write(tmp_path, "spa-web/package-lock.json", '{"lockfileVersion": 3}\n')
+
+    failures = verify_repository(tmp_path)
+
+    assert any(
+        "npm workspace members must not carry their own lockfile" in failure
+        for failure in failures
+    )
 
 
 def test_non_immutable_promotion_reference_is_reported(tmp_path: Path) -> None:

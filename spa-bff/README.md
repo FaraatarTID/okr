@@ -66,14 +66,15 @@ its `Content-Disposition` filename.
 
 ## Local Development
 
+Run from the repository root; `spa-bff` is an npm workspace of the root:
+
 ```bash
-cd spa-bff
-npm install
+npm ci
 OKR_BACKEND_API_URL=http://127.0.0.1:8100 \
 OKR_BACKEND_SERVICE_TOKEN=change-me \
 OKR_BACKEND_SIGNING_SECRET=change-me \
 BFF_SESSION_SECRET=change-me \
-npm run dev
+npm run dev --workspace spa-bff
 ```
 
 ## Tests

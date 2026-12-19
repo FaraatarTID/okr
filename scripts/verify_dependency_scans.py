@@ -132,7 +132,7 @@ def _run_pip_audit() -> list[ScanFinding]:
     return findings
 
 
-def _run_npm_audit(prefix: str, *, audit_level: str = "high") -> list[ScanFinding]:
+def _run_npm_audit(*, audit_level: str = "high") -> list[ScanFinding]:
     # Resolve the launcher once and invoke that path. On Windows `npm` is
     # `npm.cmd`, and `subprocess` does not apply PATHEXT, so passing the bare
     # name raised FileNotFoundError ("[WinError 2] The system cannot find the
@@ -141,20 +141,20 @@ def _run_npm_audit(prefix: str, *, audit_level: str = "high") -> list[ScanFindin
     npm = shutil.which("npm")
     if npm is None:
         if CI_MODE:
-            raise RuntimeError(
-                f"npm is required in CI but unavailable in PATH for {prefix}."
-            )
+            raise RuntimeError("npm is required in CI but unavailable in PATH.")
         raise RuntimeError("npm is unavailable in PATH.")
 
+    # spa-bff and spa-web are npm workspaces of the root: one audit at the root
+    # covers the single package-lock.json that CI installs from.
     code, payload, stderr = _run_json_command(
         [npm, "audit", "--audit-level", audit_level, "--json"],
-        cwd=ROOT / prefix,
+        cwd=ROOT,
         fail_on_nonzero=True,
     )
     if payload is None:
         if code == 0:
             return []
-        raise RuntimeError(f"npm audit failed for {prefix}:\n{stderr}")
+        raise RuntimeError(f"npm audit failed:\n{stderr}")
 
     vulnerabilities = (
         payload.get("vulnerabilities", {}) if isinstance(payload, dict) else {}
@@ -166,7 +166,7 @@ def _run_npm_audit(prefix: str, *, audit_level: str = "high") -> list[ScanFindin
 
         package_findings = details.get("via") or []
         for item in package_findings:
-            finding = _format_finding(prefix, package_name, item)
+            finding = _format_finding("npm", package_name, item)
             if finding is None:
                 continue
             severity = finding.details.rsplit("(", 1)[-1].rstrip(")").strip().lower()
@@ -191,15 +191,14 @@ def main() -> int:
             raise
         print(f"[WARN] Python vulnerability scan skipped: {exc}")
 
-    for prefix in ("spa-bff", "spa-web"):
-        try:
-            findings.extend(_run_npm_audit(prefix))
-        except RuntimeError as exc:
-            had_skipped_tools = True
-            if require_strict:
-                print(f"[FAIL] NPM audit unavailable for {prefix}: {exc}")
-                raise
-            print(f"[WARN] NPM audit skipped for {prefix}: {exc}")
+    try:
+        findings.extend(_run_npm_audit())
+    except RuntimeError as exc:
+        had_skipped_tools = True
+        if require_strict:
+            print(f"[FAIL] NPM audit unavailable: {exc}")
+            raise
+        print(f"[WARN] NPM audit skipped: {exc}")
 
     if not findings:
         if had_skipped_tools:

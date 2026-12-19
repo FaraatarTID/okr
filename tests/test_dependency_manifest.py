@@ -255,3 +255,22 @@ def test_release_renderer_accepts_a_valid_sha256_digest():
     digest = "a" * 64
 
     assert module._validate_digest(f"sha256:{digest}", "api_digest") == digest
+
+
+def test_javascript_workspaces_have_one_root_lockfile():
+    # spa-bff and spa-web are npm workspaces. A member lockfile drifts from the
+    # root graph that CI and Docker install from, which is the drift that made
+    # every Dependabot PR fail.
+    assert (ROOT / "package.json").is_file()
+    assert (ROOT / "package-lock.json").is_file()
+    assert not (ROOT / "spa-bff" / "package-lock.json").exists()
+    assert not (ROOT / "spa-web" / "package-lock.json").exists()
+
+
+def test_dependabot_tracks_only_the_root_npm_lockfile():
+    config = (ROOT / ".github" / "dependabot.yml").read_text(encoding="utf-8")
+
+    assert 'package-ecosystem: "npm"' in config
+    assert 'directory: "/spa-bff"' not in config
+    assert 'directory: "/spa-web"' not in config
+    assert 'directory: "/"' in config

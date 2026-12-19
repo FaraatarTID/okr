@@ -319,9 +319,12 @@ def test_session_registry_processes_share_registration_and_revoke_across_restart
 ) -> None:
     repo_root = Path(__file__).resolve().parents[1]
     bff_root = repo_root / "spa-bff"
-    if not (bff_root / "node_modules" / "tsx").exists():
+    # spa-bff is an npm workspace of the root, so tsx is hoisted to the root
+    # node_modules. Resolving upward from bff_root still finds it.
+    if not (repo_root / "node_modules" / "tsx").exists():
         _skip_or_fail_missing_prerequisite(
-            "Install spa-bff Node dependencies to run the process integration drill."
+            "Install the root npm workspace dependencies (covers spa-bff) to run "
+            "the process integration drill."
         )
 
     database_path = tmp_path / "t23-process-integration.sqlite3"

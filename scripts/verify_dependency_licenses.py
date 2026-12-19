@@ -19,6 +19,9 @@ ALLOWED_LICENSES = {
     "Apache-2.0",
     "Apache Software License",
     "Apache Software License; MIT License",
+    # Permissive model license used by minimatch and @isaacs/nonrecursive-glob-match
+    # (root devDependencies, in scope now that the gate scans the root workspace lock).
+    "BlueOak-1.0.0",
     "BSD-2-Clause",
     "BSD-3-Clause",
     "BSD-3-Clause-Clear",
@@ -60,7 +63,7 @@ def _python_license_accepted(package: str, license_name: str) -> bool:
 
 
 LICENSE_EXCEPTIONS = {
-    "spa-web": {
+    "npm": {
         "caniuse-lite": {"CC-BY-4.0", "no-restriction"},
         "@img/sharp-wasm32": {
             "Apache-2.0 AND LGPL-3.0-or-later AND MIT": "license-combo-known"
@@ -252,15 +255,17 @@ def _run_pip_licenses() -> list[LicenseFinding]:
     return findings
 
 
-def _run_npm_lock_scan(prefix: str) -> list[LicenseFinding]:
-    lock_path = ROOT / prefix / "package-lock.json"
+def _run_npm_lock_scan(lockfile_relative: str = "package-lock.json") -> list[LicenseFinding]:
+    # spa-bff and spa-web are npm workspaces of this repository, so one root
+    # lockfile describes both dependency trees.
+    lock_path = ROOT / lockfile_relative
     if not lock_path.exists():
         raise RuntimeError(f"Missing lockfile: {lock_path.relative_to(ROOT)}")
 
     payload = json.loads(lock_path.read_text(encoding="utf-8"))
     packages = payload.get("packages")
     if not isinstance(packages, dict):
-        raise RuntimeError(f"Unexpected package-lock format for {prefix}")
+        raise RuntimeError(f"Unexpected package-lock format for {lockfile_relative}")
 
     findings: list[LicenseFinding] = []
     for name, meta in packages.items():
@@ -274,20 +279,15 @@ def _run_npm_lock_scan(prefix: str) -> list[LicenseFinding]:
             if name.startswith("node_modules/")
             else name
         )
-        allowed_for_package = LICENSE_EXCEPTIONS.get(prefix, {}).get(package_name)
+        allowed_for_package = LICENSE_EXCEPTIONS.get("npm", {}).get(package_name)
         if (
             (license_name not in ALLOWED_LICENSES)
             and (not _is_allowed_license_expr(license_name))
             and not allowed_for_package
         ):
-            package_name = (
-                name.removeprefix("node_modules/")
-                if name.startswith("node_modules/")
-                else name
-            )
             findings.append(
                 LicenseFinding(
-                    scope=prefix,
+                    scope="npm",
                     package=package_name,
                     license_name=license_name,
                     detail="not in allowed license policy",
@@ -322,16 +322,13 @@ def main() -> int:
             raise RuntimeError(f"Python license scan unavailable in CI: {exc}")
         print(f"[WARN] Python license scan skipped: {exc}")
 
-    for prefix in ("spa-bff", "spa-web"):
-        try:
-            findings.extend(_run_npm_lock_scan(prefix))
-        except RuntimeError as exc:
-            unavailable = True
-            if CI_MODE:
-                raise RuntimeError(
-                    f"Node license scan unavailable in CI for {prefix}: {exc}"
-                )
-            print(f"[WARN] Node license scan skipped for {prefix}: {exc}")
+    try:
+        findings.extend(_run_npm_lock_scan())
+    except RuntimeError as exc:
+        unavailable = True
+        if CI_MODE:
+            raise RuntimeError(f"Node license scan unavailable in CI: {exc}")
+        print(f"[WARN] Node license scan skipped: {exc}")
 
     _summarize(findings)
 

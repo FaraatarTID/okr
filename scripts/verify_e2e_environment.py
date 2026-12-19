@@ -86,29 +86,31 @@ def _check_project_scripts(project_dir: Path, label: str) -> CheckResult:
     return CheckResult(name=f"{label}: scripts.dev", passed=True)
 
 
-def _check_node_modules(project_dir: Path, label: str) -> CheckResult:
-    node_modules = project_dir / "node_modules"
+def _check_node_modules(workspace_root: Path, label: str) -> CheckResult:
+    # spa-web and spa-bff are npm workspaces; dependencies hoist to the root
+    # node_modules and the single root package-lock.json.
+    node_modules = workspace_root / "node_modules"
     if not node_modules.exists():
         return CheckResult(
             name=f"{label}: node_modules",
             passed=False,
-            details=f"{node_modules.as_posix()} not found. Run: (cd {project_dir.name} && npm install)",
+            details=f"{node_modules.as_posix()} not found. Run: npm ci (from the repository root)",
         )
     return CheckResult(name=f"{label}: node_modules", passed=True)
 
 
-def _check_playwright_command(project_dir: Path, label: str) -> CheckResult:
-    if not (project_dir / "node_modules" / ".bin" / "playwright").exists():
+def _check_playwright_command(workspace_root: Path, label: str) -> CheckResult:
+    if not (workspace_root / "node_modules" / ".bin" / "playwright").exists():
         return CheckResult(
             name=f"{label}: playwright CLI",
             passed=False,
             details=(
-                f"Playwright binary not found under {project_dir.as_posix()}/node_modules/.bin. "
-                f"Run: (cd {project_dir.name} && npm install && npx playwright install chromium)"
+                f"Playwright binary not found under {workspace_root.as_posix()}/node_modules/.bin. "
+                "Run: npm ci && npx playwright install chromium"
             ),
         )
     code, output = _run_capture(
-        ["npx", "playwright", "install", "--dry-run"], project_dir
+        ["npx", "playwright", "install", "--dry-run"], workspace_root
     )
     if code != 0:
         return CheckResult(
@@ -130,10 +132,10 @@ def verify(project_root: Path) -> int:
         _check_binary("npx"),
         _check_project_scripts(project_root / "spa-web", "spa-web"),
         _check_project_scripts(project_root / "spa-bff", "spa-bff"),
-        _check_node_modules(project_root / "spa-web", "spa-web"),
-        _check_node_modules(project_root / "spa-bff", "spa-bff"),
-        _check_playwright_command(project_root / "spa-web", "spa-web"),
-        _check_playwright_command(project_root / "spa-bff", "spa-bff"),
+        _check_node_modules(project_root, "spa-web"),
+        _check_node_modules(project_root, "spa-bff"),
+        _check_playwright_command(project_root, "spa-web"),
+        _check_playwright_command(project_root, "spa-bff"),
     ]
 
     failed: list[CheckResult] = [check for check in checks if not check.passed]
@@ -146,11 +148,7 @@ def verify(project_root: Path) -> int:
 
     if failed:
         print("\nSetup guidance:")
-        print("- cd spa-web && npm install")
-        print("- cd spa-bff && npm install")
-        print(
-            "- npm install -g @playwright/test (if preferred) OR npm install in each project"
-        )
+        print("- npm ci (from the repository root; installs both workspaces)")
         print("- npx playwright install chromium")
         return 1
     return 0

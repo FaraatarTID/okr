@@ -29,6 +29,47 @@ def test_ci_caches_uv_and_playwright_dependencies() -> None:
     assert "spa-web/.next/cache" in text
 
 
+def test_ci_path_filters_apply_exclusions_before_matching() -> None:
+    text = WORKFLOW.read_text(encoding="utf-8")
+
+    # dorny/paths-filter's default `some` quantifier treats `!` patterns as
+    # positive matches, which made the negated `unclassified` filter true for
+    # every PR and ran every lane. Only the exclude-aware quantifier avoids that.
+    assert "predicate-quantifier: some-with-excludes" in text
+    unclassified = text.split("            unclassified:", 1)[1].split(
+        "          predicate-quantifier:", 1
+    )[0]
+    assert "- '**'" in unclassified
+    assert "- '!package-lock.json'" in unclassified
+
+
+def test_node_image_builds_run_for_dependency_manifest_changes() -> None:
+    text = WORKFLOW.read_text(encoding="utf-8")
+
+    for path in (
+        "'package.json'",
+        "'package-lock.json'",
+        "'spa-web/package.json'",
+        "'spa-bff/package.json'",
+    ):
+        container_filter = text.split("            containers:", 1)[1].split(
+            "            docs:", 1
+        )[0]
+        assert path in container_filter
+
+    assert "containers: ${{ steps.filter.outputs.containers }}" in text
+    assert "  container-quality:" in text
+    assert "needs.container-quality.result" in text
+    assert "--file spa-web/Dockerfile" in text
+    assert "--file spa-bff/Dockerfile" in text
+
+
+def test_ci_installs_the_bff_drill_from_the_root_workspace_lockfile() -> None:
+    text = WORKFLOW.read_text(encoding="utf-8")
+
+    assert "npm ci --prefix spa-bff" not in text
+
+
 def test_contract_quality_runs_for_every_openapi_boundary_input() -> None:
     text = WORKFLOW.read_text(encoding="utf-8")
 

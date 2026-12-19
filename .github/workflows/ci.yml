@@ -33,6 +33,7 @@ jobs:
       contracts: ${{ steps.filter.outputs.contracts }}
       topology: ${{ steps.filter.outputs.topology }}
       frontend: ${{ steps.filter.outputs.frontend }}
+      containers: ${{ steps.filter.outputs.containers }}
       shared: ${{ steps.filter.outputs.shared }}
       docs: ${{ steps.filter.outputs.docs }}
       unclassified: ${{ steps.filter.outputs.unclassified }}
@@ -93,6 +94,19 @@ jobs:
               - 'tests/test_e2e_playwright_spa_login_to_atlas.py'
               - 'package.json'
               - 'package-lock.json'
+            containers:
+              # Every input copied into a Node image. A dependency update that
+              # breaks `npm ci` or the hoisted node_modules layout must fail the
+              # image build on the dependency PR, not later on a release build.
+              - 'package.json'
+              - 'package-lock.json'
+              - 'spa-web/package.json'
+              - 'spa-bff/package.json'
+              - 'spa-web/Dockerfile'
+              - 'spa-bff/Dockerfile'
+              - 'deploy/docker/Dockerfile'
+              - 'pyproject.toml'
+              - 'uv.lock'
             docs:
               - 'docs/**'
               - '**/*.md'
@@ -125,6 +139,12 @@ jobs:
               - '!justfile'
               - '!pyproject.toml'
               - '!uv.lock'
+          # dorny/paths-filter's default `some` quantifier counts a `!` pattern
+          # as a standalone positive match, so `unclassified` (which starts with
+          # '**' and excludes everything else) matched every PR and forced every
+          # lane to run. `some-with-excludes` evaluates the exclusions first and
+          # only then tests the remaining patterns.
+          predicate-quantifier: some-with-excludes
 
   migration-quality:
     runs-on: ubuntu-latest
@@ -284,7 +304,9 @@ jobs:
           node-version: "22"
 
       - name: Install SPA BFF process drill dependencies
-        run: npm ci --prefix spa-bff --include=dev
+        # spa-bff is an npm workspace of the root: install from the single root
+        # lockfile so CI and Docker resolve the same dependency graph.
+        run: npm ci --include=optional
 
       - name: Docs HQ Link Check
         run: uv run python scripts/check_docs_hq_links.py
@@ -402,21 +424,6 @@ jobs:
             exit 1
           }
 
-      - name: Container Image Build Gate
-        run: |
-          docker build \
-            --file spa-web/Dockerfile \
-            --tag okr-ci-web:${GITHUB_SHA} \
-            .
-          docker build \
-            --file spa-bff/Dockerfile \
-            --tag okr-ci-bff:${GITHUB_SHA} \
-            .
-          docker build \
-            --file deploy/docker/Dockerfile \
-            --tag okr-ci-backend:${GITHUB_SHA} \
-            .
-
       - name: Full-stack Compose Smoke
         run: |
           python scripts/verify_resilience.py --compose-smoke
@@ -432,6 +439,32 @@ jobs:
           name: pytest-results
           path: pytest-results.xml
           if-no-files-found: ignore
+
+  container-quality:
+    name: Container images build
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    needs: changes
+    if: ${{ needs.changes.outputs.containers == 'true' || needs.changes.outputs.backend == 'true' || needs.changes.outputs.shared == 'true' || needs.changes.outputs.unclassified == 'true' }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Container Image Build Gate
+        run: |
+          docker build \
+            --file spa-web/Dockerfile \
+            --tag okr-ci-web:${GITHUB_SHA} \
+            .
+          docker build \
+            --file spa-bff/Dockerfile \
+            --tag okr-ci-bff:${GITHUB_SHA} \
+            .
+          docker build \
+            --file deploy/docker/Dockerfile \
+            --tag okr-ci-backend:${GITHUB_SHA} \
+            .
 
   spa-quality:
     runs-on: ubuntu-latest
@@ -701,6 +734,7 @@ jobs:
       - changes
       - migration-quality
       - backend-quality
+      - container-quality
       - spa-quality
       - spa-e2e
       - docs-quality
@@ -715,6 +749,7 @@ jobs:
           CHANGES_RESULT: ${{ needs.changes.result }}
           MIGRATION_RESULT: ${{ needs.migration-quality.result }}
           BACKEND_RESULT: ${{ needs.backend-quality.result }}
+          CONTAINERS_RESULT: ${{ needs.container-quality.result }}
           SPA_RESULT: ${{ needs.spa-quality.result }}
           E2E_RESULT: ${{ needs.spa-e2e.result }}
           DOCS_RESULT: ${{ needs.docs-quality.result }}
@@ -724,7 +759,7 @@ jobs:
           READINESS_RESULT: ${{ needs.repository-readiness.result }}
         run: |
           set -euo pipefail
-          for result in "$CHANGES_RESULT" "$MIGRATION_RESULT" "$BACKEND_RESULT" "$SPA_RESULT" "$E2E_RESULT" "$DOCS_RESULT" "$CONTRACTS_RESULT" "$TOPOLOGY_RESULT" "$SECRET_PREREQ_RESULT" "$READINESS_RESULT"; do
+          for result in "$CHANGES_RESULT" "$MIGRATION_RESULT" "$BACKEND_RESULT" "$CONTAINERS_RESULT" "$SPA_RESULT" "$E2E_RESULT" "$DOCS_RESULT" "$CONTRACTS_RESULT" "$TOPOLOGY_RESULT" "$SECRET_PREREQ_RESULT" "$READINESS_RESULT"; do
             if [[ "$result" == "failure" || "$result" == "cancelled" ]]; then
               echo "CI result failed because a required job returned: $result"
               exit 1
