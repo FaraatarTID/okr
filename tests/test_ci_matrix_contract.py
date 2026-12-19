@@ -41,11 +41,14 @@ def test_ci_classifies_backend_frontend_and_shared_changes() -> None:
 
 def test_workflows_use_node24_setup_uv_action() -> None:
     workflows = WORKFLOW.parent.glob("*.yml")
+    # Match every setup-uv reference, not just the correct owner: a misspelled
+    # `actions/setup-uv@v7` is still a Dependabot dependency that cannot be
+    # resolved upstream (the job fails with git_dependencies_not_reachable).
     setup_uv_uses = [
         line.strip().removeprefix("- ")
         for workflow in workflows
         for line in workflow.read_text(encoding="utf-8").splitlines()
-        if "uses: astral-sh/setup-uv@" in line
+        if line.strip().removeprefix("- ").startswith("uses:") and "setup-uv@" in line
     ]
 
     assert setup_uv_uses
