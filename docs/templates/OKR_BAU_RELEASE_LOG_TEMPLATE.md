@@ -47,8 +47,8 @@ Record manager-assigned BAU work with deadlines here and keep the execution sour
 
 ## 5. Monthly Audit Snapshot
 
-- BAU contamination rate (`BAU-classified tasks linked to KRs / total KR tasks`):
-- Strategic change ratio (`KR tasks with explicit hypothesis / total KR tasks`):
+- BAU contamination rate (`BAU-classified initiatives linked to KRs / total KR-linked initiatives`):
+- Strategic change ratio (`KR initiatives with explicit hypothesis / total KR initiatives`):
 - BAU release cycle time (avg days from candidate flag to decision):
 - Top recurring BAU themes:
 

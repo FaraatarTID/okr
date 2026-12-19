@@ -70,7 +70,7 @@ export default function InspectorTaskWorkHistoryPanel({
       ) : null}
       {!inspectTaskWorkLogsPending && !inspectTaskWorkLogsError && !inspectTaskWorkHistoryRows.length ? (
         <p style={{ margin: "0.36rem 0 0", color: "var(--ink-soft)", fontSize: "0.82rem" }}>
-          No work logs found for this task.
+          No work logs found for this initiative.
         </p>
       ) : null}
       {inspectTaskWorkHistoryRows.length ? (

@@ -20,8 +20,8 @@ from src.models import (
     Experiment,
     User,
     KeyResult,
+    Initiative,
     Retrospective,
-    Task,
     Team,
     WeeklyPlan,
 )
@@ -229,14 +229,30 @@ def get_all_krs_by_cycle_from_crud(
     )
 
 
+def get_all_initiatives_by_cycle_from_crud(
+    *,
+    crud_module,
+    cycle_id: int,
+    limit: Optional[int] = None,
+    offset: int = 0,
+) -> List[Initiative]:
+    return crud_data_helpers.get_all_initiatives_by_cycle_from_crud(
+        cycle_id=cycle_id,
+        limit=limit,
+        offset=offset,
+    )
+
+
 def get_all_tasks_by_cycle_from_crud(
     *,
     crud_module,
     cycle_id: int,
     limit: Optional[int] = None,
     offset: int = 0,
-) -> List[Task]:
-    return crud_data_helpers.get_all_tasks_by_cycle_from_crud(
+) -> List[Initiative]:
+    """Deprecated compatibility alias for the initiative read."""
+    return get_all_initiatives_by_cycle_from_crud(
+        crud_module=crud_module,
         cycle_id=cycle_id,
         limit=limit,
         offset=offset,

@@ -7,8 +7,9 @@ new reader meets the product and the setup path first, and it is unchanged.
 
 Atlas is designed as a strategy cockpit, not a daily task board.
 
-- One workspace, one strategic narrative: Focus Task, Focus Map, and Inspector stay connected.
+- One workspace, one strategic narrative: Focus Initiative, Focus Map, and Inspector stay connected.
 - Outcome evidence over activity volume: KR progress must tie to measurable KPI movement.
+- Effort versus outcome: initiatives carry deliberate execution effort (`effort_ratio`, time spent versus estimate). That effort and initiative status never feed KR, Objective, or Goal scores; outcome progress comes only from measured metric values.
 - Role-aware clarity: members, managers, and admins see the right scope without changing the model.
 - Weekly governance ready: at-risk areas are visible for coaching and correction.
 - BAU boundary by design: operational execution stays outside the app.

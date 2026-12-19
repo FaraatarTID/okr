@@ -322,6 +322,7 @@
               "GOAL",
               "OBJECTIVE",
               "KEY_RESULT",
+              "INITIATIVE",
               "TASK"
             ],
             "title": "Node Type",
@@ -406,6 +407,28 @@
             ],
             "title": "Overall Score"
           },
+          "proposed_initiatives": {
+            "anyOf": [
+              {
+                "items": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "additionalProperties": true,
+                      "type": "object"
+                    }
+                  ]
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Proposed Initiatives"
+          },
           "proposed_tasks": {
             "anyOf": [
               {
@@ -426,6 +449,8 @@
                 "type": "null"
               }
             ],
+            "deprecated": true,
+            "description": "Deprecated alias for proposed_initiatives.",
             "title": "Proposed Tasks"
           },
           "quality_assessment": {
@@ -807,6 +832,91 @@
         "title": "AtlasGoalSnapshotResponse",
         "type": "object"
       },
+      "AtlasInitiativeSnapshotResponse": {
+        "additionalProperties": true,
+        "description": "Initiative effort and execution data inside an Atlas snapshot.\n\n``effort_ratio`` is time spent vs estimate (can exceed 100). ``progress`` is\na deprecated mirror for older clients and never means outcome movement.",
+        "properties": {
+          "assignee_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Assignee Id"
+          },
+          "deadline": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Deadline"
+          },
+          "description": {
+            "default": "",
+            "title": "Description",
+            "type": "string"
+          },
+          "effort_ratio": {
+            "default": 0,
+            "title": "Effort Ratio",
+            "type": "number"
+          },
+          "estimated_minutes": {
+            "default": 0,
+            "title": "Estimated Minutes",
+            "type": "integer"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "progress": {
+            "default": 0,
+            "title": "Progress",
+            "type": "number"
+          },
+          "status": {
+            "default": "",
+            "title": "Status",
+            "type": "string"
+          },
+          "timer_started_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Timer Started At"
+          },
+          "title": {
+            "default": "",
+            "title": "Title",
+            "type": "string"
+          },
+          "total_time_spent": {
+            "default": 0,
+            "title": "Total Time Spent",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "title": "AtlasInitiativeSnapshotResponse",
+        "type": "object"
+      },
       "AtlasKeyResultSnapshotResponse": {
         "additionalProperties": true,
         "properties": {
@@ -875,6 +985,13 @@
             "title": "Id",
             "type": "integer"
           },
+          "initiatives": {
+            "items": {
+              "$ref": "#/components/schemas/AtlasInitiativeSnapshotResponse"
+            },
+            "title": "Initiatives",
+            "type": "array"
+          },
           "metric_type": {
             "anyOf": [
               {
@@ -914,6 +1031,8 @@
             "title": "Target Value"
           },
           "tasks": {
+            "deprecated": true,
+            "description": "Deprecated alias for initiatives.",
             "items": {
               "$ref": "#/components/schemas/AtlasTaskSnapshotResponse"
             },
@@ -1079,6 +1198,7 @@
       },
       "AtlasTaskSnapshotResponse": {
         "additionalProperties": true,
+        "description": "Deprecated compatibility schema for initiative snapshot rows.",
         "properties": {
           "assignee_id": {
             "anyOf": [
@@ -1107,6 +1227,11 @@
             "default": "",
             "title": "Description",
             "type": "string"
+          },
+          "effort_ratio": {
+            "default": 0,
+            "title": "Effort Ratio",
+            "type": "number"
           },
           "estimated_minutes": {
             "default": 0,
@@ -2105,6 +2230,87 @@
         "title": "HTTPValidationError",
         "type": "object"
       },
+      "InitiativeCreateRequest": {
+        "description": "Create deliberate change work that serves one Key Result.\n\nInitiatives may have estimates, ownership, a timer and work logs. They do\nnot carry outcome progress; effort is tracked separately.",
+        "properties": {
+          "actor_username": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Actor Username"
+          },
+          "assignee_id": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Assignee Id"
+          },
+          "deadline": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Deadline"
+          },
+          "description": {
+            "default": "",
+            "maxLength": 5000,
+            "title": "Description",
+            "type": "string"
+          },
+          "estimated_minutes": {
+            "default": 0,
+            "maximum": 100000.0,
+            "minimum": 0.0,
+            "title": "Estimated Minutes",
+            "type": "integer"
+          },
+          "key_result_id": {
+            "exclusiveMinimum": 0.0,
+            "title": "Key Result Id",
+            "type": "integer"
+          },
+          "start_date": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Start Date"
+          },
+          "title": {
+            "default": "",
+            "maxLength": 500,
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key_result_id"
+        ],
+        "title": "InitiativeCreateRequest",
+        "type": "object"
+      },
       "InternalIdentityExchangeRequest": {
         "description": "Verified claims relayed over the signed BFF hop.\n\n``email_verified`` is deliberately not typed ``bool``: a ``bool`` field would\ncoerce ``\"true\"`` and ``1`` into ``True`` and destroy the distinction the\nexchange gate exists to enforce. Only a literal JSON ``true`` is accepted; the\nrefusal code says which of absent, non-boolean and false it was.",
         "properties": {
@@ -2671,6 +2877,7 @@
               "GOAL",
               "OBJECTIVE",
               "KEY_RESULT",
+              "INITIATIVE",
               "TASK"
             ],
             "title": "Node Type",
@@ -2698,6 +2905,17 @@
             ],
             "title": "Description"
           },
+          "effort_ratio": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Effort Ratio"
+          },
           "id": {
             "title": "Id",
             "type": "integer"
@@ -2707,6 +2925,7 @@
               "GOAL",
               "OBJECTIVE",
               "KEY_RESULT",
+              "INITIATIVE",
               "TASK"
             ],
             "title": "Node Type",
@@ -2732,6 +2951,8 @@
                 "type": "null"
               }
             ],
+            "deprecated": true,
+            "description": "Deprecated alias for effort_ratio on initiatives.",
             "title": "Progress"
           },
           "title": {
@@ -3175,6 +3396,170 @@
         "title": "ReadQueryExperimentView",
         "type": "object"
       },
+      "ReadQueryInitiativeView": {
+        "additionalProperties": true,
+        "description": "Initiative row returned by initiative read queries.\n\n``effort_ratio`` is a time-based effort measure, not outcome progress.",
+        "properties": {
+          "assignee_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Assignee Id"
+          },
+          "created_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created At"
+          },
+          "deadline": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Deadline"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "effort_ratio": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Effort Ratio"
+          },
+          "estimated_minutes": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Estimated Minutes"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "key_result": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Key Result"
+          },
+          "key_result_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Key Result Id"
+          },
+          "progress": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "deprecated": true,
+            "description": "Deprecated alias for effort_ratio.",
+            "title": "Progress"
+          },
+          "start_date": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Start Date"
+          },
+          "status": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Status"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          },
+          "total_time_spent": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Total Time Spent"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "title": "ReadQueryInitiativeView",
+        "type": "object"
+      },
       "ReadQueryKeyResultView": {
         "additionalProperties": true,
         "properties": {
@@ -3341,6 +3726,20 @@
             ],
             "title": "Experiments"
           },
+          "initiatives": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/ReadQueryInitiativeView"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Initiatives"
+          },
           "key_results": {
             "anyOf": [
               {
@@ -3381,6 +3780,8 @@
                 "type": "null"
               }
             ],
+            "deprecated": true,
+            "description": "Deprecated alias for initiatives.",
             "title": "Tasks"
           },
           "teams": {
@@ -3523,6 +3924,7 @@
       },
       "ReadQueryTaskView": {
         "additionalProperties": true,
+        "description": "Deprecated compatibility schema for initiative read rows.",
         "properties": {
           "assignee_id": {
             "anyOf": [
@@ -3570,6 +3972,17 @@
             ],
             "title": "Description"
           },
+          "effort_ratio": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Effort Ratio"
+          },
           "estimated_minutes": {
             "anyOf": [
               {
@@ -3597,6 +4010,17 @@
             ],
             "title": "Key Result"
           },
+          "key_result_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Key Result Id"
+          },
           "progress": {
             "anyOf": [
               {
@@ -3606,6 +4030,8 @@
                 "type": "null"
               }
             ],
+            "deprecated": true,
+            "description": "Deprecated alias for effort_ratio.",
             "title": "Progress"
           },
           "start_date": {
@@ -3641,6 +4067,17 @@
               }
             ],
             "title": "Title"
+          },
+          "total_time_spent": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Total Time Spent"
           }
         },
         "required": [
@@ -3886,6 +4323,29 @@
             "title": "Id",
             "type": "integer"
           },
+          "initiative": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Initiative"
+          },
+          "initiative_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Initiative Id"
+          },
           "start_time": {
             "anyOf": [
               {
@@ -3919,6 +4379,8 @@
                 "type": "null"
               }
             ],
+            "deprecated": true,
+            "description": "Deprecated alias for initiative.",
             "title": "Task"
           },
           "task_id": {
@@ -3930,6 +4392,8 @@
                 "type": "null"
               }
             ],
+            "deprecated": true,
+            "description": "Deprecated alias for initiative_id.",
             "title": "Task Id"
           }
         },
@@ -4186,6 +4650,7 @@
         "type": "object"
       },
       "TaskCreateRequest": {
+        "description": "Deprecated compatibility schema for ``/v1/nodes/task``.",
         "properties": {
           "actor_username": {
             "anyOf": [
@@ -4405,11 +4870,33 @@
         "type": "object"
       },
       "TimerStartRequest": {
+        "description": "Timer start request.\n\n``initiative_id`` is canonical. ``task_id`` remains accepted during the\nTask -> Initiative compatibility window.",
         "properties": {
+          "initiative_id": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Initiative Id"
+          },
           "task_id": {
-            "exclusiveMinimum": 0.0,
-            "title": "Task Id",
-            "type": "integer"
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "deprecated": true,
+            "description": "Deprecated alias for initiative_id.",
+            "title": "Task Id"
           },
           "user_id": {
             "anyOf": [
@@ -4423,22 +4910,39 @@
             "title": "User Id"
           }
         },
-        "required": [
-          "task_id"
-        ],
         "title": "TimerStartRequest",
         "type": "object"
       },
       "TimerStartResponse": {
         "properties": {
+          "initiative_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Initiative Id"
+          },
           "start_time": {
             "format": "date-time",
             "title": "Start Time",
             "type": "string"
           },
           "task_id": {
-            "title": "Task Id",
-            "type": "integer"
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "deprecated": true,
+            "description": "Deprecated alias for initiative_id.",
+            "title": "Task Id"
           },
           "work_log_id": {
             "title": "Work Log Id",
@@ -4447,14 +4951,26 @@
         },
         "required": [
           "work_log_id",
-          "task_id",
           "start_time"
         ],
         "title": "TimerStartResponse",
         "type": "object"
       },
       "TimerStopRequest": {
+        "description": "Timer stop request (canonical initiative_id, legacy task_id accepted).",
         "properties": {
+          "initiative_id": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Initiative Id"
+          },
           "summary": {
             "anyOf": [
               {
@@ -4468,9 +4984,18 @@
             "title": "Summary"
           },
           "task_id": {
-            "exclusiveMinimum": 0.0,
-            "title": "Task Id",
-            "type": "integer"
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "deprecated": true,
+            "description": "Deprecated alias for initiative_id.",
+            "title": "Task Id"
           },
           "user_id": {
             "anyOf": [
@@ -4484,9 +5009,6 @@
             "title": "User Id"
           }
         },
-        "required": [
-          "task_id"
-        ],
         "title": "TimerStopRequest",
         "type": "object"
       },
@@ -4507,6 +5029,17 @@
               }
             ],
             "title": "End Time"
+          },
+          "initiative_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Initiative Id"
           },
           "start_time": {
             "anyOf": [
@@ -4532,8 +5065,17 @@
             "title": "Summary"
           },
           "task_id": {
-            "title": "Task Id",
-            "type": "integer"
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "deprecated": true,
+            "description": "Deprecated alias for initiative_id.",
+            "title": "Task Id"
           },
           "work_log_id": {
             "anyOf": [
@@ -4548,7 +5090,6 @@
           }
         },
         "required": [
-          "task_id",
           "duration_minutes"
         ],
         "title": "TimerStopResponse",
@@ -10880,6 +11421,200 @@
         "summary": "Api Create Goal"
       }
     },
+    "/v1/nodes/initiative": {
+      "post": {
+        "operationId": "api_create_initiative_v1_nodes_initiative_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "x-okr-actor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Okr-Actor"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-okr-idempotency-key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Okr-Idempotency-Key"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-okr-role",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Okr-Role"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-okr-roles",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Okr-Roles"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-okr-service-token",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Okr-Service-Token"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-okr-signature",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Okr-Signature"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-okr-timestamp",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Okr-Timestamp"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-okr-nonce",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Okr-Nonce"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-okr-key-id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Okr-Key-Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InitiativeCreateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NodeMutationView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RotationRequiredError"
+                }
+              }
+            },
+            "description": "The account has a pending password rotation: protected routes answer 403 with the code PASSWORD_CHANGE_REQUIRED until /v1/auth/change-password succeeds. /v1/auth/me stays readable so a client can discover the flag."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Api Create Initiative"
+      }
+    },
     "/v1/nodes/key_result": {
       "post": {
         "operationId": "api_create_key_result_v1_nodes_key_result_post",
@@ -11270,6 +12005,7 @@
     },
     "/v1/nodes/task": {
       "post": {
+        "deprecated": true,
         "operationId": "api_create_task_v1_nodes_task_post",
         "parameters": [
           {

@@ -23,8 +23,8 @@ from src.models import (
     ExpectedEffectDirection,
     LifecycleState,
     MetricType,
+    InitiativeStatus,
     ScoreMode,
-    TaskStatus,
     UserRole,
 )
 from src.serialization_helpers import _enum_value
@@ -32,7 +32,7 @@ import json
 import math
 
 
-_NODE_TYPES = {"GOAL", "OBJECTIVE", "KEY_RESULT", "TASK"}
+_NODE_TYPES = {"GOAL", "OBJECTIVE", "KEY_RESULT", "INITIATIVE", "TASK"}
 
 
 def _normalize_node_type(raw: str) -> str:
@@ -175,12 +175,33 @@ def _normalize_updates(node_type: str, updates: dict) -> dict:
             field_name="state",
         )
 
-    if node_type == "TASK" and "status" in clean:
-        clean["status"] = _coerce_enum(
-            clean.get("status"),
-            TaskStatus,
-            field_name="status",
-        )
+    if node_type in {"TASK", "INITIATIVE"}:
+        # The time-based measure is effort_ratio. Accept the old "progress"
+        # spelling only at the compatibility boundary and never let it reach
+        # the ORM or a KR/objective/goal score.
+        if "progress" in clean:
+            legacy_effort = clean.pop("progress")
+            clean.setdefault("effort_ratio", legacy_effort)
+        if "effort_ratio" in clean and clean.get("effort_ratio") is not None:
+            try:
+                effort = int(clean["effort_ratio"])
+            except (TypeError, ValueError) as exc:
+                raise HTTPException(
+                    status_code=400,
+                    detail="Invalid value for 'effort_ratio'.",
+                ) from exc
+            if effort < 0:
+                raise HTTPException(
+                    status_code=400,
+                    detail="Invalid value for 'effort_ratio'.",
+                )
+            clean["effort_ratio"] = effort
+        if "status" in clean:
+            clean["status"] = _coerce_enum(
+                clean.get("status"),
+                InitiativeStatus,
+                field_name="status",
+            )
 
     return clean
 
@@ -193,12 +214,23 @@ def _getattr_or_get(node, field, default=None):
 
 
 def _node_view_from_obj(node_type: str, node) -> NodeMutationView:
+    normalized_type = _normalize_node_type(node_type)
+    progress = _getattr_or_get(node, "progress", None)
+    effort_ratio = _getattr_or_get(node, "effort_ratio", None)
+    if normalized_type in {"TASK", "INITIATIVE"}:
+        # Initiatives have no outcome progress. Mirror effort under the
+        # deprecated "progress" key for old callers.
+        if effort_ratio is None:
+            effort_ratio = progress
+        if progress is None:
+            progress = effort_ratio
     return NodeMutationView(
         id=int(_getattr_or_get(node, "id")),
-        node_type=_normalize_node_type(node_type),  # type: ignore[arg-type]
+        node_type=normalized_type,  # type: ignore[arg-type]
         title=str(_getattr_or_get(node, "title", "") or ""),
         description=_getattr_or_get(node, "description", None),
-        progress=_getattr_or_get(node, "progress", None),
+        progress=progress,
+        effort_ratio=effort_ratio,
         owner_id=_getattr_or_get(node, "owner_id", None),
         updated_at=_getattr_or_get(node, "updated_at", None),
     )

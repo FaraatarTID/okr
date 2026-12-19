@@ -66,7 +66,7 @@ describe("InspectorTaskWorkHistoryPanel", () => {
       />,
     );
 
-    expect(screen.getByText("No work logs found for this task.")).toBeInTheDocument();
+    expect(screen.getByText("No work logs found for this initiative.")).toBeInTheDocument();
 
     rerender(
       <InspectorTaskWorkHistoryPanel

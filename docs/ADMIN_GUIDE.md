@@ -112,9 +112,9 @@ Scoring model:
    - `Data Hygiene`
    - `Avg Confidence`
    - `At-Risk KRs`
-   - `Overdue Tasks`
-   - `At Risk Tasks`
-4. Review `At-Risk Key Results` and `Overdue Tasks` lists.
+   - `Overdue Initiatives`
+   - `At Risk Initiatives`
+4. Review `At-Risk Key Results` and `Overdue Initiatives` lists.
 5. Use Atlas scope + branch lens to identify exact correction points.
 6. Run `AI Progress Sync` only when analysis refresh is needed, preferably in preview first.
 7. In `Leadership Insights -> Strategy Pulse`, review burnout/gap signals and drive manager coaching or workload rebalance actions.
@@ -136,8 +136,8 @@ Setup prerequisites (admin):
 
 Weekly monitoring procedure (dummy manager):
 
-1. Baseline (start of week): open `Leadership Insights -> Execution`, filter to the manager's team, record `Data Hygiene`, `Avg Confidence`, `At-Risk KRs`, `Overdue Tasks`, `At Risk Tasks`.
-2. Mid-week control: review `At-Risk Key Results` and `Overdue Tasks`; open affected nodes in Atlas (`Branch` lens) and correct ownership, deadlines, or KR metric fields where required.
+1. Baseline (start of week): open `Leadership Insights -> Execution`, filter to the manager's team, record `Data Hygiene`, `Avg Confidence`, `At-Risk KRs`, `Overdue Initiatives`, `At Risk Initiatives`.
+2. Mid-week control: review `At-Risk Key Results` and `Overdue Initiatives`; open affected nodes in Atlas (`Branch` lens) and correct ownership, deadlines, or KR metric fields where required.
 3. Check-In governance (end of week): verify every direct report completes `Weekly Check-In` (Step 2 KR check-ins + Step 3 weekly plan). Treat `RetroBox` as review-only evidence, not an update flow.
 4. Strategic risk pass: open `Strategy Pulse`, review burnout + ghost-goal gaps, then generate AI forecast and mitigation actions.
 5. Coaching and escalation: convert high-risk items into explicit team actions (owner + due date + expected metric effect); escalate systemic blockers to admin.
@@ -185,9 +185,9 @@ Admin enforcement model:
 
 Audit signals to review:
 - BAU contamination rate:
-  - `BAU-classified tasks linked to KRs / total KR-linked tasks`
+  - `BAU-classified initiatives linked to KRs / total KR-linked initiatives`
 - Strategic change ratio:
-  - `KR tasks with explicit hypothesis / total KR tasks`
+  - `KR initiatives with explicit hypothesis / total KR initiatives`
 - BAU release cycle time:
   - time from candidate flag to manager decision
 - External tracking completeness:
@@ -212,7 +212,7 @@ Policy reference:
 2. Correct assignee/schedule fields.
 3. If parent linkage is wrong, move/recreate under correct KR using Atlas actions.
 
-### C) Team risk spike (many overdue/at-risk tasks)
+### C) Team risk spike (many overdue/at-risk initiatives)
 
 1. Use dashboard lists to isolate owners and areas.
 2. Use branch lens in Atlas to focus one objective tree at a time.
@@ -250,7 +250,7 @@ Timing note:
 | ---------------------------------------- | --------------- | --------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------ | --------------------------- | ----------------------------------------------------------- |
 | Admin Panel                              | Admin           | Manage users, reset passwords, perform admin controls.                                                                      | Onboarding/offboarding and incident response windows.  | Ad hoc.                     | Access hygiene and operational continuity.                  |
 | Manage Cycles                            | Admin           | Create/activate/deactivate cycles, confirm each owner's active period, and verify Goal `cycle_id` assignments.              | Pre-quarter setup and quarter close transition.        | Quarterly (or when needed). | Correct cycle boundaries and active scope.                  |
-| Strategic Dashboard                      | Admin / Manager | Review KPI cards, at-risk KR list, overdue tasks, team distribution.                                                        | Weekly governance review; mid-week on risk spikes.     | Weekly + event-driven.      | Ranked intervention plan.                                   |
+| Strategic Dashboard                      | Admin / Manager | Review KPI cards, at-risk KR list, overdue initiatives, team distribution.                                                        | Weekly governance review; mid-week on risk spikes.     | Weekly + event-driven.      | Ranked intervention plan.                                   |
 | Strategy Pulse (Leadership Insights tab) | Admin / Manager | Review burnout risk, strategy gaps, predictive outlook, and achievement portfolio artifacts to guide intervention/coaching. | After reviewing Strategic Dashboard execution metrics. | Weekly + on risk spikes.    | Proactive capacity decisions and leadership coaching plan.  |
 | Team Filter (Dashboard)                  | Admin / Manager | Isolate members/teams to identify root-cause patterns.                                                                      | During dashboard review.                               | Every review session.       | Targeted coaching and accountability.                       |
 | Atlas Inspector (Data Correction)        | Admin / Manager | Correct KR metrics, lifecycle states, assignments, and deadlines.                                                           | Right after anomaly detection.                         | Ad hoc (often weekly).      | Clean, defensible operational data.                         |

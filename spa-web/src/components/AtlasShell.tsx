@@ -133,6 +133,8 @@ const TYPE_TAG: Record<AtlasIndexNode["type"], string> = {
   GOAL: "G",
   OBJECTIVE: "O",
   KEY_RESULT: "KR",
+  INITIATIVE: "I",
+  // Deprecated compatibility tag.
   TASK: "T",
 };
 
@@ -549,7 +551,10 @@ export default function AtlasShell() {
     if (!atlasRuntime) {
       return [];
     }
-    return allScopeRefs.filter((ref) => atlasRuntime.index[ref]?.type === "TASK");
+    return allScopeRefs.filter((ref) => {
+      const type = atlasRuntime.index[ref]?.type;
+      return type === "INITIATIVE" || type === "TASK";
+    });
   }, [allScopeRefs, atlasRuntime]);
 
   const timelineRows = useMemo<TimelineRow[]>(() => {
@@ -579,9 +584,9 @@ export default function AtlasShell() {
             : "Unassigned";
         return {
           id: taskId,
-          title: String(task.title || `Task #${taskId}`),
+          title: String(task.title || `Initiative #${taskId}`),
           status,
-          progress: clampProgress(task.progress),
+          progress: clampProgress(task.effort_ratio ?? task.progress),
           assigneeName,
           keyResultTitle: String(task.key_result?.title || ""),
           objectiveTitle: String(task.key_result?.objective?.title || ""),
@@ -972,7 +977,7 @@ export default function AtlasShell() {
       if (lens === "health") {
         let score = 0;
         const progressPenalty = Math.max(0, 100 - Math.max(0, Math.min(100, meta.progress)));
-        if (meta.type === "TASK") {
+        if (meta.type === "INITIATIVE" || meta.type === "TASK") {
           const task = meta.node as AtlasTaskSnapshot;
           const status = normalizeTaskStatus(task.status);
           if (status === "BLOCKED") {
@@ -1222,13 +1227,16 @@ export default function AtlasShell() {
       return null;
     }
     const meta = atlasRuntime.index[focusTaskRef];
-    if (!meta || meta.type !== "TASK") {
+    if (!meta || (meta.type !== "INITIATIVE" && meta.type !== "TASK")) {
       return null;
     }
     return meta;
   }, [atlasRuntime, focusTaskRef]);
   const focusTaskStartedAt = useMemo(() => {
-    if (!focusTaskMeta || focusTaskMeta.type !== "TASK") {
+    if (
+      !focusTaskMeta ||
+      (focusTaskMeta.type !== "INITIATIVE" && focusTaskMeta.type !== "TASK")
+    ) {
       return "";
     }
     const task = focusTaskMeta.node as AtlasTaskSnapshot;
@@ -1345,13 +1353,13 @@ export default function AtlasShell() {
             }}
           >
             <p className="kicker" style={{ margin: 0 }}>
-              Task Timer
+              Initiative Timer
             </p>
             <label
               htmlFor="focus-task-ref"
               style={{ fontSize: "0.78rem", color: "var(--ink-soft)", display: "block", marginTop: "0.3rem" }}
             >
-              Active Task
+              Active Initiative
             </label>
             <select
               id="focus-task-ref"
@@ -1375,7 +1383,7 @@ export default function AtlasShell() {
             </select>
 
             <p style={{ margin: "0.28rem 0 0.2rem", fontSize: "0.82rem", color: "var(--ink-soft)" }}>
-              Target: {focusTaskMeta ? `${focusTaskMeta.title} (#${focusTaskMeta.id})` : "No task selected"}
+              Target: {focusTaskMeta ? `${focusTaskMeta.title} (#${focusTaskMeta.id})` : "No initiative selected"}
             </p>
             {focusTaskMeta ? (
               <p style={{ margin: "0 0 0.3rem", fontSize: "0.8rem", color: "var(--ink-soft)" }}>
@@ -1419,7 +1427,7 @@ export default function AtlasShell() {
               disabled={aiSuggestPending || !user || taskRefs.length === 0}
               style={{ width: "100%", marginTop: "0.36rem" }}
             >
-              {aiSuggestPending ? "Suggesting..." : "Suggest Next Task"}
+              {aiSuggestPending ? "Suggesting..." : "Suggest Next Initiative"}
             </button>
             {aiSuggestion ? (
               <p style={{ margin: "0.34rem 0 0", fontSize: "0.8rem", color: "var(--ink-soft)" }}>
@@ -1510,7 +1518,7 @@ export default function AtlasShell() {
                     ? "objective"
                     : parentMeta.type === "OBJECTIVE"
                       ? "key_result"
-                      : "task",
+                      : "initiative",
               }));
             }
             setCreateModalParentRef(parentRef);
@@ -1637,7 +1645,7 @@ export default function AtlasShell() {
                   <span className="report-progress-fill" style={{ width: `${dashboardCompletionPct}%` }} />
                 </div>
                 <span>
-                  {timelineStatusCounts.done}/{timelineRows.length || 0} cycle tasks done
+                  {timelineStatusCounts.done}/{timelineRows.length || 0} cycle initiatives done
                 </span>
               </article>
               <article className="report-metric-card">
@@ -1661,11 +1669,11 @@ export default function AtlasShell() {
                   <strong>
                     {rollup.goals}G / {rollup.objectives}O / {rollup.keyResults}KR
                   </strong>
-                  <span>{rollup.tasks} tasks in hierarchy</span>
+                  <span>{rollup.initiatives} initiatives in hierarchy</span>
                 </article>
               ) : null}
               <article className="report-metric-card">
-                <p className="kicker" style={{ margin: 0 }}>Task Throughput</p>
+                <p className="kicker" style={{ margin: 0 }}>Initiative Throughput</p>
                 <strong>{timelineTasks.length}</strong>
                 <span>{timelineLogs.length} work sessions in last 30 days</span>
               </article>
@@ -1715,9 +1723,9 @@ export default function AtlasShell() {
                     </span>
                   </article>
                   <article className="report-list-row compact">
-                    <strong>Done Tasks</strong>
+                    <strong>Done Initiatives</strong>
                     <span>
-                      {dashboardTrendDeltas.recentDone} vs {dashboardTrendDeltas.previousDone} tasks
+                      {dashboardTrendDeltas.recentDone} vs {dashboardTrendDeltas.previousDone} initiatives
                     </span>
                     <span
                       className={`delta-pill ${
@@ -1728,7 +1736,7 @@ export default function AtlasShell() {
                             : "neutral"
                       }`}
                     >
-                      {formatSignedDelta(dashboardTrendDeltas.doneDelta)} tasks
+                      {formatSignedDelta(dashboardTrendDeltas.doneDelta)} initiatives
                     </span>
                   </article>
                 </div>
@@ -2064,7 +2072,7 @@ export default function AtlasShell() {
               ))}
             </dl>
 
-            {selectedMeta.type === "TASK" ? (
+            {selectedMeta.type === "INITIATIVE" || selectedMeta.type === "TASK" ? (
               <InspectorTaskWorkHistoryPanel
                 inspectTaskWorkLogsPending={inspectTaskWorkLogsPending}
                 inspectTaskWorkLogsError={inspectTaskWorkLogsError}
@@ -2144,7 +2152,9 @@ export default function AtlasShell() {
                 createDraft.createType === "goal" ||
                 (createDraft.createType === "objective" && createModalContext.goalId) ||
                 (createDraft.createType === "key_result" && createModalContext.objectiveId) ||
-                (createDraft.createType === "task" && createModalContext.keyResultId),
+                ((createDraft.createType === "initiative" ||
+                  createDraft.createType === "task") &&
+                  createModalContext.keyResultId),
               )}
               createTypeLocked={true}
               createTypeLabel={createTypeLabel}
@@ -2172,7 +2182,7 @@ export default function AtlasShell() {
               <div>
                 <p className="kicker" style={{ margin: 0 }}>Focus Timer</p>
                 <h3 style={{ margin: "0.12rem 0 0" }}>
-                  {focusTaskMeta ? focusTaskMeta.title : "Active task"}
+                  {focusTaskMeta ? focusTaskMeta.title : "Active initiative"}
                 </h3>
               </div>
               <button

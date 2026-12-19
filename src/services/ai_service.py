@@ -388,10 +388,10 @@ def _analyze_node_inner(
             "current": getattr(node, "current_value", 0.0),
             "progress": getattr(node, "progress", 0),
         }
-    elif node_type_upper == "TASK":
+    elif node_type_upper in {"TASK", "INITIATIVE"}:
         deadline_val = getattr(node, "deadline", None)
         current_snapshot["metrics"] = {
-            "progress": getattr(node, "progress", 0),
+            "effort_ratio": getattr(node, "effort_ratio", 0),
             "deadline": str(deadline_val.date()) if deadline_val else "none",
             "total_time_spent": getattr(node, "total_time_spent", 0),
         }
@@ -402,23 +402,33 @@ def _analyze_node_inner(
         c_type = child.__tablename__.upper()
         c_title = _sanitize_for_prompt(child.title)
         c_desc = _sanitize_for_prompt(child.description or "")
-        # Only include progress for KRs and Tasks (meaningful measured values)
-        c_progress = child.progress or 0
-        c_status = "DONE" if c_progress == 100 else "IN PROGRESS"
-        if c_type not in ("KEY_RESULT", "TASK"):
+        # Only include outcome progress for KRs. Initiatives contribute an
+        # effort signal (time vs estimate), never outcome progress.
+        if c_type in {"TASK", "INITIATIVE"}:
+            c_progress = getattr(child, "effort_ratio", 0) or 0
+            c_status = (
+                "DONE"
+                if getattr(child, "status", None)
+                and str(getattr(child.status, "value", child.status)) == "done"
+                else "IN PROGRESS"
+            )
+            child_metric_key = "effort_ratio"
+        else:
+            c_progress = getattr(child, "progress", 0) or 0
             c_status = "PLANNED" if c_progress == 0 else "IN PROGRESS"
+            child_metric_key = "progress"
 
         # Total time spent on this child
         c_time = getattr(child, "total_time_spent", 0)
 
         # Add to snapshot
         current_snapshot["scope"].append(
-            {"type": c_type, "title": c_title, "progress": c_progress}
+            {"type": c_type, "title": c_title, child_metric_key: c_progress}
         )
 
-        # Get recent work history if it's a Task
+        # Get recent work history if it's an initiative
         work_summ_text = ""
-        if c_type == "TASK":
+        if c_type in {"TASK", "INITIATIVE"}:
             summaries = _fetch_recent_worklog_summaries(child.id)
             if summaries:
                 work_summ_text = "\n  Recent Work: " + "; ".join(summaries)
@@ -584,7 +594,7 @@ def _analyze_node_inner(
     3. EFFECTIVENESS (Quality of Strategy):
        - Are the defined children the *right* things to do?
 
-    CRITICAL: Your proposed_tasks MUST be specific, actionable, OKR-aligned work items.
+    CRITICAL: Your proposed initiatives MUST be specific, actionable, OKR-aligned work items.
     Each proposed task must include:
     - What exactly to do (not vague advice like "improve quality")
     - Who should own it (role or responsibility)
@@ -593,7 +603,7 @@ def _analyze_node_inner(
 
     Bad examples (too vague): "define the KPIs precisely", "run a baseline inspection"
     Good examples (specific): "Set baseline KPI value to X and target to Y by [date], assigned to [role]", "Conduct root-cause analysis on blockers identified in sprint review by [date]"
-    Write proposed tasks in the same language as the node title, not in English.
+    Write proposed initiatives in the same language as the node title, not in English.
 
     REQUIRED OUTPUT (JSON only):
     {{
@@ -619,6 +629,7 @@ def _analyze_node_inner(
     if "error" in data:
         return {"error": data.get("error")}
 
+    proposed = data.get("proposed_initiatives", data.get("proposed_tasks", []))
     return {
         "deadline_state": data.get("deadline_state", ""),
         "efficiency_score": data.get("efficiency_score", 0),
@@ -627,7 +638,9 @@ def _analyze_node_inner(
         "deadline_warnings": data.get("deadline_warnings", []),
         "gap_analysis": data.get("gap_analysis", ""),
         "quality_assessment": data.get("quality_assessment", ""),
-        "proposed_tasks": data.get("proposed_tasks", []),
+        "proposed_initiatives": proposed,
+        # Deprecated compatibility alias.
+        "proposed_tasks": proposed,
         "summary": data.get("summary", ""),
         "analyzed_at": utc_now().isoformat(),
     }

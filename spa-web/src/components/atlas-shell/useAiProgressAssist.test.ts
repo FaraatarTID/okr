@@ -155,6 +155,6 @@ describe("useAiProgressAssist", () => {
 
     expect(onTaskSuggested).toHaveBeenCalledWith("task_10");
     expect(result.current.aiSuggestion?.taskRef).toBe("task_10");
-    expect(result.current.aiSyncMessage).toContain("Suggested next task");
+    expect(result.current.aiSyncMessage).toContain("Suggested next initiative");
   });
 });

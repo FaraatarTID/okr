@@ -28,6 +28,7 @@ export type TimelineTaskRead = {
   title?: string | null;
   description?: string | null;
   progress?: number | null;
+  effort_ratio?: number | null;
   status?: string | null;
   start_date?: string | null;
   deadline?: string | null;
@@ -270,10 +271,10 @@ export default function useAtlasModeData({
             parsedCycleId
               ? readBackendQuery({
                   actor_username: activeUser.username,
-                  kind: "tasks.by_cycle",
+                  kind: "initiatives.by_cycle",
                   params: { cycle_id: parsedCycleId, limit: 500, offset: 0 },
                 })
-              : Promise.resolve({ tasks: [] }),
+              : Promise.resolve({ initiatives: [], tasks: [] }),
             readBackendQuery({
               actor_username: activeUser.username,
               kind: "work_logs.by_range",
@@ -284,7 +285,9 @@ export default function useAtlasModeData({
               },
             }),
           ]);
-          const nextTasks = tasksPayload.tasks || [];
+          const nextTasks = tasksPayload.initiatives?.length
+            ? tasksPayload.initiatives
+            : tasksPayload.tasks || [];
           const nextLogs = logsPayload.work_logs || [];
           setTimelineTasks((previous) => keepIfSame(previous, nextTasks));
           setTimelineLogs((previous) => keepIfSame(previous, nextLogs));

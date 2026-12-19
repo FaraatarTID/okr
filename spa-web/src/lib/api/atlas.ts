@@ -59,18 +59,52 @@ export async function readAtlasSnapshot(input: {
           title: keyResult.title || "",
           description: keyResult.description || "",
           progress: keyResult.progress || 0,
-          tasks: (keyResult.tasks || []).map((task) => ({
-            ...task,
-            title: task.title || "",
-            description: task.description || "",
-            progress: task.progress || 0,
-            status: task.status || "",
-            total_time_spent: task.total_time_spent || 0,
-            estimated_minutes: task.estimated_minutes || 0,
-            deadline: task.deadline ?? null,
-            timer_started_at: task.timer_started_at ?? null,
-            assignee_id: task.assignee_id ?? null,
-          })),
+          // Canonical field is initiatives; accept legacy tasks payloads.
+          initiatives: (
+            keyResult.initiatives ||
+            keyResult.tasks ||
+            []
+          ).map((initiative) => {
+            const effortRatio = Number(
+              initiative.effort_ratio ?? initiative.progress ?? 0,
+            );
+            return {
+              ...initiative,
+              title: initiative.title || "",
+              description: initiative.description || "",
+              // Compatibility mirror: UI reads effort_ratio in canonical paths.
+              effort_ratio: effortRatio,
+              progress: effortRatio,
+              status: initiative.status || "",
+              total_time_spent: initiative.total_time_spent || 0,
+              estimated_minutes: initiative.estimated_minutes || 0,
+              deadline: initiative.deadline ?? null,
+              timer_started_at: initiative.timer_started_at ?? null,
+              assignee_id: initiative.assignee_id ?? null,
+            };
+          }),
+          tasks: (
+            keyResult.initiatives ||
+            keyResult.tasks ||
+            []
+          ).map((initiative) => {
+            const effortRatio = Number(
+              initiative.effort_ratio ?? initiative.progress ?? 0,
+            );
+            return {
+              ...initiative,
+              title: initiative.title || "",
+              description: initiative.description || "",
+              effort_ratio: effortRatio,
+              progress: effortRatio,
+              status: initiative.status || "",
+              total_time_spent: initiative.total_time_spent || 0,
+              estimated_minutes: initiative.estimated_minutes || 0,
+              deadline: initiative.deadline ?? null,
+              timer_started_at: initiative.timer_started_at ?? null,
+              assignee_id: initiative.assignee_id ?? null,
+            };
+          }),
         })),
       })),
     })),
@@ -82,16 +116,23 @@ export async function readAtlasSnapshot(input: {
 
 export async function startTaskTimer(input: {
   actor_username: string;
-  task_id: number;
+  initiative_id?: number;
+  task_id?: number;
   user_id?: string;
 }): Promise<TimerStartResponse> {
+  const initiativeId = input.initiative_id ?? input.task_id;
+  if (!initiativeId) {
+    throw new Error("Timer start requires initiative_id.");
+  }
   const payload = await backendJsonRequest({
     operation: "api_start_timer_v1_timer_start_post",
     path: "/v1/timer/start",
     actor: input.actor_username,
-    label: "Timer start",
+    label: "Initiative timer start",
     body: {
-      task_id: input.task_id,
+      initiative_id: initiativeId,
+      // Compatibility mirror for older BFF/backend deployments.
+      task_id: initiativeId,
       user_id: input.user_id || input.actor_username,
     },
   });
@@ -103,17 +144,24 @@ export async function startTaskTimer(input: {
 
 export async function stopTaskTimer(input: {
   actor_username: string;
-  task_id: number;
+  initiative_id?: number;
+  task_id?: number;
   summary?: string;
   user_id?: string;
 }): Promise<TimerStopResponse> {
+  const initiativeId = input.initiative_id ?? input.task_id;
+  if (!initiativeId) {
+    throw new Error("Timer stop requires initiative_id.");
+  }
   const payload = await backendJsonRequest({
     operation: "api_stop_timer_v1_timer_stop_post",
     path: "/v1/timer/stop",
     actor: input.actor_username,
-    label: "Timer stop",
+    label: "Initiative timer stop",
     body: {
-      task_id: input.task_id,
+      initiative_id: initiativeId,
+      // Compatibility mirror for older BFF/backend deployments.
+      task_id: initiativeId,
       summary: input.summary || "",
       user_id: input.user_id || input.actor_username,
     },
@@ -197,20 +245,26 @@ export async function createNodeMutation(input: {
       },
     });
   }
-  return backendJsonRequest({
-    operation: "api_create_task_v1_nodes_task_post",
-    path: "/v1/nodes/task",
-    actor: input.actor_username,
-    label: "Task create",
-    body: {
-      actor_username: input.actor_username,
-      key_result_id: requiredPositiveInteger(input.payload, "key_result_id"),
-      title,
-      description,
-      estimated_minutes: requiredNumber(input.payload, "estimated_minutes"),
-      deadline: optionalText(input.payload, "deadline"),
-    },
-  });
+  if (input.create_type === "initiative" || input.create_type === "task") {
+    const legacy = input.create_type === "task";
+    return backendJsonRequest({
+      operation: legacy
+        ? "api_create_task_v1_nodes_task_post"
+        : "api_create_initiative_v1_nodes_initiative_post",
+      path: legacy ? "/v1/nodes/task" : "/v1/nodes/initiative",
+      actor: input.actor_username,
+      label: "Initiative create",
+      body: {
+        actor_username: input.actor_username,
+        key_result_id: requiredPositiveInteger(input.payload, "key_result_id"),
+        title,
+        description,
+        estimated_minutes: requiredNumber(input.payload, "estimated_minutes"),
+        deadline: optionalText(input.payload, "deadline"),
+      },
+    });
+  }
+  throw new Error(`Unsupported node create type: ${String(input.create_type)}`);
 }
 
 function requiredText(payload: Record<string, unknown>, field: string): string {

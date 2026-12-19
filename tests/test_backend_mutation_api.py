@@ -87,6 +87,11 @@ _ROUTER_CONTRACTS = {
         NodeMutationView,
         "backend_app.routers.node_mutation_routes",
     ),
+    ("POST", "/v1/nodes/initiative"): (
+        201,
+        NodeMutationView,
+        "backend_app.routers.node_mutation_routes",
+    ),
     ("PATCH", "/v1/nodes/{node_type}/{node_id}"): (
         200,
         NodeMutationView,
@@ -545,6 +550,18 @@ def test_create_task_endpoint_rejects_mismatched_header_and_payload_actor(monkey
             },
             "TASK",
         ),
+        (
+            "/v1/nodes/initiative",
+            "create_initiative",
+            {
+                "key_result_id": 3201,
+                "title": "Initiative from test",
+                "description": "created via api",
+                "estimated_minutes": 45,
+                "actor_username": "alice",
+            },
+            "INITIATIVE",
+        ),
     ],
 )
 def test_create_node_endpoints_reject_mismatched_header_and_payload_actor(
@@ -569,6 +586,7 @@ def test_create_node_endpoints_reject_mismatched_header_and_payload_actor(
         ("/v1/nodes/objective/88", "update_objective", "OBJECTIVE"),
         ("/v1/nodes/key_result/88", "update_key_result", "KEY_RESULT"),
         ("/v1/nodes/task/88", "update_task", "TASK"),
+        ("/v1/nodes/initiative/88", "update_initiative", "INITIATIVE"),
     ],
 )
 def test_update_node_endpoints_reject_mismatched_header_and_payload_actor_for_all_types(
@@ -596,6 +614,7 @@ def test_update_node_endpoints_reject_mismatched_header_and_payload_actor_for_al
         ("/v1/nodes/objective/91", "delete_objective", "OBJECTIVE"),
         ("/v1/nodes/key_result/91", "delete_key_result", "KEY_RESULT"),
         ("/v1/nodes/task/91", "delete_task", "TASK"),
+        ("/v1/nodes/initiative/91", "delete_initiative", "INITIATIVE"),
     ],
 )
 def test_delete_node_endpoints_succeed_for_all_types(
@@ -2625,6 +2644,36 @@ def test_create_task_idempotency_replays(monkeypatch):
     resp2 = client.post("/v1/nodes/task", headers=headers, json=payload)
     assert resp2.status_code == 201
     assert resp2.json()["id"] == first_id
+    assert call_count["n"] == 1
+
+
+def test_create_initiative_canonical_route_returns_effort_ratio(monkeypatch):
+    client, backend_main = _make_client(monkeypatch)
+    call_count = {"n": 0}
+
+    def _fake_create(**kwargs):
+        call_count["n"] += 1
+        return SimpleNamespace(
+            id=600 + call_count["n"],
+            title=str(kwargs.get("title") or ""),
+            description="",
+            effort_ratio=125,
+            owner_id=11,
+            updated_at=None,
+        )
+
+    monkeypatch.setattr(backend_main, "create_initiative", _fake_create)
+
+    headers = {"X-OKR-Actor": "alice", "X-OKR-Idempotency-Key": "idem-initiative-1"}
+    payload = {"key_result_id": 1, "title": "Initiative A", "estimated_minutes": 30}
+
+    response = client.post("/v1/nodes/initiative", headers=headers, json=payload)
+    assert response.status_code == 201, response.text
+    body = response.json()
+    assert body["node_type"] == "INITIATIVE"
+    assert body["effort_ratio"] == 125
+    # Deprecated compatibility mirror never claims outcome movement.
+    assert body["progress"] == 125
     assert call_count["n"] == 1
 
 

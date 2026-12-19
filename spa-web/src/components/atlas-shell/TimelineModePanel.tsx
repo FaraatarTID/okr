@@ -74,7 +74,7 @@ export default function TimelineModePanel({
   return (
     <div className="timeline-workspace">
       <div className="timeline-summary" aria-label="Timeline summary">
-        <span>Tasks in cycle: {timelineRows.length}</span>
+        <span>Initiatives in cycle: {timelineRows.length}</span>
         <span>Visible: {timelineRowsFiltered.length}</span>
         <span>Done: {timelineStatusCounts.done}</span>
         <span>In progress: {timelineStatusCounts.inProgress}</span>
@@ -85,7 +85,7 @@ export default function TimelineModePanel({
           className="input"
           value={timelineQuery}
           onChange={(event) => onTimelineQueryChange(event.target.value)}
-          placeholder="Filter timeline by task, owner, objective, goal, or status"
+          placeholder="Filter timeline by initiative, owner, objective, goal, or status"
         />
         <select
           className="input"
@@ -159,7 +159,7 @@ export default function TimelineModePanel({
             })}
             {!timelineRowsFiltered.length ? (
               <p style={{ margin: "0.3rem 0 0", color: "var(--ink-soft)" }}>
-                No tasks match current timeline filters.
+                No initiatives match current timeline filters.
               </p>
             ) : null}
           </div>
@@ -167,8 +167,8 @@ export default function TimelineModePanel({
       ) : (
         <p style={{ margin: "0.45rem 0 0", color: "var(--ink-soft)" }}>
           {timelineQuery || timelineStatusFilter !== "all"
-            ? "No tasks match current timeline filters."
-            : "No tasks found for the current cycle."}
+            ? "No initiatives match current timeline filters."
+            : "No initiatives found for the current cycle."}
         </p>
       )}
 
@@ -184,7 +184,7 @@ export default function TimelineModePanel({
         {timelineLogs.length ? (
           timelineLogs.slice(0, 40).map((log) => (
             <div key={log.id} className="timeline-worklog-row">
-              <strong>{String(log.task?.title || `Task #${log.task_id || "-"}`)}</strong>
+              <strong>{String(log.task?.title || `Initiative #${log.task_id || "-"}`)}</strong>
               <div style={{ fontSize: "0.78rem", color: "var(--ink-soft)" }}>
                 {formatOptionalDate(log.start_time)} • {Math.round(Number(log.duration_minutes || 0))} min
               </div>

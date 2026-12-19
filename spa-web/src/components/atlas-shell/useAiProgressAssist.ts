@@ -172,7 +172,10 @@ export default function useAiProgressAssist({
     const candidates = snapshotRefs
       .map((ref) => {
         const taskMeta = snapshotIndex[ref];
-        if (!taskMeta || taskMeta.type !== "TASK") {
+        if (
+          !taskMeta ||
+          (taskMeta.type !== "INITIATIVE" && taskMeta.type !== "TASK")
+        ) {
           return null;
         }
         const parentKr = taskMeta.parent ? snapshotIndex[taskMeta.parent] : null;
@@ -203,7 +206,7 @@ export default function useAiProgressAssist({
       .slice(0, 40);
 
     if (!candidates.length) {
-      setAiSyncError("No task candidates available in current Atlas scope.");
+      setAiSyncError("No initiative candidates available in current Atlas scope.");
       setAiSuggestion(null);
       return;
     }
@@ -241,10 +244,12 @@ export default function useAiProgressAssist({
         pickedRef = candidates[0].task_ref;
       }
       if (pickedRef && !snapshotRefs.includes(pickedRef) && !snapshotIndex[pickedRef]) {
-        const stripped = pickedRef.replace(/^(task|Task)\s*/i, "").trim();
+        const stripped = pickedRef.replace(/^(task|initiative)\s*/i, "").trim();
         const numericId = Number.parseInt(stripped, 10);
         if (Number.isFinite(numericId) && numericId > 0) {
-          const normalized = `task_${numericId}`;
+          const canonicalRef = `initiative_${numericId}`;
+          const legacyRef = `task_${numericId}`;
+          const normalized = snapshotRefs.includes(canonicalRef) ? canonicalRef : legacyRef;
           if (snapshotRefs.includes(normalized)) {
             pickedRef = normalized;
           }
@@ -275,7 +280,7 @@ export default function useAiProgressAssist({
         reason,
         confidence,
       });
-      setAiSyncMessage(`Suggested next task: ${snapshotIndex[pickedRef]?.title || pickedRef}`);
+      setAiSyncMessage(`Suggested next initiative: ${snapshotIndex[pickedRef]?.title || pickedRef}`);
     } catch (error) {
       if (error instanceof DOMException && error.name === "AbortError") return;
       setAiSyncError(String(error instanceof Error ? error.message : error));

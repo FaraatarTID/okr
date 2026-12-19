@@ -252,6 +252,11 @@ def update_task_from_crud(
     kwargs=None,
 ):
     kwargs = dict(kwargs or {})
+    # Compatibility window: legacy clients sent the time-based measure as
+    # "progress". Store it as effort_ratio; initiative effort never feeds
+    # outcome progress.
+    if "progress" in kwargs and "effort_ratio" not in kwargs:
+        kwargs["effort_ratio"] = kwargs.pop("progress")
     remote_updates = dict(kwargs)
     if title is not None:
         remote_updates["title"] = title
@@ -287,7 +292,7 @@ def update_task_from_crud(
         if status is not None:
             if not validate_task_transition(task.status, status):
                 raise ValueError(
-                    f"Invalid task status transition: {task.status.value} -> {status.value}"
+                    f"Invalid initiative status transition: {task.status.value} -> {status.value}"
                 )
             task.status = status
         if estimated_minutes is not None:
@@ -301,8 +306,8 @@ def update_task_from_crud(
             if hasattr(task, key):
                 setattr(task, key, value)
 
-        if status == crud_module.TaskStatus.DONE and "progress" not in kwargs:
-            task.progress = 100
+        # Status is execution state. Completing an initiative describes work
+        # done; it must not synthesize outcome progress or an effort number.
 
         task.updated_at = crud_module.utc_now_naive()
         if actor_username:

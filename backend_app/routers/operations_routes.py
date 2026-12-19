@@ -33,8 +33,18 @@ def register_operations_routes(router: APIRouter, main: Any) -> None:
             header_actor=x_okr_actor,
             payload_actor=payload.user_id,
         )
+        initiative_id = (
+            payload.initiative_id
+            if payload.initiative_id is not None
+            else payload.task_id
+        )
+        if initiative_id is None:
+            raise HTTPException(
+                status_code=400,
+                detail="initiative_id is required.",
+            )
         try:
-            work_log = main.start_timer(payload.task_id, actor)
+            work_log = main.start_timer(initiative_id, actor)
         except PermissionError as exc:
             raise HTTPException(status_code=403, detail=str(exc)) from exc
         except ValueError as exc:
@@ -43,9 +53,17 @@ def register_operations_routes(router: APIRouter, main: Any) -> None:
                 detail=str(exc),
             ) from exc
 
+        work_log_id = getattr(work_log, "id", None)
+        resolved_initiative_id = (
+            getattr(work_log, "initiative_id", None)
+            if getattr(work_log, "initiative_id", None) is not None
+            else getattr(work_log, "task_id", initiative_id)
+        )
         return {
-            "work_log_id": work_log.id,
-            "task_id": work_log.task_id,
+            "work_log_id": work_log_id,
+            "initiative_id": resolved_initiative_id,
+            # Deprecated compatibility mirror.
+            "task_id": resolved_initiative_id,
             "start_time": work_log.start_time,
         }
 
@@ -62,9 +80,19 @@ def register_operations_routes(router: APIRouter, main: Any) -> None:
             header_actor=x_okr_actor,
             payload_actor=payload.user_id,
         )
+        initiative_id = (
+            payload.initiative_id
+            if payload.initiative_id is not None
+            else payload.task_id
+        )
+        if initiative_id is None:
+            raise HTTPException(
+                status_code=400,
+                detail="initiative_id is required.",
+            )
         try:
             work_log = main.stop_timer(
-                payload.task_id, summary=payload.summary, user_id=actor
+                initiative_id, summary=payload.summary, user_id=actor
             )
         except PermissionError as exc:
             raise HTTPException(status_code=403, detail=str(exc)) from exc
@@ -76,15 +104,23 @@ def register_operations_routes(router: APIRouter, main: Any) -> None:
         if not work_log:
             return {
                 "work_log_id": None,
-                "task_id": int(payload.task_id),
+                "initiative_id": int(initiative_id),
+                "task_id": int(initiative_id),
                 "duration_minutes": 0,
                 "start_time": None,
                 "end_time": None,
                 "summary": payload.summary,
             }
+        resolved_initiative_id = (
+            getattr(work_log, "initiative_id", None)
+            if getattr(work_log, "initiative_id", None) is not None
+            else getattr(work_log, "task_id", initiative_id)
+        )
         return {
-            "work_log_id": work_log.id,
-            "task_id": work_log.task_id,
+            "work_log_id": getattr(work_log, "id", None),
+            "initiative_id": resolved_initiative_id,
+            # Deprecated compatibility mirror.
+            "task_id": resolved_initiative_id,
             "duration_minutes": work_log.duration_minutes,
             "start_time": work_log.start_time,
             "end_time": work_log.end_time,

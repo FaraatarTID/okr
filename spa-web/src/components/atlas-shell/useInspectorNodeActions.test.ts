@@ -303,6 +303,6 @@ describe("useInspectorNodeActions", () => {
     expect(setSelectedRef).toHaveBeenCalledWith("");
     expect(setFocusTaskRef).toHaveBeenCalledWith("");
     expect(loadSnapshotForUser).toHaveBeenCalledWith(baseUser);
-    expect(result.current.deleteMessage).toContain("Deleted Task #31.");
+    expect(result.current.deleteMessage).toContain("Deleted Initiative #31.");
   });
 });

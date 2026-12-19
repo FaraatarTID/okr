@@ -6,6 +6,7 @@ from typing import Any, Optional
 
 from fastapi import APIRouter, Depends, Header
 from backend_app.schemas import (
+    InitiativeCreateRequest,
     ObjectiveCreateRequest,
     GoalCreateRequest,
     KeyResultCreateRequest,
@@ -71,9 +72,27 @@ def register_node_mutation_routes(router: APIRouter, main: Any) -> None:
         )
 
     @router.post(
+        "/v1/nodes/initiative",
+        response_model=NodeMutationView,
+        status_code=main.status.HTTP_201_CREATED,
+        dependencies=[Depends(main.require_service_access)],
+    )
+    def api_create_initiative(
+        payload: InitiativeCreateRequest,
+        x_okr_actor: Optional[str] = Header(default=None),
+        x_okr_idempotency_key: Optional[str] = Header(default=None),
+    ) -> NodeMutationView:
+        return main.api_create_initiative(
+            payload=payload,
+            x_okr_actor=x_okr_actor,
+            x_okr_idempotency_key=x_okr_idempotency_key,
+        )
+
+    @router.post(
         "/v1/nodes/task",
         response_model=NodeMutationView,
         status_code=main.status.HTTP_201_CREATED,
+        deprecated=True,
         dependencies=[Depends(main.require_service_access)],
     )
     def api_create_task(

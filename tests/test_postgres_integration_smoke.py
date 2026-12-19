@@ -132,7 +132,7 @@ def test_postgres_rls_flags_for_security_hardened_tables(monkeypatch) -> None:
             "objective",
             "retrospective",
             "check_in",
-            "task",
+            "initiative",
             "work_log",
             "async_job",
             "team",

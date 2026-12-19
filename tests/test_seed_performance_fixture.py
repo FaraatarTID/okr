@@ -123,6 +123,7 @@ def test_seed_creates_minimal_labeled_graph_without_printing_password(
         "goal": 1,
         "objective": 1,
         "key_result": 1,
+        "initiative": 1,
         "task": 1,
     }
 
@@ -144,6 +145,7 @@ def test_seed_is_additive_on_rerun(tmp_path: Path) -> None:
         "goal": 1,
         "objective": 1,
         "key_result": 1,
+        "initiative": 1,
         "task": 1,
     }
     assert second["created"] == {
@@ -152,6 +154,7 @@ def test_seed_is_additive_on_rerun(tmp_path: Path) -> None:
         "goal": 0,
         "objective": 0,
         "key_result": 0,
+        "initiative": 0,
         "task": 0,
     }
     with Session(engine) as session:

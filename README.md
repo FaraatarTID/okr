@@ -16,7 +16,13 @@ designed to support managed enterprise environments.
 Suggested GitHub repository description: `Enterprise OKR strategy and
 execution platform with isolated deployment support.`
 
-`Atlas` means the main in-app workspace (Focus Task, Focus Map, and Inspector) after login.
+`Atlas` means the main in-app workspace (Focus Initiative, Focus Map, and Inspector) after login.
+
+An **Initiative** is deliberate change work attached to a Key Result. Each
+initiative carries an effort measure, `effort_ratio` (time spent versus
+estimate); it may exceed 100. Effort and initiative status are execution
+signals only: they never feed KR, Objective, or Goal outcome scores. Outcome
+progress comes exclusively from measured KR metric values and check-ins.
 
 ## Where to go next
 
@@ -29,13 +35,13 @@ execution platform with isolated deployment support.`
 
 1. This app is for strategic OKR work only.
 2. BAU execution stays in your existing operational tools.
-3. A completed BAU task is never KR progress by itself.
+3. A completed BAU item or initiative is never KR progress by itself.
 4. KR progress must show measurable KPI movement.
 
 ## Non-Negotiable Rules
 
-1. Do not store BAU tasks inside this app.
-2. Do not use task count as KR progress evidence.
+1. Do not store BAU work inside this app.
+2. Do not use initiative count, status, or effort as KR progress evidence.
 3. Do not report KR progress without a measurable metric delta.
 4. Do track BAU in your existing operations system (ERP, ticketing, board, or notes).
 
@@ -75,7 +81,7 @@ What every reviewer should verify:
 1. Strategic lane and operational lane are separated in weekly governance outputs.
 2. Throughput/activity-only KRs are rewritten into true change KRs.
 3. BAU candidates are released or converted, not silently kept under strategic KRs.
-4. Risk and coaching decisions use outcome deltas, not task volume.
+4. Risk and coaching decisions use outcome deltas, not activity or initiative volume.
 
 Boundary policy reference: [docs/OKR_BAU_BOUNDARY_GUIDE.md](docs/OKR_BAU_BOUNDARY_GUIDE.md)
 
@@ -85,12 +91,12 @@ What this app is:
 - An OKR workspace for strategy, key results, check-ins, and measurable outcome tracking.
 
 What this app is not:
-- A BAU task manager.
+- A BAU work manager.
 - A BAU deadline tracker.
 - A replacement for ERP, ticketing, project board, or daily operations planning tools.
 
 Hard rule:
-- Do not enter BAU tasks as KR evidence in this app.
+- Do not enter BAU work as KR evidence in this app.
 - If BAU work is important, track it in operational systems and discuss it in weekly operations check-ins.
 
 ## OKR vs BAU Quick Test (30 Seconds)
@@ -135,7 +141,7 @@ Use this flow to understand the product in one short pass:
 1. Sign in and open Atlas.
 2. Pick your cycle (manager/admin) or continue in the manager-assigned cycle (member).
 3. Open one Objective/KR in Focus Map, then switch lens (`Focus`, `Health`, `Owner`) to review priorities.
-4. Start one Focus Task timer, set an estimated time, then stop it with a short summary. Task progress auto-computes from time spent vs estimate.
+4. Start one Initiative timer, set an estimated time, then stop it with a short summary. Initiative `effort_ratio` tracks time spent versus estimate (it may exceed 100) and never changes KR, Objective, or Goal outcome scores. Review views show effort beside KR outcome delta.
 5. Click "AI Analysis" below the Focus Map to auto-analyze all KRs and view results in their Inspector modals.
 
 ## Start Here
@@ -626,7 +632,7 @@ just dev-status
 
 `dev-reset` removes only the `okr-dev` containers and volumes, starts
 PostgreSQL, applies the current schema as an explicit one-off operation, seeds
-the synthetic administrator/team/cycle/goal/objective/key-result/task
+the synthetic administrator/team/cycle/goal/objective/key-result/initiative
 hierarchy, and then starts the API, worker, BFF, and web services. The local
 web URL is `http://127.0.0.1:3000`; API and BFF health URLs are
 `http://127.0.0.1:8100/healthz` and `http://127.0.0.1:3001/healthz`.

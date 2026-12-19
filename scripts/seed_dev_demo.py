@@ -25,16 +25,20 @@ from src.database import get_engine  # noqa: E402
 from src.models import (  # noqa: E402
     Cycle,
     Goal,
+    Initiative,
+    InitiativeStatus,
     KeyResult,
     LifecycleState,
     MetricType,
     Objective,
-    Task,
-    TaskStatus,
     Team,
     User,
     UserRole,
 )
+
+# Deprecated compatibility aliases used by older seeds/tests.
+Task = Initiative
+TaskStatus = InitiativeStatus
 
 
 DEMO_USERNAME = "admin"
@@ -45,7 +49,9 @@ DEMO_IDS = {
     "objective": "dev-demo-objective",
     "key_result_one": "dev-demo-key-result-one",
     "key_result_two": "dev-demo-key-result-two",
-    "task": "dev-demo-task",
+    "initiative": "dev-demo-initiative",
+    # Deprecated compatibility key for the same row.
+    "task": "dev-demo-initiative",
 }
 
 
@@ -96,6 +102,8 @@ def _new_counts() -> dict[str, int]:
         "goal": 0,
         "objective": 0,
         "key_result": 0,
+        "initiative": 0,
+        # Deprecated compatibility mirror.
         "task": 0,
     }
 
@@ -259,29 +267,32 @@ def seed_demo(
                 key_results.append(key_result)
 
             task = session.exec(
-                select(Task).where(Task.external_id == DEMO_IDS["task"])
+                select(Initiative).where(
+                    Initiative.external_id == DEMO_IDS["initiative"]
+                )
             ).first()
             if task is None:
-                task = Task(
-                    external_id=DEMO_IDS["task"],
+                task = Initiative(
+                    external_id=DEMO_IDS["initiative"],
                     title="Review the next planning checkpoint",
                     key_result_id=key_results[0].id,
                     owner_id=admin.id,
                     team_id=team.id,
                     assignee_id=admin.id,
-                    status=TaskStatus.TODO,
-                    progress=0,
+                    status=InitiativeStatus.TODO,
+                    effort_ratio=0,
                     estimated_minutes=45,
                     created_by=username,
                 )
                 session.add(task)
                 session.flush()
+                created["initiative"] = 1
                 created["task"] = 1
             elif (
                 task.key_result_id != key_results[0].id or task.assignee_id != admin.id
             ):
                 raise SeedConfigError(
-                    "The demo task has conflicting ownership or parent data."
+                    "The demo initiative has conflicting ownership or parent data."
                 )
 
             session.commit()
@@ -294,6 +305,8 @@ def seed_demo(
                     "goal": goal.id,
                     "objective": objective.id,
                     "key_results": [item.id for item in key_results],
+                    "initiative": task.id,
+                    # Deprecated compatibility mirror of initiative.
                     "task": task.id,
                 },
             }

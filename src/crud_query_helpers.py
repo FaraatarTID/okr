@@ -35,7 +35,7 @@ def get_node_from_crud(
                 .options(
                     crud_module.selectinload(crud_module.Goal.objectives)
                     .selectinload(crud_module.Objective.key_results)
-                    .selectinload(crud_module.KeyResult.tasks),
+                    .selectinload(crud_module.KeyResult.initiatives),
                     # Eager-load parent cycle for detached access after close.
                     crud_module.selectinload(crud_module.Goal.cycle),
                 )
@@ -48,7 +48,7 @@ def get_node_from_crud(
                 .options(
                     crud_module.selectinload(
                         crud_module.Objective.key_results
-                    ).selectinload(crud_module.KeyResult.tasks),
+                    ).selectinload(crud_module.KeyResult.initiatives),
                     # Eager-load parent chain for detached access after close.
                     crud_module.selectinload(crud_module.Objective.goal).selectinload(
                         crud_module.Goal.cycle
@@ -61,7 +61,7 @@ def get_node_from_crud(
                 crud_module.select(crud_module.KeyResult)
                 .where(crud_module.KeyResult.id == node_id)
                 .options(
-                    crud_module.selectinload(crud_module.KeyResult.tasks),
+                    crud_module.selectinload(crud_module.KeyResult.initiatives),
                     crud_module.selectinload(crud_module.KeyResult.check_ins),
                     # Eager-load the full parent chain so analysis code can
                     # traverse node.objective.goal.cycle after the session
@@ -72,13 +72,13 @@ def get_node_from_crud(
                 )
             )
             node = session.exec(statement).first()
-        elif nt == "TASK":
+        elif nt in {"TASK", "INITIATIVE"}:
             statement = (
-                crud_module.select(crud_module.Task)
-                .where(crud_module.Task.id == node_id)
+                crud_module.select(crud_module.Initiative)
+                .where(crud_module.Initiative.id == node_id)
                 .options(
-                    crud_module.selectinload(crud_module.Task.work_logs),
-                    crud_module.selectinload(crud_module.Task.key_result)
+                    crud_module.selectinload(crud_module.Initiative.work_logs),
+                    crud_module.selectinload(crud_module.Initiative.key_result)
                     .selectinload(crud_module.KeyResult.objective)
                     .selectinload(crud_module.Objective.goal),
                 )
@@ -156,8 +156,8 @@ def get_goal_tree_from_crud(*, crud_module, goal_id: int):
             .options(
                 crud_module.selectinload(crud_module.Goal.objectives)
                 .selectinload(crud_module.Objective.key_results)
-                .selectinload(crud_module.KeyResult.tasks)
-                .selectinload(crud_module.Task.work_logs)
+                .selectinload(crud_module.KeyResult.initiatives)
+                .selectinload(crud_module.Initiative.work_logs)
             )
         )
         return session.exec(statement).first()

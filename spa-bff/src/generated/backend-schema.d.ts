@@ -562,6 +562,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/nodes/initiative": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Api Create Initiative */
+        post: operations["api_create_initiative_v1_nodes_initiative_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/nodes/key_result": {
         parameters: {
             query?: never;
@@ -605,7 +622,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Api Create Task */
+        /**
+         * Api Create Task
+         * @deprecated
+         */
         post: operations["api_create_task_v1_nodes_task_post"];
         delete?: never;
         options?: never;
@@ -1012,7 +1032,7 @@ export interface components {
              * @default KEY_RESULT
              * @enum {string}
              */
-            node_type: "GOAL" | "OBJECTIVE" | "KEY_RESULT" | "TASK";
+            node_type: "GOAL" | "OBJECTIVE" | "KEY_RESULT" | "INITIATIVE" | "TASK";
         };
         /** AiAnalyzeNodeResponse */
         AiAnalyzeNodeResponse: {
@@ -1028,7 +1048,15 @@ export interface components {
             gap_analysis?: string | null;
             /** Overall Score */
             overall_score?: number | null;
-            /** Proposed Tasks */
+            /** Proposed Initiatives */
+            proposed_initiatives?: (string | {
+                [key: string]: unknown;
+            })[] | null;
+            /**
+             * Proposed Tasks
+             * @deprecated
+             * @description Deprecated alias for proposed_initiatives.
+             */
             proposed_tasks?: (string | {
                 [key: string]: unknown;
             })[] | null;
@@ -1165,6 +1193,60 @@ export interface components {
         } & {
             [key: string]: unknown;
         };
+        /**
+         * AtlasInitiativeSnapshotResponse
+         * @description Initiative effort and execution data inside an Atlas snapshot.
+         *
+         *     ``effort_ratio`` is time spent vs estimate (can exceed 100). ``progress`` is
+         *     a deprecated mirror for older clients and never means outcome movement.
+         */
+        AtlasInitiativeSnapshotResponse: {
+            /** Assignee Id */
+            assignee_id?: number | null;
+            /** Deadline */
+            deadline?: string | null;
+            /**
+             * Description
+             * @default
+             */
+            description: string;
+            /**
+             * Effort Ratio
+             * @default 0
+             */
+            effort_ratio: number;
+            /**
+             * Estimated Minutes
+             * @default 0
+             */
+            estimated_minutes: number;
+            /** Id */
+            id: number;
+            /**
+             * Progress
+             * @default 0
+             */
+            progress: number;
+            /**
+             * Status
+             * @default
+             */
+            status: string;
+            /** Timer Started At */
+            timer_started_at?: string | null;
+            /**
+             * Title
+             * @default
+             */
+            title: string;
+            /**
+             * Total Time Spent
+             * @default 0
+             */
+            total_time_spent: number;
+        } & {
+            [key: string]: unknown;
+        };
         /** AtlasKeyResultSnapshotResponse */
         AtlasKeyResultSnapshotResponse: {
             /** Ai Analysis */
@@ -1184,6 +1266,8 @@ export interface components {
             description: string;
             /** Id */
             id: number;
+            /** Initiatives */
+            initiatives?: components["schemas"]["AtlasInitiativeSnapshotResponse"][];
             /** Metric Type */
             metric_type?: string | null;
             /**
@@ -1195,7 +1279,11 @@ export interface components {
             start_value?: number | null;
             /** Target Value */
             target_value?: number | null;
-            /** Tasks */
+            /**
+             * Tasks
+             * @deprecated
+             * @description Deprecated alias for initiatives.
+             */
             tasks?: components["schemas"]["AtlasTaskSnapshotResponse"][];
             /**
              * Title
@@ -1260,7 +1348,10 @@ export interface components {
                 [key: string]: string;
             };
         };
-        /** AtlasTaskSnapshotResponse */
+        /**
+         * AtlasTaskSnapshotResponse
+         * @description Deprecated compatibility schema for initiative snapshot rows.
+         */
         AtlasTaskSnapshotResponse: {
             /** Assignee Id */
             assignee_id?: number | null;
@@ -1271,6 +1362,11 @@ export interface components {
              * @default
              */
             description: string;
+            /**
+             * Effort Ratio
+             * @default 0
+             */
+            effort_ratio: number;
             /**
              * Estimated Minutes
              * @default 0
@@ -1599,6 +1695,40 @@ export interface components {
             detail?: components["schemas"]["ValidationError"][];
         };
         /**
+         * InitiativeCreateRequest
+         * @description Create deliberate change work that serves one Key Result.
+         *
+         *     Initiatives may have estimates, ownership, a timer and work logs. They do
+         *     not carry outcome progress; effort is tracked separately.
+         */
+        InitiativeCreateRequest: {
+            /** Actor Username */
+            actor_username?: string | null;
+            /** Assignee Id */
+            assignee_id?: number | null;
+            /** Deadline */
+            deadline?: string | null;
+            /**
+             * Description
+             * @default
+             */
+            description: string;
+            /**
+             * Estimated Minutes
+             * @default 0
+             */
+            estimated_minutes: number;
+            /** Key Result Id */
+            key_result_id: number;
+            /** Start Date */
+            start_date?: string | null;
+            /**
+             * Title
+             * @default
+             */
+            title: string;
+        };
+        /**
          * InternalIdentityExchangeRequest
          * @description Verified claims relayed over the signed BFF hop.
          *
@@ -1807,22 +1937,28 @@ export interface components {
              * Node Type
              * @enum {string}
              */
-            node_type: "GOAL" | "OBJECTIVE" | "KEY_RESULT" | "TASK";
+            node_type: "GOAL" | "OBJECTIVE" | "KEY_RESULT" | "INITIATIVE" | "TASK";
         };
         /** NodeMutationView */
         NodeMutationView: {
             /** Description */
             description?: string | null;
+            /** Effort Ratio */
+            effort_ratio?: number | null;
             /** Id */
             id: number;
             /**
              * Node Type
              * @enum {string}
              */
-            node_type: "GOAL" | "OBJECTIVE" | "KEY_RESULT" | "TASK";
+            node_type: "GOAL" | "OBJECTIVE" | "KEY_RESULT" | "INITIATIVE" | "TASK";
             /** Owner Id */
             owner_id?: number | null;
-            /** Progress */
+            /**
+             * Progress
+             * @deprecated
+             * @description Deprecated alias for effort_ratio on initiatives.
+             */
             progress?: number | null;
             /** Title */
             title: string;
@@ -1950,6 +2086,50 @@ export interface components {
         } & {
             [key: string]: unknown;
         };
+        /**
+         * ReadQueryInitiativeView
+         * @description Initiative row returned by initiative read queries.
+         *
+         *     ``effort_ratio`` is a time-based effort measure, not outcome progress.
+         */
+        ReadQueryInitiativeView: {
+            /** Assignee Id */
+            assignee_id?: number | null;
+            /** Created At */
+            created_at?: string | null;
+            /** Deadline */
+            deadline?: string | null;
+            /** Description */
+            description?: string | null;
+            /** Effort Ratio */
+            effort_ratio?: number | null;
+            /** Estimated Minutes */
+            estimated_minutes?: number | null;
+            /** Id */
+            id: number;
+            /** Key Result */
+            key_result?: {
+                [key: string]: unknown;
+            } | null;
+            /** Key Result Id */
+            key_result_id?: number | null;
+            /**
+             * Progress
+             * @deprecated
+             * @description Deprecated alias for effort_ratio.
+             */
+            progress?: number | null;
+            /** Start Date */
+            start_date?: string | null;
+            /** Status */
+            status?: string | null;
+            /** Title */
+            title?: string | null;
+            /** Total Time Spent */
+            total_time_spent?: number | null;
+        } & {
+            [key: string]: unknown;
+        };
         /** ReadQueryKeyResultView */
         ReadQueryKeyResultView: {
             /** Current Value */
@@ -1998,11 +2178,17 @@ export interface components {
             cycles?: components["schemas"]["ReadQueryCycleView"][] | null;
             /** Experiments */
             experiments?: components["schemas"]["ReadQueryExperimentView"][] | null;
+            /** Initiatives */
+            initiatives?: components["schemas"]["ReadQueryInitiativeView"][] | null;
             /** Key Results */
             key_results?: components["schemas"]["ReadQueryKeyResultView"][] | null;
             /** Retros */
             retros?: components["schemas"]["ReadQueryRetroView"][] | null;
-            /** Tasks */
+            /**
+             * Tasks
+             * @deprecated
+             * @description Deprecated alias for initiatives.
+             */
             tasks?: components["schemas"]["ReadQueryTaskView"][] | null;
             /** Teams */
             teams?: components["schemas"]["ReadQueryTeamView"][] | null;
@@ -2033,7 +2219,10 @@ export interface components {
         } & {
             [key: string]: unknown;
         };
-        /** ReadQueryTaskView */
+        /**
+         * ReadQueryTaskView
+         * @description Deprecated compatibility schema for initiative read rows.
+         */
         ReadQueryTaskView: {
             /** Assignee Id */
             assignee_id?: number | null;
@@ -2043,6 +2232,8 @@ export interface components {
             deadline?: string | null;
             /** Description */
             description?: string | null;
+            /** Effort Ratio */
+            effort_ratio?: number | null;
             /** Estimated Minutes */
             estimated_minutes?: number | null;
             /** Id */
@@ -2051,7 +2242,13 @@ export interface components {
             key_result?: {
                 [key: string]: unknown;
             } | null;
-            /** Progress */
+            /** Key Result Id */
+            key_result_id?: number | null;
+            /**
+             * Progress
+             * @deprecated
+             * @description Deprecated alias for effort_ratio.
+             */
             progress?: number | null;
             /** Start Date */
             start_date?: string | null;
@@ -2059,6 +2256,8 @@ export interface components {
             status?: string | null;
             /** Title */
             title?: string | null;
+            /** Total Time Spent */
+            total_time_spent?: number | null;
         } & {
             [key: string]: unknown;
         };
@@ -2128,15 +2327,29 @@ export interface components {
             end_time?: string | null;
             /** Id */
             id: number;
+            /** Initiative */
+            initiative?: {
+                [key: string]: unknown;
+            } | null;
+            /** Initiative Id */
+            initiative_id?: number | null;
             /** Start Time */
             start_time?: string | null;
             /** Summary */
             summary?: string | null;
-            /** Task */
+            /**
+             * Task
+             * @deprecated
+             * @description Deprecated alias for initiative.
+             */
             task?: {
                 [key: string]: unknown;
             } | null;
-            /** Task Id */
+            /**
+             * Task Id
+             * @deprecated
+             * @description Deprecated alias for initiative_id.
+             */
             task_id?: number | null;
         } & {
             [key: string]: unknown;
@@ -2219,7 +2432,10 @@ export interface components {
              */
             detail: "PASSWORD_CHANGE_REQUIRED";
         };
-        /** TaskCreateRequest */
+        /**
+         * TaskCreateRequest
+         * @description Deprecated compatibility schema for ``/v1/nodes/task``.
+         */
         TaskCreateRequest: {
             /** Actor Username */
             actor_username?: string | null;
@@ -2283,31 +2499,58 @@ export interface components {
             /** Name */
             name?: string | null;
         };
-        /** TimerStartRequest */
+        /**
+         * TimerStartRequest
+         * @description Timer start request.
+         *
+         *     ``initiative_id`` is canonical. ``task_id`` remains accepted during the
+         *     Task -> Initiative compatibility window.
+         */
         TimerStartRequest: {
-            /** Task Id */
-            task_id: number;
+            /** Initiative Id */
+            initiative_id?: number | null;
+            /**
+             * Task Id
+             * @deprecated
+             * @description Deprecated alias for initiative_id.
+             */
+            task_id?: number | null;
             /** User Id */
             user_id?: string | null;
         };
         /** TimerStartResponse */
         TimerStartResponse: {
+            /** Initiative Id */
+            initiative_id?: number | null;
             /**
              * Start Time
              * Format: date-time
              */
             start_time: string;
-            /** Task Id */
-            task_id: number;
+            /**
+             * Task Id
+             * @deprecated
+             * @description Deprecated alias for initiative_id.
+             */
+            task_id?: number | null;
             /** Work Log Id */
             work_log_id: number;
         };
-        /** TimerStopRequest */
+        /**
+         * TimerStopRequest
+         * @description Timer stop request (canonical initiative_id, legacy task_id accepted).
+         */
         TimerStopRequest: {
+            /** Initiative Id */
+            initiative_id?: number | null;
             /** Summary */
             summary?: string | null;
-            /** Task Id */
-            task_id: number;
+            /**
+             * Task Id
+             * @deprecated
+             * @description Deprecated alias for initiative_id.
+             */
+            task_id?: number | null;
             /** User Id */
             user_id?: string | null;
         };
@@ -2317,12 +2560,18 @@ export interface components {
             duration_minutes: number;
             /** End Time */
             end_time?: string | null;
+            /** Initiative Id */
+            initiative_id?: number | null;
             /** Start Time */
             start_time?: string | null;
             /** Summary */
             summary?: string | null;
-            /** Task Id */
-            task_id: number;
+            /**
+             * Task Id
+             * @deprecated
+             * @description Deprecated alias for initiative_id.
+             */
+            task_id?: number | null;
             /** Work Log Id */
             work_log_id?: number | null;
         };
@@ -4091,6 +4340,58 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["GoalCreateRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NodeMutationView"];
+                };
+            };
+            /** @description The account has a pending password rotation: protected routes answer 403 with the code PASSWORD_CHANGE_REQUIRED until /v1/auth/change-password succeeds. /v1/auth/me stays readable so a client can discover the flag. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RotationRequiredError"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    api_create_initiative_v1_nodes_initiative_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-okr-actor"?: string | null;
+                "x-okr-idempotency-key"?: string | null;
+                "x-okr-role"?: string | null;
+                "x-okr-roles"?: string | null;
+                "x-okr-service-token"?: string | null;
+                "x-okr-signature"?: string | null;
+                "x-okr-timestamp"?: string | null;
+                "x-okr-nonce"?: string | null;
+                "x-okr-key-id"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["InitiativeCreateRequest"];
             };
         };
         responses: {

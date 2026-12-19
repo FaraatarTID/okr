@@ -108,6 +108,8 @@ export default function InspectorEditAnalysisPanel({
   inspectAnalysisError = "",
 }: InspectorEditAnalysisPanelProps) {
   const isKr = selectedNodeType === "KEY_RESULT";
+  const isInitiative =
+    selectedNodeType === "INITIATIVE" || selectedNodeType === "TASK";
   const showRunAnalysis = isKr && onRunAnalysis;
 
   return (
@@ -207,7 +209,31 @@ export default function InspectorEditAnalysisPanel({
           </>
         ) : null}
 
-        {selectedNodeType === "TASK" ? (
+        {isInitiative ? (
+          <div style={{ marginTop: "0.4rem" }}>
+            <label
+              htmlFor="inspect-effort-ratio"
+              style={{ display: "block", fontSize: "0.78rem", color: "var(--ink-soft)" }}
+            >
+              Effort ratio (time spent / estimate, may exceed 100)
+            </label>
+            <input
+              id="inspect-effort-ratio"
+              className="input"
+              value={inspectDraft.progress}
+              onChange={(event) =>
+                onInspectDraftChange({ progress: event.target.value })
+              }
+              style={{ marginTop: "0.2rem" }}
+            />
+            <p style={{ margin: "0.22rem 0 0", fontSize: "0.75rem", color: "var(--ink-soft)" }}>
+              Effort tracks execution time only. It never feeds KR, objective, or
+              goal outcome progress.
+            </p>
+          </div>
+        ) : null}
+
+        {isInitiative ? (
           <>
             <label
               htmlFor="inspect-deadline"

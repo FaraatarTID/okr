@@ -70,7 +70,7 @@ describe("TimelineModePanel", () => {
       />,
     );
 
-    expect(screen.getByText("Tasks in cycle: 1")).toBeInTheDocument();
+    expect(screen.getByText("Initiatives in cycle: 1")).toBeInTheDocument();
     expect(screen.getByText("Visible: 1")).toBeInTheDocument();
     expect(screen.getByText("Project Gantt")).toBeInTheDocument();
     expect(screen.getAllByText("Close auth boundary gap")).toHaveLength(2);
@@ -78,7 +78,7 @@ describe("TimelineModePanel", () => {
     expect(screen.getByText(/37 min/i)).toBeInTheDocument();
 
     const queryInput = screen.getByPlaceholderText(
-      "Filter timeline by task, owner, objective, goal, or status",
+      "Filter timeline by initiative, owner, objective, goal, or status",
     );
     fireEvent.change(queryInput, { target: { value: "risk" } });
     expect(onTimelineQueryChange).toHaveBeenCalledWith("risk");
@@ -109,7 +109,7 @@ describe("TimelineModePanel", () => {
       />,
     );
 
-    expect(screen.getByText("No tasks found for the current cycle.")).toBeInTheDocument();
+    expect(screen.getByText("No initiatives found for the current cycle.")).toBeInTheDocument();
     expect(screen.getByText("No recent work logs for current actor.")).toBeInTheDocument();
 
     rerender(
@@ -130,7 +130,7 @@ describe("TimelineModePanel", () => {
       />,
     );
 
-    expect(screen.getByText("No tasks match current timeline filters.")).toBeInTheDocument();
+    expect(screen.getByText("No initiatives match current timeline filters.")).toBeInTheDocument();
   });
 
   it("shows filtered-empty message inside gantt when no rows match", () => {
@@ -152,6 +152,6 @@ describe("TimelineModePanel", () => {
       />,
     );
 
-    expect(screen.getByText("No tasks match current timeline filters.")).toBeInTheDocument();
+    expect(screen.getByText("No initiatives match current timeline filters.")).toBeInTheDocument();
   });
 });

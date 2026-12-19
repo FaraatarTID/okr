@@ -50,25 +50,51 @@ class InternalIdentityExchangeRequest(BaseModel):
 
 
 class TimerStartRequest(BaseModel):
-    task_id: int = Field(..., gt=0)
+    """Timer start request.
+
+    ``initiative_id`` is canonical. ``task_id`` remains accepted during the
+    Task -> Initiative compatibility window.
+    """
+
+    initiative_id: Optional[int] = Field(default=None, gt=0)
+    task_id: Optional[int] = Field(
+        default=None,
+        gt=0,
+        deprecated=True,
+        description="Deprecated alias for initiative_id.",
+    )
     user_id: Optional[str] = None
 
 
 class TimerStopRequest(BaseModel):
-    task_id: int = Field(..., gt=0)
+    """Timer stop request (canonical initiative_id, legacy task_id accepted)."""
+
+    initiative_id: Optional[int] = Field(default=None, gt=0)
+    task_id: Optional[int] = Field(
+        default=None,
+        gt=0,
+        deprecated=True,
+        description="Deprecated alias for initiative_id.",
+    )
     summary: Optional[str] = Field(default=None, max_length=5000)
     user_id: Optional[str] = None
 
 
 class TimerStartResponse(BaseModel):
     work_log_id: int
-    task_id: int
+    initiative_id: Optional[int] = None
+    task_id: Optional[int] = Field(
+        default=None, deprecated=True, description="Deprecated alias for initiative_id."
+    )
     start_time: datetime
 
 
 class TimerStopResponse(BaseModel):
     work_log_id: Optional[int] = None
-    task_id: int
+    initiative_id: Optional[int] = None
+    task_id: Optional[int] = Field(
+        default=None, deprecated=True, description="Deprecated alias for initiative_id."
+    )
     duration_minutes: int
     start_time: Optional[datetime] = None
     end_time: Optional[datetime] = None
@@ -105,7 +131,7 @@ class JobCancelResponse(BaseModel):
     cancel_requested: bool
 
 
-NodeType = Literal["GOAL", "OBJECTIVE", "KEY_RESULT", "TASK"]
+NodeType = Literal["GOAL", "OBJECTIVE", "KEY_RESULT", "INITIATIVE", "TASK"]
 
 
 class GoalCreateRequest(BaseModel):
@@ -136,7 +162,13 @@ class KeyResultCreateRequest(BaseModel):
     actor_username: Optional[str] = None
 
 
-class TaskCreateRequest(BaseModel):
+class InitiativeCreateRequest(BaseModel):
+    """Create deliberate change work that serves one Key Result.
+
+    Initiatives may have estimates, ownership, a timer and work logs. They do
+    not carry outcome progress; effort is tracked separately.
+    """
+
     key_result_id: int = Field(..., gt=0)
     title: str = Field(default="", max_length=500)
     description: str = Field(default="", max_length=5000)
@@ -145,6 +177,10 @@ class TaskCreateRequest(BaseModel):
     deadline: Optional[datetime] = None
     assignee_id: Optional[int] = Field(default=None, gt=0)
     actor_username: Optional[str] = None
+
+
+class TaskCreateRequest(InitiativeCreateRequest):
+    """Deprecated compatibility schema for ``/v1/nodes/task``."""
 
 
 class NodeUpdateRequest(BaseModel):
@@ -157,7 +193,19 @@ class NodeMutationView(BaseModel):
     node_type: NodeType
     title: str
     description: Optional[str] = None
-    progress: Optional[int] = None
+    """Deprecated compatibility mirror of effort_ratio for initiatives.
+
+    Outcome progress for goals/objectives/key results. For initiatives this
+    legacy field mirrors effort_ratio for compatibility; new clients should
+    read effort_ratio.
+    """
+
+    progress: Optional[int] = Field(
+        default=None,
+        deprecated=True,
+        description="Deprecated alias for effort_ratio on initiatives.",
+    )
+    effort_ratio: Optional[int] = None
     owner_id: Optional[int] = None
     updated_at: Optional[datetime] = None
 
@@ -371,20 +419,34 @@ class KeyResultUpdateRequest(BaseModel):
     final_reflection: Optional[str] = Field(default=None, max_length=5000)
 
 
-class TaskUpdateRequest(BaseModel):
-    """Typed validation schema for Task update payloads."""
+class InitiativeUpdateRequest(BaseModel):
+    """Typed validation schema for Initiative updates.
+
+    ``effort_ratio`` is time spent versus estimate and may exceed 100.
+    ``progress`` is accepted only as a deprecated alias for that effort field.
+    """
 
     model_config = ConfigDict(extra="forbid")
 
     title: Optional[str] = Field(default=None, min_length=1, max_length=500)
     description: Optional[str] = Field(default=None, max_length=5000)
-    progress: Optional[int] = Field(default=None, ge=0)
+    effort_ratio: Optional[int] = Field(default=None, ge=0)
+    progress: Optional[int] = Field(
+        default=None,
+        ge=0,
+        deprecated=True,
+        description="Deprecated alias for effort_ratio.",
+    )
     status: Optional[str] = Field(default=None, max_length=32)
     estimated_minutes: Optional[int] = Field(default=None, ge=0, le=100000)
     start_date: Optional[Union[datetime, int, str]] = None
     deadline: Optional[Union[datetime, int, str]] = None
     assignee_id: Optional[int] = Field(default=None, gt=0)
     is_expanded: Optional[bool] = None
+
+
+class TaskUpdateRequest(InitiativeUpdateRequest):
+    """Deprecated compatibility schema for Task node updates."""
 
 
 class ExperimentUpdateFields(BaseModel):
@@ -554,12 +616,19 @@ class LeadershipMetricsRequest(BaseModel):
     actor_username: Optional[str] = None
 
 
-class AtlasTaskSnapshotResponse(BaseModel):
+class AtlasInitiativeSnapshotResponse(BaseModel):
+    """Initiative effort and execution data inside an Atlas snapshot.
+
+    ``effort_ratio`` is time spent vs estimate (can exceed 100). ``progress`` is
+    a deprecated mirror for older clients and never means outcome movement.
+    """
+
     model_config = ConfigDict(extra="allow")
 
     id: int
     title: str = ""
     description: str = ""
+    effort_ratio: float = 0
     progress: float = 0
     deadline: Optional[datetime] = None
     timer_started_at: Optional[datetime] = None
@@ -567,6 +636,10 @@ class AtlasTaskSnapshotResponse(BaseModel):
     total_time_spent: int = 0
     estimated_minutes: int = 0
     assignee_id: Optional[int] = None
+
+
+class AtlasTaskSnapshotResponse(AtlasInitiativeSnapshotResponse):
+    """Deprecated compatibility schema for initiative snapshot rows."""
 
 
 class AtlasKeyResultSnapshotResponse(BaseModel):
@@ -586,7 +659,13 @@ class AtlasKeyResultSnapshotResponse(BaseModel):
     unit: Optional[str] = None
     ai_analysis: Optional[str] = None
     analysis_updated_at: Optional[datetime] = None
-    tasks: List[AtlasTaskSnapshotResponse] = Field(default_factory=list)
+    initiatives: List[AtlasInitiativeSnapshotResponse] = Field(default_factory=list)
+    # Deprecated compatibility mirror of initiatives for older clients.
+    tasks: List[AtlasTaskSnapshotResponse] = Field(
+        default_factory=list,
+        deprecated=True,
+        description="Deprecated alias for initiatives.",
+    )
 
 
 class AtlasObjectiveSnapshotResponse(BaseModel):
@@ -781,12 +860,18 @@ class ReadQueryWorkLogView(BaseModel):
     model_config = ConfigDict(extra="allow")
 
     id: int
-    task_id: Optional[int] = None
+    initiative_id: Optional[int] = None
+    task_id: Optional[int] = Field(
+        default=None, deprecated=True, description="Deprecated alias for initiative_id."
+    )
     duration_minutes: Optional[float] = None
     start_time: Optional[datetime] = None
     end_time: Optional[datetime] = None
     summary: Optional[str] = None
-    task: Optional[Dict[str, Any]] = None
+    initiative: Optional[Dict[str, Any]] = None
+    task: Optional[Dict[str, Any]] = Field(
+        default=None, deprecated=True, description="Deprecated alias for initiative."
+    )
 
 
 class ReadQueryRetroView(BaseModel):
@@ -820,20 +905,34 @@ class ReadQueryExperimentView(BaseModel):
     created_at: Optional[datetime] = None
 
 
-class ReadQueryTaskView(BaseModel):
+class ReadQueryInitiativeView(BaseModel):
+    """Initiative row returned by initiative read queries.
+
+    ``effort_ratio`` is a time-based effort measure, not outcome progress.
+    """
+
     model_config = ConfigDict(extra="allow")
 
     id: int
+    key_result_id: Optional[int] = None
     title: Optional[str] = None
     description: Optional[str] = None
-    progress: Optional[float] = None
+    effort_ratio: Optional[float] = None
+    progress: Optional[float] = Field(
+        default=None, deprecated=True, description="Deprecated alias for effort_ratio."
+    )
     status: Optional[str] = None
     start_date: Optional[datetime] = None
     deadline: Optional[datetime] = None
     created_at: Optional[datetime] = None
     assignee_id: Optional[int] = None
     estimated_minutes: Optional[float] = None
+    total_time_spent: Optional[float] = None
     key_result: Optional[Dict[str, Any]] = None
+
+
+class ReadQueryTaskView(ReadQueryInitiativeView):
+    """Deprecated compatibility schema for initiative read rows."""
 
 
 class ReadQueryCycleView(BaseModel):
@@ -883,7 +982,11 @@ class ReadQueryResponse(BaseModel):
     retros: Optional[List[ReadQueryRetroView]] = None
     work_logs: Optional[List[ReadQueryWorkLogView]] = None
     experiments: Optional[List[ReadQueryExperimentView]] = None
-    tasks: Optional[List[ReadQueryTaskView]] = None
+    initiatives: Optional[List[ReadQueryInitiativeView]] = None
+    # Deprecated compatibility mirror of initiatives.
+    tasks: Optional[List[ReadQueryTaskView]] = Field(
+        default=None, deprecated=True, description="Deprecated alias for initiatives."
+    )
     users: Optional[List[ReadQueryUserView]] = None
     teams: Optional[List[ReadQueryTeamView]] = None
     cycles: Optional[List[ReadQueryCycleView]] = None
@@ -917,7 +1020,13 @@ class AiAnalyzeNodeResponse(BaseModel):
     deadline_warnings: Optional[List[str]] = None
     gap_analysis: Optional[str] = None
     quality_assessment: Optional[str] = None
-    proposed_tasks: Optional[List[Union[str, Dict[str, Any]]]] = None
+    proposed_initiatives: Optional[List[Union[str, Dict[str, Any]]]] = None
+    # Deprecated compatibility name.
+    proposed_tasks: Optional[List[Union[str, Dict[str, Any]]]] = Field(
+        default=None,
+        deprecated=True,
+        description="Deprecated alias for proposed_initiatives.",
+    )
     summary: Optional[str] = None
     analyzed_at: Optional[str] = None
 

@@ -14,7 +14,7 @@ describe("shellMindmapUtils", () => {
     expect(normalizedMindmapType("unknown")).toBe("NODE");
     expect(inferChildType("GOAL")).toBe("OBJECTIVE");
     expect(inferChildType("OBJECTIVE")).toBe("KEY_RESULT");
-    expect(inferChildType("KEY_RESULT")).toBe("TASK");
+    expect(inferChildType("KEY_RESULT")).toBe("INITIATIVE");
     expect(inferChildType("NODE")).toBe("NODE");
   });
 
@@ -44,7 +44,7 @@ describe("shellMindmapUtils", () => {
     expect(tree?.type).toBe("GOAL");
     expect(tree?.children[0].type).toBe("OBJECTIVE");
     expect(tree?.children[0].children[0].type).toBe("KEY_RESULT");
-    expect(tree?.children[0].children[0].children[0].type).toBe("TASK");
+    expect(tree?.children[0].children[0].children[0].type).toBe("INITIATIVE");
     expect(tree?.children[0].children[0].children[0].title).toBe("Add server-side actor derivation");
   });
 

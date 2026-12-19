@@ -124,7 +124,7 @@ def test_the_real_models_declare_lowercase_role_and_status_labels():
     expected = expected_enum_labels(SQLModel.metadata)
 
     assert expected["userrole"] == {"admin", "manager", "member"}
-    assert expected["taskstatus"] == {"todo", "in_progress", "done", "blocked"}
+    assert expected["initiativestatus"] == {"todo", "in_progress", "done", "blocked"}
 
 
 @pytest.mark.integration

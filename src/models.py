@@ -1,7 +1,12 @@
 """
 SQLModel classes for the OKR hierarchical structure.
-Hierarchy: Cycle -> Goal -> Objective -> KeyResult -> Task
-Plus WorkLog for time tracking.
+Hierarchy: Cycle -> Goal -> Objective -> KeyResult -> Initiative
+Plus WorkLog for effort tracking (timer sessions and manual logs).
+
+An Initiative is change work attached to a Key Result. Its ``effort_ratio``
+records time spent against estimate; it is an effort signal, never outcome
+progress. Key Result, Objective, and Goal scores are computed from metric
+values only.
 """
 
 from __future__ import annotations
@@ -11,20 +16,27 @@ from enum import Enum
 from typing import Any, List, Optional
 from uuid import uuid4
 
+from pydantic import ConfigDict
 from sqlalchemy import CheckConstraint, Column, Enum as SAEnum, Index, event, text
+from sqlalchemy.ext.hybrid import hybrid_property
 from sqlalchemy.orm import relationship
 from sqlmodel import SQLModel, Field, Relationship
 
 from src.utils.time_utils import utc_now_naive
 
 
-class TaskStatus(str, Enum):
-    """Status options for tasks."""
+class InitiativeStatus(str, Enum):
+    """Execution status of an initiative (not outcome progress)."""
 
     TODO = "todo"
     IN_PROGRESS = "in_progress"
     DONE = "done"
     BLOCKED = "blocked"
+
+
+# Compatibility window: the legacy Python name remains importable while callers
+# migrate to InitiativeStatus. It is the same enum, not a second schema.
+TaskStatus = InitiativeStatus
 
 
 class UserRole(str, Enum):
@@ -495,13 +507,19 @@ class KeyResult(NodeBase, SQLModelTable, table=True):
     objective: Optional[Objective] = Relationship(
         sa_relationship=relationship(lambda: Objective, back_populates="key_results")
     )
-    tasks: List["Task"] = Relationship(
+    initiatives: List["Initiative"] = Relationship(
         sa_relationship=relationship(
-            lambda: Task,
+            lambda: Initiative,
             back_populates="key_result",
             cascade="all, delete-orphan",
         )
     )
+
+    # Deprecated compatibility attribute for pre-Initiative callers.
+    @property
+    def tasks(self) -> List["Initiative"]:
+        return self.initiatives
+
     check_ins: List["CheckIn"] = Relationship(
         sa_relationship=relationship(
             lambda: CheckIn,
@@ -511,34 +529,56 @@ class KeyResult(NodeBase, SQLModelTable, table=True):
     )
 
 
-class Task(NodeBase, SQLModelTable, table=True):
-    """Actionable task within a key result."""
+class Initiative(SQLModelTable, table=True):
+    """Change work attached to a Key Result.
 
-    __tablename__ = "task"
+    An initiative is the execution bet that serves a KR. ``effort_ratio`` is
+    time spent divided by estimate (percent, may exceed 100) and is an effort
+    signal, not progress. Outcome progress lives on KeyResult/Objective/Goal
+    and is computed from metric values only.
+    """
+
+    __tablename__ = "initiative"
     __table_args__ = (
-        CheckConstraint("progress >= 0", name="ck_task_progress_non_negative"),
         CheckConstraint(
-            "estimated_minutes >= 0", name="ck_task_estimated_minutes_non_negative"
+            "effort_ratio >= 0", name="ck_initiative_effort_ratio_non_negative"
         ),
         CheckConstraint(
-            "total_time_spent >= 0", name="ck_task_total_time_spent_non_negative"
+            "estimated_minutes >= 0",
+            name="ck_initiative_estimated_minutes_non_negative",
         ),
-        Index("ix_task_status_kr", "status", "key_result_id"),
-        Index("ix_task_timer_started_at", "timer_started_at"),
-        Index("ix_task_deadline_progress", "deadline", "progress"),
+        CheckConstraint(
+            "total_time_spent >= 0", name="ck_initiative_total_time_spent_non_negative"
+        ),
+        Index("ix_initiative_status_kr", "status", "key_result_id"),
+        Index("ix_initiative_timer_started_at", "timer_started_at"),
+        Index("ix_initiative_deadline_effort", "deadline", "effort_ratio"),
         {"extend_existing": True},
     )
 
     id: Optional[int] = Field(default=None, primary_key=True)
     key_result_id: int = Field(foreign_key="key_result.id", index=True)
 
-    # Task-specific fields
-    status: TaskStatus = Field(
-        default=TaskStatus.TODO,
+    # Shared node fields (kept explicit: an initiative has no outcome progress).
+    title: str = Field(index=True)
+    description: Optional[str] = None
+    created_at: datetime = Field(default_factory=utc_now_naive)
+    updated_at: Optional[datetime] = None
+    owner_id: Optional[int] = Field(default=None, foreign_key="user.id", index=True)
+    team_id: Optional[int] = Field(default=None, foreign_key="team.id", index=True)
+    created_by: Optional[str] = None
+    updated_by: Optional[str] = None
+    is_expanded: bool = Field(default=True)
+    external_id: Optional[str] = Field(default=None, index=True)
+    deadline: Optional[datetime] = Field(default=None, description="Due date/time")
+
+    # Initiative-specific fields
+    status: InitiativeStatus = Field(
+        default=InitiativeStatus.TODO,
         sa_column=Column(
             SAEnum(
-                TaskStatus,
-                name="taskstatus",
+                InitiativeStatus,
+                name="initiativestatus",
                 values_callable=_enum_values,
             ),
             nullable=False,
@@ -547,8 +587,9 @@ class Task(NodeBase, SQLModelTable, table=True):
     start_date: Optional[datetime] = None
     estimated_minutes: int = Field(default=0)
     total_time_spent: int = Field(default=0)  # Cached sum of work logs (minutes)
-    # progress is auto-computed: total_time_spent / estimated_minutes * 100
-    # Can exceed 100 when task takes longer than estimated.
+    # Effort signal, never outcome progress: total_time_spent / estimated_minutes
+    # * 100. It may exceed 100 when work takes longer than estimated.
+    effort_ratio: int = Field(default=0)
 
     # Active timer tracking
     timer_started_at: Optional[datetime] = None
@@ -556,27 +597,43 @@ class Task(NodeBase, SQLModelTable, table=True):
     # Assignment
     assignee_id: Optional[int] = Field(default=None, foreign_key="user.id")
 
+    def __init__(self, **data):
+        # Compatibility window: pre-Initiative callers passed the time-based
+        # measure as ``progress``. Map it to ``effort_ratio`` without creating
+        # a second, ambiguous progress field.
+        if "progress" in data and "effort_ratio" not in data:
+            data = dict(data)
+            data["effort_ratio"] = data.pop("progress")
+        super().__init__(**data)
+
     # Relationships
     key_result: Optional[KeyResult] = Relationship(
-        sa_relationship=relationship(lambda: KeyResult, back_populates="tasks")
+        sa_relationship=relationship(lambda: KeyResult, back_populates="initiatives")
     )
     assignee: Optional["User"] = Relationship(
         sa_relationship=relationship(
             lambda: User,
-            foreign_keys=lambda: [Task.assignee_id],
+            foreign_keys=lambda: [Initiative.assignee_id],
         )
     )
     work_logs: List["WorkLog"] = Relationship(
         sa_relationship=relationship(
             lambda: WorkLog,
-            back_populates="task",
+            back_populates="initiative",
             cascade="all, delete-orphan",
         )
     )
 
 
+# Compatibility window: the legacy Python class name remains importable. It is
+# the same mapped class/table, not a second model.
+Task = Initiative
+
+
 class WorkLog(SQLModelTable, table=True):
-    """Time log entry for a specific task."""
+    """Time log entry for a specific initiative."""
+
+    model_config = ConfigDict(ignored_types=(hybrid_property,))
 
     __tablename__ = "work_log"
     __table_args__ = (
@@ -584,29 +641,55 @@ class WorkLog(SQLModelTable, table=True):
             "duration_minutes >= 0", name="ck_work_log_duration_non_negative"
         ),
         Index(
-            "ux_work_log_task_open",
-            "task_id",
+            "ux_work_log_initiative_open",
+            "initiative_id",
             unique=True,
             sqlite_where=text("end_time IS NULL"),
             postgresql_where=text("end_time IS NULL"),
         ),
-        Index("ix_work_log_task_start", "task_id", "start_time"),
+        Index("ix_work_log_initiative_start", "initiative_id", "start_time"),
         Index("ix_work_log_start_time", "start_time"),
         {"extend_existing": True},
     )
 
     id: Optional[int] = Field(default=None, primary_key=True)
-    task_id: int = Field(foreign_key="task.id", index=True)
+    initiative_id: int = Field(foreign_key="initiative.id", index=True)
     start_time: datetime
     end_time: Optional[datetime] = None
     duration_minutes: float = Field(default=0.0)
     note: Optional[str] = None
     summary: Optional[str] = None  # Added for timer session summary
 
+    def __init__(self, **data):
+        # Compatibility window for callers that still construct logs with the
+        # legacy ``task_id`` keyword.
+        if "task_id" in data and "initiative_id" not in data:
+            data = dict(data)
+            data["initiative_id"] = data.pop("task_id")
+        super().__init__(**data)
+
+    @hybrid_property
+    def task_id(self):
+        """Deprecated alias for ``initiative_id`` (query-capable)."""
+        return self.initiative_id
+
+    @task_id.setter  # type: ignore[no-redef]
+    def task_id(self, value):
+        self.initiative_id = value
+
+    @task_id.expression  # type: ignore[no-redef]
+    def task_id(cls):
+        return cls.initiative_id
+
     # Relationships
-    task: Optional["Task"] = Relationship(
-        sa_relationship=relationship(lambda: Task, back_populates="work_logs")
+    initiative: Optional["Initiative"] = Relationship(
+        sa_relationship=relationship(lambda: Initiative, back_populates="work_logs")
     )
+
+    @property
+    def task(self):
+        """Deprecated alias for the owning initiative."""
+        return self.initiative
 
 
 class WeeklyPlan(SQLModelTable, table=True):
@@ -776,16 +859,20 @@ class DashboardGoal(SQLModel):
     objectives_count: int = 0
 
 
-class TaskWithTimer(SQLModel):
-    """Task info for timer display."""
+class InitiativeWithTimer(SQLModel):
+    """Initiative info for timer display."""
 
     id: int
     title: str
-    status: TaskStatus
+    status: InitiativeStatus
     timer_started_at: Optional[datetime]
     total_time_spent: int
     key_result_title: Optional[str] = None
     objective_title: Optional[str] = None
+
+
+# Compatibility window for the legacy response model name.
+TaskWithTimer = InitiativeWithTimer
 
 
 # ============================================================================

@@ -112,7 +112,7 @@ describe("RitualModePanel", () => {
     );
 
     expect(screen.getByText(/Review window:/i)).toBeInTheDocument();
-    expect(screen.getByText(/7-day focus:/i)).toBeInTheDocument();
+    expect(screen.getByText(/Effort logged:/i)).toBeInTheDocument();
 
     fireEvent.change(
       screen.getByPlaceholderText(

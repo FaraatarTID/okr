@@ -221,6 +221,10 @@ _MODEL_BINDING_NAMES = (
     "Goal",
     "Objective",
     "KeyResult",
+    "Initiative",
+    "InitiativeStatus",
+    "InitiativeWithTimer",
+    # Deprecated compatibility aliases.
     "Task",
     "WorkLog",
     "TaskStatus",

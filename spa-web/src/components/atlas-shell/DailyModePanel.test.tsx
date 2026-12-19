@@ -49,7 +49,7 @@ describe("DailyModePanel", () => {
     expect(screen.getByText(/Minutes tracked today/i)).toBeInTheDocument();
     expect(screen.getByText(/Finalized session checks/i)).toBeInTheDocument();
 
-    fireEvent.change(screen.getByPlaceholderText("Filter by task, summary, or time"), {
+    fireEvent.change(screen.getByPlaceholderText("Filter by initiative, summary, or time"), {
       target: { value: "auth" },
     });
     expect(onDailyLogQueryChange).toHaveBeenCalledWith("auth");
@@ -125,7 +125,7 @@ describe("DailyModePanel", () => {
     expect(screen.getByRole("button", { name: "Generating..." })).toBeDisabled();
     expect(screen.getByText("export failed")).toBeInTheDocument();
     expect(screen.getByText("ai failed")).toBeInTheDocument();
-    expect(screen.getByText("No tasks captured in today logs.")).toBeInTheDocument();
+    expect(screen.getByText("No initiative effort captured in today logs.")).toBeInTheDocument();
     expect(screen.getByText("No logs for today (or no logs match the current filter).")).toBeInTheDocument();
   });
 });

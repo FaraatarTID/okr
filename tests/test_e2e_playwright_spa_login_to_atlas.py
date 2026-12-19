@@ -1079,7 +1079,7 @@ def _run_timer_path(page) -> None:
 
     if option_count < 1:
         pytest.fail(
-            "Active Task selector has no option elements after login; cannot start timer."
+            "Active Initiative selector has no option elements after login; cannot start timer."
         )
     if not valid_task_indices:
         options_snapshot = []
@@ -1092,7 +1092,7 @@ def _run_timer_path(page) -> None:
         except Exception:
             options_snapshot = ["<unavailable>"]
         raise AssertionError(
-            "Active Task selector has no task values; cannot start timer. "
+            "Active Initiative selector has no initiative values; cannot start timer. "
             f"Options seen: {options_snapshot!r}"
         )
 
@@ -1303,7 +1303,7 @@ def _assert_mode_content(page, mode: str) -> None:
         "daily": page.get_by_role("heading", name="Time Distribution", exact=True),
         "ritual": page.get_by_role("button", name="2. Check-Ins", exact=True),
         "timeline": page.get_by_placeholder(
-            "Filter timeline by task, owner, objective, goal, or status"
+            "Filter timeline by initiative, owner, objective, goal, or status"
         ),
         "weekly": page.get_by_role("button", name="Export Weekly PDF", exact=True),
         "retrobox": page.get_by_role("button", name="Add retrospective", exact=True),

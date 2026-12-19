@@ -76,21 +76,21 @@ that read it take it in `register_*_routes(router, main)`. A scan that follows i
 which is why `getattr(backend_main, "name", None)` and `_resolve_backend_main().x` have to be resolved by name.
 
 <!-- measured:facade-cost:start -->
-**183 sites on 59 distinct names in 23 test files.** They target the `backend_main` alias, none is a `delattr`, and 85
+**184 sites on 60 distinct names in 23 test files.** They target the `backend_main` alias, none is a `delattr`, and 85
 are multi-line calls.
 
 | Module | Names read through the facade | Of those, patched by tests | Patch sites |
 |---|---|---|---|
 | `main_runtime_helpers.py` | 10 | 5 | 49 |
 | `main_workflow_handlers.py` | 12 | 3 | 8 |
-| `main_mutation_handlers.py` | 13 | 8 | 16 |
-| `read_query_helpers.py` (not in the first inventory) | 53 | 20 | 60 |
-| `routers/*` | 79 | 26 | 106 |
+| `main_mutation_handlers.py` | 16 | 9 | 17 |
+| `read_query_helpers.py` (not in the first inventory) | 54 | 20 | 60 |
+| `routers/*` | 80 | 26 | 106 |
 
-The columns overlap: one patch site can target a name that several modules read, so the rows sum to 239, not to the
-183 total.
+The columns overlap: one patch site can target a name that several modules read, so the rows sum to 240, not to the
+184 total.
 
-Of those 183 sites, 154 target a name one of these five modules reads; the other 29 patch names the facade owns
+Of those 184 sites, 155 target a name one of these five modules reads; the other 29 patch names the facade owns
 itself, chiefly `init_database` (23).
 
 The most patched names are `init_database` (23), `_resolve_actor_scope` (18), `get_session_context` (17) and

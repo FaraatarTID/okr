@@ -240,7 +240,7 @@ def test_stop_all_active_timers_blocks_while_another_transaction_holds_the_task(
 
     holder = _HeldRowLock(
         postgres_db,
-        "SELECT id FROM task WHERE id = :id FOR UPDATE",
+        "SELECT id FROM initiative WHERE id = :id FOR UPDATE",
         {"id": task.id},
     )
     assert holder.rows, (
@@ -249,7 +249,7 @@ def test_stop_all_active_timers_blocks_while_another_transaction_holds_the_task(
     # Competing timer work: the other transaction stops this timer and commits. What the
     # lock decides is whether the caller reads BEFORE or AFTER that commit.
     holder.execute(
-        "UPDATE task SET timer_started_at = NULL WHERE id = :id", {"id": task.id}
+        "UPDATE initiative SET timer_started_at = NULL WHERE id = :id", {"id": task.id}
     )
     try:
         with ThreadPoolExecutor(max_workers=1) as pool:

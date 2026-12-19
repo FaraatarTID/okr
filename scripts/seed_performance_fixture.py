@@ -30,14 +30,18 @@ from src.db_url import is_postgres_url
 from src.models import (
     Cycle,
     Goal,
+    Initiative,
+    InitiativeStatus,
     KeyResult,
     LifecycleState,
     Objective,
-    Task,
-    TaskStatus,
     User,
     UserRole,
 )
+
+# Deprecated compatibility aliases.
+Task = Initiative
+TaskStatus = InitiativeStatus
 
 
 FIXTURE_USERNAME = "perf-fixture-admin"
@@ -46,7 +50,9 @@ FIXTURE_IDS = {
     "goal": "perf-fixture-goal",
     "objective": "perf-fixture-objective",
     "key_result": "perf-fixture-key-result",
-    "task": "perf-fixture-task",
+    "initiative": "perf-fixture-initiative",
+    # Deprecated compatibility key for the same row.
+    "task": "perf-fixture-initiative",
 }
 
 
@@ -97,6 +103,7 @@ def _created_counts() -> dict[str, int]:
         "goal": 0,
         "objective": 0,
         "key_result": 0,
+        "initiative": 0,
         "task": 0,
     }
 
@@ -245,26 +252,29 @@ def seed_fixture(engine: Any, *, password: str) -> dict[str, Any]:
                 )
 
             task = session.exec(
-                select(Task).where(Task.external_id == FIXTURE_IDS["task"])
+                select(Initiative).where(
+                    Initiative.external_id == FIXTURE_IDS["initiative"]
+                )
             ).first()
             if task is None:
-                task = Task(
-                    external_id=FIXTURE_IDS["task"],
+                task = Initiative(
+                    external_id=FIXTURE_IDS["initiative"],
                     title="[PERF FIXTURE] Verify page-load path",
                     key_result_id=key_result.id,
                     owner_id=admin.id,
                     assignee_id=admin.id,
-                    status=TaskStatus.TODO,
-                    progress=0,
+                    status=InitiativeStatus.TODO,
+                    effort_ratio=0,
                     estimated_minutes=60,
                     created_by=FIXTURE_USERNAME,
                 )
                 session.add(task)
                 session.flush()
+                created["initiative"] = 1
                 created["task"] = 1
             elif task.key_result_id != key_result.id or task.assignee_id != admin.id:
                 raise SeedConfigError(
-                    "Existing performance fixture task has conflicting ownership."
+                    "Existing performance fixture initiative has conflicting ownership."
                 )
 
             result_ids = {
@@ -272,6 +282,8 @@ def seed_fixture(engine: Any, *, password: str) -> dict[str, Any]:
                 "goal": goal.id,
                 "objective": objective.id,
                 "key_result": key_result.id,
+                "initiative": task.id,
+                # Deprecated compatibility mirror of initiative.
                 "task": task.id,
             }
             session.commit()

@@ -199,6 +199,14 @@
       "methods": [
         "POST"
       ],
+      "pathPattern": "^/v1/nodes/initiative$",
+      "pathTemplate": "/v1/nodes/initiative"
+    },
+    {
+      "actorRequired": true,
+      "methods": [
+        "POST"
+      ],
       "pathPattern": "^/v1/nodes/key_result$",
       "pathTemplate": "/v1/nodes/key_result"
     },

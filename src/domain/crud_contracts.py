@@ -45,7 +45,7 @@ ALLOWED_KEY_RESULT_UPDATE_FIELDS = {
 }
 ALLOWED_TASK_UPDATE_KWARGS = {
     "description",
-    "progress",
+    "effort_ratio",
     "deadline",
     "assignee_id",
     "is_expanded",
@@ -85,6 +85,9 @@ MODEL_BINDING_NAMES = (
     "Goal",
     "Objective",
     "KeyResult",
+    "Initiative",
+    "InitiativeStatus",
+    "InitiativeWithTimer",
     "Task",
     "WorkLog",
     "TaskStatus",

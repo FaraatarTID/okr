@@ -3,7 +3,7 @@ import type { BackendSchemas } from "@/lib/api/backend-schema";
 export type TimerStartResponse = BackendSchemas["TimerStartResponse"];
 export type TimerStopResponse = BackendSchemas["TimerStopResponse"];
 
-export type NodeTypePath = "goal" | "objective" | "key_result" | "task";
+export type NodeTypePath = "goal" | "objective" | "key_result" | "initiative" | "task";
 
 export type NodeMutationResponse = BackendSchemas["NodeMutationView"];
 export type NodeDeleteResponse = BackendSchemas["NodeDeleteResponse"];

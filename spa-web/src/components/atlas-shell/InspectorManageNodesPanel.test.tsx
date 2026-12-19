@@ -5,7 +5,9 @@ import userEvent from "@testing-library/user-event";
 
 import InspectorManageNodesPanel from "@/components/atlas-shell/InspectorManageNodesPanel";
 
-function createTypeLabel(createType: "goal" | "objective" | "key_result" | "task"): string {
+function createTypeLabel(
+  createType: "goal" | "objective" | "key_result" | "initiative" | "task",
+): string {
   if (createType === "goal") {
     return "Goal";
   }
@@ -14,6 +16,9 @@ function createTypeLabel(createType: "goal" | "objective" | "key_result" | "task
   }
   if (createType === "key_result") {
     return "Key Result";
+  }
+  if (createType === "initiative") {
+    return "Initiative";
   }
   return "Task";
 }
