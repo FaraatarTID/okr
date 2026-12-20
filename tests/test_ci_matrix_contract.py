@@ -103,7 +103,10 @@ def test_release_workflows_use_supported_cosign_installer_line() -> None:
 def test_cosign_health_workflow_exercises_the_same_installer_contract() -> None:
     root = WORKFLOW.parents[1]
     workflow = (root / "workflows" / "cosign-health.yml").read_text(encoding="utf-8")
-    assert "schedule:" in workflow
+    # Manual-only by design: the scheduled run was background CI noise for a solo
+    # maintainer, so the workflow stays available as a dispatched health check.
+    assert "workflow_dispatch:" in workflow
+    assert "schedule:" not in workflow
     references = [
         reference
         for reference in action_pins.collect_references(root / "workflows")
@@ -113,9 +116,9 @@ def test_cosign_health_workflow_exercises_the_same_installer_contract() -> None:
     assert len(references) == 1
     assert references[0].hash_pinned
     assert references[0].version is not None
-    # The scheduled job is the only runner allowed to reach the network, so the
-    # online half of the pinning policy has to be wired there - and it has to
-    # stay paired with the cross-workflow check, or the two drift apart.
+    # The dispatched health job is the only runner allowed to reach the network,
+    # so the online half of the pinning policy has to be wired there - and it has
+    # to stay paired with the cross-workflow check, or the two drift apart.
     assert "zizmor .github/workflows/" in workflow
     assert "python3 scripts/verify_action_pin_consistency.py" in workflow
     # See the note in the release-workflow test: the input is not accepted by the

@@ -76,14 +76,16 @@ Record the results in the release bundle, including:
 
 ## Current repo status
 
-The repository-level evidence gate is already passing. Fresh validation output confirms:
+Point-in-time evidence captures are no longer committed to Git; they are written to
+`.artifacts/` and uploaded as workflow artifacts. Validate a live capture before promotion:
 
-- `uv run python -m scripts.validate_security_parity docs/evidence/security-parity.json`
-- `uv run python -m scripts.validate_failure_isolation docs/evidence/failure-isolation.json`
-- `uv run python -m scripts.validate_rollback_rehearsal docs/evidence/rollback-rehearsal.json`
+- `uv run python -m scripts.validate_security_parity .artifacts/security-parity.json`
+- `uv run python -m scripts.validate_failure_isolation .artifacts/failure-isolation.json`
+- `uv run python -m scripts.validate_rollback_rehearsal .artifacts/rollback-rehearsal.json`
 - `uv run python -m scripts.validate_topology_review docs/topology-review.json`
 
-All completed successfully with exit code 0.
+The `docs/templates/*.example.json` files remain the schema contracts and are intentionally
+`pending`; they are not release evidence.
 
 ## Capturing the security-parity evidence
 
@@ -108,7 +110,7 @@ uv run python -m scripts.security_parity_probe \
   --service-token-file /run/secrets/service-token \
   --signing-secret-file /run/secrets/signing-secret \
   --release-id <release> --operator <name> \
-  --write-evidence docs/evidence --artifact-dir security-<release> \
+  --write-evidence .artifacts --artifact-dir security-<release> \
   --summary-name security-parity-<release>.json
 ```
 

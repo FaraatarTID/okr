@@ -19,17 +19,14 @@ commands against a live environment.
 - Roll back through `ReleaseManager.rollback(environment_id, previous_artifact)`.
 - Every operation records the previous version, target version, operator, health
   result, rollback result, digest, and timestamp.
-- Local exercises use `scripts/deploy_saas_release.py` with descriptor files and
-  `tmp/saas-release-state.json`; they do not start, stop, or modify live services.
+- Local exercises previously used `scripts/deploy_saas_release.py` with descriptor
+  files and `tmp/saas-release-state.json`; that CLI and the fleet release state it
+  managed were retired on 2026-12-20 with the cross-customer fleet pruning.
+  See [SOLO_MAINTAINER_SIMPLIFICATION.md](architecture/SOLO_MAINTAINER_SIMPLIFICATION.md).
 - The adapter boundary is explicit: Compose receives pinned release image
   references through `OKR_RELEASE_BACKEND_IMAGE`, `OKR_RELEASE_BFF_IMAGE`, and
-  `OKR_RELEASE_WEB_IMAGE`, while the local release command only plans and records
-  promotion. It does not invoke Compose.
-- After registration, the read-only command
-  `python scripts/deploy_saas_release.py compose-env --environment-id ...
-  --artifact ... --provisioning-state-file ...` emits the exact three Compose
-  overrides. It requires the persisted provisioning and release state and does
-  not start or modify services.
+  `OKR_RELEASE_WEB_IMAGE`, while the active release chain is the GHCR build,
+  signature verification, and `promote-production.yml`.
 
 ## Release boundary
 
@@ -57,30 +54,14 @@ commands against a live environment.
 
 ## Multi-tenant migration orchestration
 
-Authoritative tenant inventory: provisioned environments in
-`tmp/saas-environments.json` (via `LocalDisposableEnvironmentProvider`) or the
-control-plane state. Each tenant carries an opaque `database_resource_id`; the
-orchestrator never stores credential-bearing URLs.
+The cross-customer fleet migration orchestration was retired on 2026-12-20.
+`scripts/migrate_tenant_databases.py`, the `just saas-migrate*` recipes, and
+`.github/workflows/saas-migrations.yml` no longer exist; the fleet rollout
+runbooks and control-plane bootstrap were removed at the same time. See
+[SOLO_MAINTAINER_SIMPLIFICATION.md](architecture/SOLO_MAINTAINER_SIMPLIFICATION.md).
 
-- Dry run (lists targets, modifies nothing):
-  `just saas-migrate-dry-run` or
-  `uv run python scripts/migrate_tenant_databases.py --provisioning-state-file tmp/saas-environments.json --dry-run`.
-- Full run: `just saas-migrate`. Options: `--tenant <id>` (repeatable filter),
-  `--timeout-seconds`, `--max-retries`, `--fail-fast`,
-  `--database-urls-file <json>`, `--output <report.json>`.
-- The operator-controlled GitHub Actions workflow
-  `.github/workflows/saas-migrations.yml` runs the same fan-out with
-  `SAAS_PROVISIONING_STATE_JSON` and `SAAS_DATABASE_URLS_JSON` secrets and
-  uploads the report as a workflow artifact. Run it as a release gate before
-  promotion; it fails when either input is missing or any tenant fails.
-- Per-tenant execution runs idempotent `alembic upgrade head` with the tenant
-  database URL injected via `OKR_DATABASE_URL`/`DATABASE_URL`; reruns are safe.
-- The JSON report records per tenant: environment id, database resource,
-  revision, duration seconds, attempts, error. Exit code is nonzero when any
-  required tenant fails; with `--fail-fast` the run stops at the first failure.
-- Failure policy: mark the release failed/incomplete, preserve the report and
-  failed-container logs, and do not promote. Rerun after fixing the tenant.
-- Rollback on migration failure follows the downgrade/backup-restore path above.
+The application database migration itself remains a single-release Alembic
+operation; use the release boundary and database rollback procedure above.
 
 ## Rehearsal record
 

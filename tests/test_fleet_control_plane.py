@@ -10,10 +10,6 @@ from src.saas.fleet_control_plane import (
 )
 from src.saas.manual_darkube import ManualDarkubeAdapter
 from src.saas.provider_adapter import ProviderAdapter
-from scripts.run_fleet_rollout import run_batch
-from scripts.provision_fleet_tenant import provision
-from scripts.create_fleet_rollout import create_rollout
-from src.saas.environment_contract import EnvironmentManifest
 
 
 def _plane(tmp_path):
@@ -76,54 +72,6 @@ def test_contract_release_requires_explicit_cleanup_approval():
     ).cleanup_approved
 
 
-def test_worker_halts_rollout_when_a_leased_database_url_is_missing(tmp_path):
-    plane = _plane(tmp_path)
-    rollout = plane.create_rollout(_release(), ["env-a"])
-    result = run_batch(plane, rollout, "worker-a", {}, max_concurrency=1)
-    assert result["state"] == "halted"
-
-
-def test_worker_halts_when_post_migration_health_check_fails(tmp_path, monkeypatch):
-    plane = _plane(tmp_path)
-    rollout = plane.create_rollout(_release(), ["env-a"])
-    monkeypatch.setattr(
-        "scripts.run_fleet_rollout._default_runner", lambda **_: ("head", None)
-    )
-    result = run_batch(
-        plane,
-        rollout,
-        "worker-a",
-        {"db:env-a": "sqlite:///ignored"},
-        max_concurrency=1,
-        health_check=lambda _: False,
-    )
-    assert result["state"] == "halted"
-
-
-def test_worker_retries_with_the_tenant_advisory_lock(tmp_path, monkeypatch):
-    plane = _plane(tmp_path)
-    rollout = plane.create_rollout(_release(), ["env-a"])
-    calls = []
-
-    def runner(**kwargs):
-        calls.append(kwargs["lock_id"])
-        return (None, "transient") if len(calls) == 1 else ("head", None)
-
-    monkeypatch.setattr("scripts.run_fleet_rollout._default_runner", runner)
-    result = run_batch(
-        plane,
-        rollout,
-        "worker-a",
-        {"db:env-a": "sqlite:///ignored"},
-        max_concurrency=1,
-        max_retries=1,
-        retry_backoff_seconds=0,
-        health_check=lambda _: True,
-    )
-    assert result["state"] == "complete"
-    assert calls == ["env-a", "env-a"]
-
-
 def test_manual_darkube_actions_are_signed_and_never_include_database_urls():
     action = (
         ManualDarkubeAdapter()
@@ -147,53 +95,6 @@ def test_manual_darkube_implements_the_provider_capability_boundary():
         "database": "darkube:db-a",
         "application": "darkube:app-a",
     }
-
-
-def test_provisioning_requires_health_evidence_before_ready_registration(tmp_path):
-    plane = SqlControlPlane(f"sqlite:///{tmp_path / 'provision.db'}")
-    plane.create_schema()
-    manifest = EnvironmentManifest(
-        environment_id="env-new",
-        customer_id="customer-new",
-        deployment_profile="single_tenant_saas",
-        application_version="v1",
-        database_resource_id="db:env-new",
-    )
-    with pytest.raises(ValueError, match="PASSED"):
-        provision(
-            manifest,
-            plane,
-            provider_resource_id="darkube:app-new",
-            incident_reference="CHG-1",
-            health_evidence={"status": "failed"},
-            actor="op",
-            signing_secret="secret",
-        )
-    assert (
-        provision(
-            manifest,
-            plane,
-            provider_resource_id="darkube:app-new",
-            incident_reference="CHG-1",
-            health_evidence={"status": "PASSED"},
-            actor="op",
-            signing_secret="secret",
-        )["state"]
-        == "ready"
-    )
-
-
-def test_rollout_creation_records_incident_evidence(tmp_path):
-    plane = _plane(tmp_path)
-    rollout_id = create_rollout(
-        plane,
-        _release(),
-        ["env-a"],
-        canary_count=1,
-        actor="operator-a",
-        incident_reference="CHG-99",
-    )
-    assert plane.status(rollout_id)["state"] == "canary"
 
 
 def test_paused_rollout_releases_no_work_and_can_resume(tmp_path):

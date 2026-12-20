@@ -95,10 +95,9 @@ Fleet control plane
   connection URL for SQL-backed tenant inventory and rollout status. It must
   never reference a customer database and is intentionally separate from
   `OKR_DATABASE_URL`.
-- The operator workflows use the equivalent protected
-  `SAAS_CONTROL_PLANE_URL` secret. Bootstrap that dedicated database with
-  `scripts/bootstrap_fleet_control_plane.py` before registering tenants; do not
-  apply the tenant application's Alembic chain to the control plane.
+- The cross-customer operator workflows and their bootstrap command were retired
+  on 2026-12-20; the control-plane schema must not be managed with the tenant
+  application's Alembic chain.
   - `OKR_ALLOW_SUPABASE_SUPERUSER` (default: `0`)
     - Only relevant when strict mode is enabled.
     - `1` permits `postgres*` usernames in DSN (not recommended for production).

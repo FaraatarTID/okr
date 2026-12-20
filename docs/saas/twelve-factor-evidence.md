@@ -59,7 +59,6 @@ python scripts/check_environment_config_parity.py
 python scripts/verify_migration_sequence.py
 # With sanitized provider evidence and its matching release manifest:
 python scripts/verify_environment_parity.py --manifest release-manifest.json --evidence darkube-deployment-evidence.json
-python scripts/verify_admin_process_contract.py
 ```
 
 ## Sanitized Darkube evidence contract

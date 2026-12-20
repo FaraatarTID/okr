@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Observe the six BFF-boundary security controls on a live stack and record them.
 
-The security-parity evidence (`docs/evidence/security-parity*.json`) is only worth
+The security-parity evidence (written under `.artifacts/`) is only worth
 anything if each `passed` comes from a request that was actually sent to a running
 release. This probe sends those requests and derives every status and every
 `observed` sentence from the responses. Nothing here is typed in by hand.

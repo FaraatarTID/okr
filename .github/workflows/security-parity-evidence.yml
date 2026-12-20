@@ -109,7 +109,7 @@ jobs:
           set -euo pipefail
           umask 077
           workdir="$RUNNER_TEMP/okr-parity"
-          mkdir -p "$workdir" evidence
+          mkdir -p "$workdir" .artifacts
 
           printf '%s' "$PASSWORD" > "$workdir/password"
           args=(
@@ -120,7 +120,7 @@ jobs:
             --operator "$GITHUB_ACTOR"
             --release-id "${RELEASE_INPUT:-$GITHUB_SHA}"
             --output "$workdir/security-parity.json"
-            --write-evidence evidence
+            --write-evidence .artifacts
             --artifact-dir "$ARTIFACT_DIR"
             --summary-name "security-parity.json"
           )
@@ -169,7 +169,7 @@ jobs:
             fi
             echo
           } >> "$GITHUB_STEP_SUMMARY"
-          if [ ! -f evidence/security-parity.json ]; then
+          if [ ! -f .artifacts/security-parity.json ]; then
             echo "No evidence was written." >> "$GITHUB_STEP_SUMMARY"
             exit 0
           fi
@@ -178,7 +178,7 @@ jobs:
           from pathlib import Path
 
           document = json.loads(
-              Path("evidence/security-parity.json").read_text(encoding="utf-8")
+              Path(".artifacts/security-parity.json").read_text(encoding="utf-8")
           )
           print("| Control | Status |")
           print("|---|---|")
@@ -215,7 +215,7 @@ jobs:
           from pathlib import Path
 
           document = json.loads(
-              Path("evidence/security-parity.json").read_text(encoding="utf-8")
+              Path(".artifacts/security-parity.json").read_text(encoding="utf-8")
           )
           failed = [
               control for control in document.get("controls", [])
@@ -245,5 +245,5 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: security-parity-evidence-${{ github.run_id }}
-          path: evidence/
+          path: .artifacts/
           if-no-files-found: warn

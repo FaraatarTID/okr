@@ -67,9 +67,7 @@ Proceed to promote only if:
 
 ## Required artifacts
 - [docs/topology-review.json](../docs/topology-review.json)
-- [docs/evidence/security-parity.json](../docs/evidence/security-parity.json)
-- [docs/evidence/failure-isolation.json](../docs/evidence/failure-isolation.json)
-- [docs/evidence/rollback-rehearsal.json](../docs/evidence/rollback-rehearsal.json)
+- Live captures under `.artifacts/` (schema contracts: [security-parity](templates/security-parity.example.json), [failure-isolation](templates/failure-isolation.example.json), [rollback-rehearsal](templates/rollback-rehearsal.example.json))
 - [docs/BFF_RUNTIME_RELEASE_GATE.md](../docs/BFF_RUNTIME_RELEASE_GATE.md)
 - [docs/BFF_RELEASE_SIGNOFF_TEMPLATE.md](../docs/BFF_RELEASE_SIGNOFF_TEMPLATE.md)
 
