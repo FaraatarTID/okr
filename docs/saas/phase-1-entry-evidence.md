@@ -6,6 +6,14 @@ Documentation HQ: [README](../../README.md)
 **Decision:** BLOCKED pending Hamravesh/Darkube provider evidence
 **Scope:** Phase 1 production-persistence evidence package and attestation
 
+> **Role note (2026-12-20):** This document is the production release-readiness
+> gate for the single-instance promotion path. It is **not** leftover
+> multi-tenant fleet scaffolding. `scripts/check_saas_phase1_evidence.py` runs
+> it as the mandatory `phase-1-evidence` job in `promote-production.yml` and via
+> `just saas-evidence`. The cross-customer fleet workflows and scripts were
+> retired on this date; this gate was retained deliberately. See
+> [SOLO_MAINTAINER_SIMPLIFICATION.md](../architecture/SOLO_MAINTAINER_SIMPLIFICATION.md).
+
 ## Executive disposition
 
 This document records the evidence shape for the dedicated single-tenant path.

@@ -20,13 +20,18 @@ sanitized JSON result. The workflow filename prefix accepts only letters,
 numbers, underscores, and hyphens. The workflow passes the password through an
 environment variable rather than a command-line argument.
 
+The capture commands write under `.artifacts/`, which is git-ignored.
+`scripts/slo_probe.py` prints its table to stdout and writes no file unless
+`--output` is supplied, so a manual run without that flag cannot dirty the
+working tree.
+
 1. Capture the current separate-service topology:
 
-   `python scripts/slo_probe.py --base-url <origin> --username <synthetic-user> --password-env <ENV> --release-id <commit-sha> --operator <operator-id> --topology <topology-name> --output evidence/bff-slo.json`
+   `python scripts/slo_probe.py --base-url <origin> --username <synthetic-user> --password-env <ENV> --release-id <commit-sha> --operator <operator-id> --topology <topology-name> --output .artifacts/bff-slo.json`
 
 2. Capture a resource snapshot during the probe window:
 
-   `just topology-resources-sampled evidence/bff-resources.json 10 1 <commit-sha> <operator-id> bff`
+   `just topology-resources-sampled .artifacts/bff-resources.json 10 1 <commit-sha> <operator-id> bff`
 
    The sampled command records peak CPU, latest memory, and sample count per
    container. Use the one-shot `just topology-resources` command only for a
@@ -38,21 +43,21 @@ environment variable rather than a command-line argument.
    [failure-isolation.example.json](templates/failure-isolation.example.json).
    Validate the completed manifest with:
 
-   `just topology-failure-review evidence/failure-isolation.json`
+   `just topology-failure-review .artifacts/failure-isolation.json`
 
 ## Compare and review
 
 Compare the SLO artifacts:
 
-`just topology-compare evidence/bff-slo.json evidence/direct-api-slo.json evidence/topology-comparison.json`
+`just topology-compare .artifacts/bff-slo.json .artifacts/direct-api-slo.json .artifacts/topology-comparison.json`
 
 Include resource deltas with:
 
-`just topology-compare-resources evidence/bff-slo.json evidence/direct-api-slo.json evidence/bff-resources.json evidence/direct-api-resources.json evidence/topology-comparison.json`
+`just topology-compare-resources .artifacts/bff-slo.json .artifacts/direct-api-slo.json .artifacts/bff-resources.json .artifacts/direct-api-resources.json .artifacts/topology-comparison.json`
 
 If container names differ, add a logical mapping file and use
 `just topology-compare-mapped` with the same arguments plus
-`evidence/resource-map.json`. Start from
+`.artifacts/resource-map.json`. Start from
 [resource-map.example.json](templates/resource-map.example.json) and map only
 equivalent logical roles.
 
@@ -63,7 +68,7 @@ evidence has been reviewed.
 
 Validate the final manifest:
 
-`just topology-review evidence/topology-review.json`
+`just topology-review .artifacts/topology-review.json`
 
 ## Approval criteria
 

@@ -107,7 +107,7 @@ python scripts/slo_probe.py \
   --base-url https://<browser-origin> \
   --username <synthetic-user> \
   --password <synthetic-password> \
-  --output evidence/bff-slo.json
+  --output .artifacts/bff-slo.json
 ```
 
 The JSON artifact contains only endpoint metadata, timings, status summaries,
@@ -121,12 +121,12 @@ Compare two captured runs with:
 
 ```text
 python scripts/compare_topology_evidence.py \
-  evidence/bff-slo.json \
-  evidence/direct-api-slo.json \
-  --baseline-resources evidence/bff-resources.json \
-  --candidate-resources evidence/direct-api-resources.json \
-  --resource-map evidence/resource-map.json \
-  --output evidence/topology-comparison.json
+  .artifacts/bff-slo.json \
+  .artifacts/direct-api-slo.json \
+  --baseline-resources .artifacts/bff-resources.json \
+  --candidate-resources .artifacts/direct-api-resources.json \
+  --resource-map .artifacts/resource-map.json \
+  --output .artifacts/topology-comparison.json
 ```
 
 The comparison reports per-SLO absolute and relative changes, but deliberately
@@ -137,7 +137,7 @@ After the comparison, record the non-latency evidence in a review manifest and
 validate it with:
 
 ```text
-python scripts/validate_topology_review.py evidence/topology-review.json
+python scripts/validate_topology_review.py .artifacts/topology-review.json
 ```
 
 The manifest must include passed, linked evidence and a summary for
@@ -148,7 +148,7 @@ as approval to remove the BFF.
 For the resource-overhead category, capture a sanitized Compose snapshot with:
 
 ```text
-just topology-resources evidence/compose-resources.json
+just topology-resources .artifacts/compose-resources.json
 ```
 
 The snapshot records container names, CPU percentages, and memory usage only; it

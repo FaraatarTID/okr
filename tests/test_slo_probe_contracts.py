@@ -332,3 +332,51 @@ def test_job_probe_polls_string_job_id(monkeypatch) -> None:
 
     assert result[0]["pass"]
     assert calls[1][0] == "http://probe/api/backend/v1/jobs/job-uuid-1"
+
+
+def test_default_invocation_writes_no_evidence_file(monkeypatch, tmp_path) -> None:
+    """A manual probe run must print to stdout, not dirty the working tree."""
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(
+        slo_probe,
+        "probe",
+        lambda *_args, **_kwargs: [
+            {
+                "slo": "healthz",
+                "target_s": 1.0,
+                "measured_s": 0.01,
+                "pass": True,
+                "detail": "ok",
+            }
+        ],
+    )
+
+    exit_code = slo_probe.main(["--username", "probe", "--password", "secret"])
+
+    assert exit_code == 0
+    assert list(tmp_path.rglob("*")) == []
+
+
+def test_explicit_output_writes_the_evidence_file(monkeypatch, tmp_path) -> None:
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(
+        slo_probe,
+        "probe",
+        lambda *_args, **_kwargs: [
+            {
+                "slo": "healthz",
+                "target_s": 1.0,
+                "measured_s": 0.01,
+                "pass": True,
+                "detail": "ok",
+            }
+        ],
+    )
+
+    output = tmp_path / ".artifacts" / "bff-slo.json"
+    exit_code = slo_probe.main(
+        ["--username", "probe", "--password", "secret", "--output", str(output)]
+    )
+
+    assert exit_code == 0
+    assert output.is_file()
