@@ -75,9 +75,6 @@
     "scripts/measure_task_graph.py": {
       "S603": 1
     },
-    "scripts/migrate_tenant_databases.py": {
-      "S603": 2
-    },
     "scripts/perf_hotpaths.py": {
       "S106": 1
     },

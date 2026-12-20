@@ -4,11 +4,13 @@
 from __future__ import annotations
 
 import argparse
+import json
 import os
 import subprocess
 import sys
 import time
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
+from datetime import datetime, timezone
 from pathlib import Path
 import secrets
 import tempfile
@@ -526,7 +528,29 @@ def _parse_args(argv: list[str]) -> argparse.Namespace:
         default=[],
         help="Extra argument forwarded to pytest (can be specified multiple times).",
     )
+    parser.add_argument(
+        "--output",
+        type=Path,
+        default=None,
+        help="Write the machine-readable resilience report to this path.",
+    )
     return parser.parse_args(argv)
+
+
+def _write_report(path: Path, results: list[CheckResult]) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    report = {
+        "schema_version": 1,
+        "captured_at": datetime.now(timezone.utc).isoformat(),
+        "status": "failed"
+        if any(result.status == "fail" for result in results)
+        else "passed",
+        "checks": [asdict(result) for result in results],
+    }
+    path.write_text(
+        json.dumps(report, indent=2, sort_keys=True) + "\n",
+        encoding="utf-8",
+    )
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -552,6 +576,9 @@ def main(argv: list[str] | None = None) -> int:
         return 1
 
     _print_results(results)
+
+    if args.output:
+        _write_report(args.output, results)
 
     failed = [item for item in results if item.status == "fail"]
     if failed:

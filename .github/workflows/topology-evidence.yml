@@ -55,7 +55,7 @@ jobs:
           EVIDENCE_NAME: ${{ inputs.evidence_name }}
         run: |
           set -euo pipefail
-          mkdir -p evidence
+          mkdir -p .artifacts
           uv run python scripts/slo_probe.py \
             --base-url "$TOPOLOGY_BASE_URL" \
             --username "$TOPOLOGY_USERNAME" \
@@ -63,12 +63,12 @@ jobs:
             --release-id "$GITHUB_SHA" \
             --operator "$GITHUB_ACTOR" \
             --topology "$EVIDENCE_NAME" \
-            --output "evidence/${EVIDENCE_NAME}-slo.json"
+            --output ".artifacts/${EVIDENCE_NAME}-slo.json"
 
       - name: Upload sanitized evidence
         if: always()
         uses: actions/upload-artifact@v7
         with:
           name: topology-evidence-${{ inputs.evidence_name }}-${{ github.run_id }}
-          path: evidence/
+          path: .artifacts/
           if-no-files-found: warn

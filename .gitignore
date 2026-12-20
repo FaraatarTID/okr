@@ -22,6 +22,7 @@ deploy/secrets/secrets.toml
 node_modules/
 
 # Generated reports
+.artifacts/
 .jscpd-report/
 pytest-spa-e2e-results.xml
 pytest-results.xml

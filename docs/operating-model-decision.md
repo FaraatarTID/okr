@@ -154,7 +154,7 @@ Relevant controls include:
 - [scripts/check_generated_artifacts.py](../scripts/check_generated_artifacts.py)
 - [scripts/check_import_boundaries.py](../scripts/check_import_boundaries.py)
 - [scripts/check_deployment_topology.py](../scripts/check_deployment_topology.py)
-- [scripts/migrate_tenant_databases.py](../scripts/migrate_tenant_databases.py)
+- [scripts/check_rls_enabled.py](../scripts/check_rls_enabled.py)
 
 These controls enforce the agreed model but do not replace the runtime and operational evidence required for a release.
 
@@ -175,4 +175,4 @@ This decision record is successful when:
 - [README.md](../README.md)
 - [environment_contract.py](../src/saas/environment_contract.py)
 - [provisioning.py](../src/saas/provisioning.py)
-- [migrate_tenant_databases.py](../scripts/migrate_tenant_databases.py)
+- [SOLO_MAINTAINER_SIMPLIFICATION.md](architecture/SOLO_MAINTAINER_SIMPLIFICATION.md)

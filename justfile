@@ -77,7 +77,6 @@ ci-preflight:
     uv run python scripts/verify_logging_contract.py
     uv run python scripts/verify_secret_hygiene.py
     uv run python scripts/verify_environment_parity.py
-    uv run python scripts/verify_admin_process_contract.py
 
 start:
     docker compose -f deploy/docker/docker-compose.yml up -d --build backend-api backend-worker spa-bff spa-web
@@ -99,18 +98,3 @@ dev-status:
 
 dev-clean:
     uv run python scripts/dev_workflow.py clean
-
-saas-provision MANIFEST CREDENTIAL_FILE STATE_FILE="tmp/saas-environments.json":
-    uv run python scripts/provision_saas_environment.py provision --manifest "{{MANIFEST}}" --credential-file "{{CREDENTIAL_FILE}}" --state-file "{{STATE_FILE}}"
-
-saas-suspend ENVIRONMENT_ID CREDENTIAL_FILE STATE_FILE="tmp/saas-environments.json":
-    uv run python scripts/provision_saas_environment.py suspend --environment-id "{{ENVIRONMENT_ID}}" --credential-file "{{CREDENTIAL_FILE}}" --state-file "{{STATE_FILE}}"
-
-saas-retire ENVIRONMENT_ID CREDENTIAL_FILE STATE_FILE="tmp/saas-environments.json":
-    uv run python scripts/provision_saas_environment.py retire --environment-id "{{ENVIRONMENT_ID}}" --credential-file "{{CREDENTIAL_FILE}}" --state-file "{{STATE_FILE}}"
-
-saas-migrate STATE_FILE="tmp/saas-environments.json":
-    uv run python scripts/migrate_tenant_databases.py --provisioning-state-file "{{STATE_FILE}}"
-
-saas-migrate-dry-run STATE_FILE="tmp/saas-environments.json":
-    uv run python scripts/migrate_tenant_databases.py --provisioning-state-file "{{STATE_FILE}}" --dry-run

@@ -11,8 +11,7 @@ repository-compliant 12-factor provider gaps.
   - `python scripts/verify_twelve_factor_contract.py`
   - `python scripts/verify_environment_parity.py`
   - `python scripts/verify_logging_contract.py`
-  - `python scripts/verify_admin_process_contract.py`
-  - `python -m pytest -q tests/test_twelve_factor_contract.py tests/test_environment_parity.py tests/test_admin_process_contract.py tests/test_recovery_evidence.py tests/test_rollback_evidence.py tests/test_prerelease_evidence.py`
+  - `python -m pytest -q tests/test_twelve_factor_contract.py tests/test_environment_parity.py tests/test_recovery_evidence.py tests/test_rollback_evidence.py tests/test_prerelease_evidence.py`
 - [ ] Collect required environment metadata:
   - Darkube namespace/project alias (sanitized only).
   - Commit SHA promoted for pre-release.
@@ -95,7 +94,6 @@ repository-compliant 12-factor provider gaps.
 - [ ] Re-run the repository gates after each evidence artifact lands:
   - `python scripts/verify_twelve_factor_contract.py`
   - `python scripts/verify_environment_parity.py`
-  - `python scripts/verify_admin_process_contract.py`
 
 ## Fail-open rule
 

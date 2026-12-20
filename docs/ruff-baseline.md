@@ -16,7 +16,7 @@ Status: `IN FORCE` from 2026-09-29. This is a ratchet, not a clean-up: existing 
 ## The baseline
 
 <!-- measured:lint-baseline:start -->
-140 findings in 57 files: 74 `BLE001` and 66 `S` findings (`S101`, `S104`, `S105`, `S106`, `S108`, `S110`, `S112`,
+138 findings in 56 files: 74 `BLE001` and 64 `S` findings (`S101`, `S104`, `S105`, `S106`, `S108`, `S110`, `S112`,
 `S310`, `S506`, `S603`, `S607`). Of the `BLE001`, 62 are outside `tests/` and 12 inside.
 <!-- measured:lint-baseline:end -->
 

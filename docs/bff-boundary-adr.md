@@ -41,17 +41,18 @@ to a concrete value and must not duplicate backend business rules:
 | Error shaping | Prevents internal error leakage by returning bounded error envelopes | Sanitized error contracts |
 
 Two controls that earlier revisions of this table listed as provided were
-implemented on 2026-09-29 (D4) with the limits below. Their evidence records in
-[evidence/security-parity.json](evidence/security-parity.json) are dated captures
-for `release-2026-09-14-bff` and still read `pending`: they describe that release,
-not the current code, and are refreshed by a release capture, not by editing them.
-That capture now exists for release `ef18d7f`:
-[evidence/security-parity-ef18d7f.json](evidence/security-parity-ef18d7f.json) records all
-six controls, including origin and rate limiting, as observed. It was taken on a disposable
-local stack of the released image digests over plain HTTP, not on a production deployment
-behind Nginx and TLS, so `Secure` cookies and edge-set client IPs were not observed. The
-`release-2026-09-14-bff` records stay `pending` because that release did not have the
-controls.
+implemented on 2026-09-29 (D4) with the limits below. Point-in-time evidence
+captures are no longer committed to Git: the capture workflows write them under
+`.artifacts/` and upload them as workflow artifacts, and
+[security-parity.example.json](templates/security-parity.example.json) remains
+the schema contract. The former committed captures for
+`release-2026-09-14-bff` and the `ef18d7f` release, including the negative
+control, are preserved in the `archive/enterprise-saas-baseline` tag. The
+`ef18d7f` capture observed all six controls, including origin and rate limiting,
+on a disposable local stack of the released image digests over plain HTTP, not on
+a production deployment behind Nginx and TLS, so `Secure` cookies and edge-set
+client IPs were not observed. The `release-2026-09-14-bff` records stayed
+`pending` because that release did not have the controls.
 
 - **Origin controls, in `spa-web`, not `spa-bff`.** The browser never reaches the
   BFF; it reaches the `spa-web` route handlers, and `proxyToBff` forwards a fixed
@@ -106,7 +107,7 @@ python scripts/slo_probe.py \
   --base-url https://<browser-origin> \
   --username <synthetic-user> \
   --password <synthetic-password> \
-  --output evidence/bff-slo.json
+  --output .artifacts/bff-slo.json
 ```
 
 The JSON artifact contains only endpoint metadata, timings, status summaries,
@@ -120,12 +121,12 @@ Compare two captured runs with:
 
 ```text
 python scripts/compare_topology_evidence.py \
-  evidence/bff-slo.json \
-  evidence/direct-api-slo.json \
-  --baseline-resources evidence/bff-resources.json \
-  --candidate-resources evidence/direct-api-resources.json \
-  --resource-map evidence/resource-map.json \
-  --output evidence/topology-comparison.json
+  .artifacts/bff-slo.json \
+  .artifacts/direct-api-slo.json \
+  --baseline-resources .artifacts/bff-resources.json \
+  --candidate-resources .artifacts/direct-api-resources.json \
+  --resource-map .artifacts/resource-map.json \
+  --output .artifacts/topology-comparison.json
 ```
 
 The comparison reports per-SLO absolute and relative changes, but deliberately
@@ -136,7 +137,7 @@ After the comparison, record the non-latency evidence in a review manifest and
 validate it with:
 
 ```text
-python scripts/validate_topology_review.py evidence/topology-review.json
+python scripts/validate_topology_review.py .artifacts/topology-review.json
 ```
 
 The manifest must include passed, linked evidence and a summary for
@@ -147,7 +148,7 @@ as approval to remove the BFF.
 For the resource-overhead category, capture a sanitized Compose snapshot with:
 
 ```text
-just topology-resources evidence/compose-resources.json
+just topology-resources .artifacts/compose-resources.json
 ```
 
 The snapshot records container names, CPU percentages, and memory usage only; it
@@ -163,11 +164,11 @@ sanitized observation artifact and be explicitly marked `passed`.
 Record security-parity observations for session-cookie protection, CSRF and
 origin controls, actor binding, request signing, route allowlisting, and rate
 limiting. Validate the manifest with `just topology-security-review
-evidence/security-parity.json`; every control must link its sanitized artifact
+.artifacts/security-parity.json`; every control must link its sanitized artifact
 and be explicitly marked `passed`.
 
 Validate rollback evidence with `just topology-rollback-review
-evidence/rollback-rehearsal.json`. It must identify the last-known-good and
+.artifacts/rollback-rehearsal.json`. It must identify the last-known-good and
 candidate releases, record restoration duration, verify data integrity, and
 link the sanitized rehearsal artifact.
 
