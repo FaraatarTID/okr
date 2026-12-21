@@ -100,6 +100,28 @@ release paths:
 - Added focused tests for the new hooks and components alongside the SPA
   typecheck and test suite.
 
+### Phase 4 progress: backend read-query and schema hotspots (2026-12-21)
+
+The second Phase 4 target was reduced without changing routes, payloads, or
+release paths:
+
+- Split `backend_app/read_query_helpers.py` into a dispatch facade plus domain
+  handlers under `backend_app/read_queries/{identity,cycles,nodes,checkins,analytics}.py`.
+  Scope validation, timing, allowed-kind policy, and the recursive `ritual.snapshot`
+  orchestration remain in the facade.
+- Domain handlers receive the facade, resolved scope, and serializers as explicit
+  dependencies, preserving the existing monkeypatch seams (`record_timing` and
+  `serialize_cycle`) and the deny-by-default read-scope policy.
+- Split `backend_app/schemas.py` into 101 re-exported definitions under
+  `backend_app/schema_models/{common,identity,cycles,nodes,checkins,workflows,analytics,operations}.py`;
+  every model and literal alias is AST-identical to its previous definition.
+- Added both compatibility facades to the export-contract manifest, added
+  `read_queries/*` to the facade-cost measurement, and lowered the Ruff blind-except
+  baseline by one after the alignment fallback moved to an explicit documented
+  `# noqa: BLE001`.
+- The read-query branch bodies were verified AST-equivalent to the originals; targeted
+  backend, parity, docs-measurement, and Ruff-baseline tests pass.
+
 ---
 
 ## Execution record

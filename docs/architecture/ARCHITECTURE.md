@@ -290,7 +290,7 @@ exposes no control-plane API; all retired code remains recoverable at tag
 2. Mutations and reads run on that path and fail closed; never add silent fallbacks.
 
 **Adding a read kind (checklist):**
-1. Implement dispatch in `backend_app/read_query_helpers.py` (+ scope validation via `_validate_read_scope`).
+1. Implement the handler in the matching module under `backend_app/read_queries/`, wire it in `backend_app/read_query_helpers.py` (`_HANDLERS`), and keep scope validation via `_validate_read_scope`.
 2. Register the kind in the allowed-kinds list and README's kinds enumeration.
 3. Add tests covering scope rejection + payload mapping.
 4. Regenerate all API artifacts: `just generate-api`.

@@ -18,7 +18,7 @@
       "BLE001": 1
     },
     "backend_app/read_query_helpers.py": {
-      "BLE001": 2
+      "BLE001": 1
     },
     "backend_app/response_scope_helpers.py": {
       "BLE001": 2

@@ -72,10 +72,11 @@ AST method at this commit rather than re-quoted; the previous rows read 11/5/52,
 85/28/125.
 
 For each module the scan lists the names it reads through the facade (`backend_main.x`, `main.x`,
-`_resolve_backend_main().x`, `getattr(main, "x")`) and how many test patch sites target one of those names. Two of the
-five do not import the facade at all: `read_query_helpers.py` takes it as `main: Any`, and the eleven `routers/*` modules
-that read it take it in `register_*_routes(router, main)`. A scan that follows imports only sees none of their reads,
-which is why `getattr(backend_main, "name", None)` and `_resolve_backend_main().x` have to be resolved by name.
+`_resolve_backend_main().x`, `getattr(main, "x")`) and how many test patch sites target one of those names. Three of the
+six do not import the facade at all: `read_query_helpers.py` and its `read_queries/*` domain handlers take it as
+`main: Any`, and the eleven `routers/*` modules that read it take it in `register_*_routes(router, main)`. A scan that
+follows imports only sees none of their reads, which is why `getattr(backend_main, "name", None)` and
+`_resolve_backend_main().x` have to be resolved by name.
 
 <!-- measured:facade-cost:start -->
 **185 sites on 58 distinct names in 22 test files.** They target the `backend_main` alias, none is a `delattr`, and 85
@@ -86,14 +87,15 @@ are multi-line calls.
 | `main_runtime_helpers.py` | 10 | 5 | 51 |
 | `main_workflow_handlers.py` | 12 | 3 | 8 |
 | `main_mutation_handlers.py` | 16 | 9 | 17 |
-| `read_query_helpers.py` (not in the first inventory) | 54 | 20 | 61 |
+| `read_query_helpers.py` (not in the first inventory) | 6 | 1 | 9 |
+| `read_queries/*` | 52 | 19 | 52 |
 | `routers/*` | 77 | 25 | 108 |
 
 The columns overlap: one patch site can target a name that several modules read, so the rows sum to 245, not to the
 185 total.
 
-Of those 185 sites, 157 target a name one of these five modules reads; the other 28 patch names the facade owns
-itself, chiefly `init_database` (23).
+Of those 185 sites, 157 target a name one of these six modules reads; the other 28 patch names the facade owns itself,
+chiefly `init_database` (23).
 
 The most patched names are `init_database` (23), `_resolve_actor_scope` (19), `get_session_context` (18) and
 `_resolve_scope_for_actor` (9).

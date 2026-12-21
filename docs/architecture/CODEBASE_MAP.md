@@ -84,7 +84,7 @@ must be documented and covered by `scripts/check_import_boundaries.py`.
 
 ### Add backend API endpoint
 
-1. Add schema in `backend_app/schemas.py`.
+1. Add the schema in the matching module under `backend_app/schema_models/` and re-export it from `backend_app/schemas.py`.
 2. Add endpoint in `backend_app/main.py`.
 3. Reuse `src.crud` public API (do not bypass policy in ad-hoc SQL).
 4. Add API test plus failure-path coverage.
