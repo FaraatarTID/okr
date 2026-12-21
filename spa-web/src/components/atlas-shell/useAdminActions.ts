@@ -48,6 +48,8 @@ type UseAdminActionsInput = {
   onCycleActivated: (cycle: CycleSummary) => void;
   /** Refresh the Atlas top-bar cycle list (all cycles, not just active). */
   refreshSessionCycles: (activeUser: AuthUser) => Promise<unknown>;
+  /** Called after an admin resets their own password, which invalidates this session. */
+  onSelfPasswordReset?: () => void;
   toIsoStart: (dateValue: string) => string;
   toIsoEnd: (dateValue: string) => string;
 };
@@ -68,6 +70,7 @@ export default function useAdminActions({
   loadAdminResources,
   onCycleActivated,
   refreshSessionCycles,
+  onSelfPasswordReset,
   toIsoStart,
   toIsoEnd,
 }: UseAdminActionsInput) {
@@ -342,10 +345,23 @@ export default function useAdminActions({
       setAdminCycleMessage(`Password reset for ${targetLabel}.`);
       setAdminDataError("");
       setAdminResetDraft({ userId: "", newPassword: "", requireChange: false });
+      if (userId === Number(user.id)) {
+        // Resetting your own password bumps your token version in the same
+        // transaction, so this session is no longer valid. Hand control back to
+        // the shell so it can clear local state and return to the login screen.
+        onSelfPasswordReset?.();
+      }
     } catch (error) {
       setAdminDataError(String(error instanceof Error ? error.message : error));
     }
-  }, [adminResetDraft, adminUsers, isAdmin, setAdminDataError, user]);
+  }, [
+    adminResetDraft,
+    adminUsers,
+    isAdmin,
+    onSelfPasswordReset,
+    setAdminDataError,
+    user,
+  ]);
 
   const handleAdminCreateCycle = useCallback(async (): Promise<void> => {
     if (!user || !canManageCycles) {

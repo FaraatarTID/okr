@@ -159,10 +159,14 @@ def smoke_env() -> _SmokeConfig:
     return _SmokeConfig(bff_url=bff_url.rstrip("/"), web_url=web_url.rstrip("/"))
 
 
-def _do_login(client: OpenerDirector, *, bff_url: str) -> tuple[str, dict]:
+def _do_login(
+    client: OpenerDirector, *, bff_url: str, password: str | None = None
+) -> tuple[str, dict]:
     username = os.getenv("TOP10_SMOKE_USERNAME", "admin").strip()
-    password = os.getenv("TOP10_SMOKE_PASSWORD", "").strip()
-    if not password:
+    resolved_password = (
+        password if password is not None else os.getenv("TOP10_SMOKE_PASSWORD", "")
+    ).strip()
+    if not resolved_password:
         pytest.skip(
             "TOP10_SMOKE_PASSWORD is required for TOP10 smoke login. "
             "Set TOP10_SMOKE_PASSWORD and rerun."
@@ -175,7 +179,7 @@ def _do_login(client: OpenerDirector, *, bff_url: str) -> tuple[str, dict]:
             url=f"{bff_url}/session/login",
             payload={
                 "username": username,
-                "password": password,
+                "password": resolved_password,
             },
         )
     except HTTPError as exc:
@@ -215,16 +219,20 @@ def _clear_rotation_required(
     actor: str,
     csrf_token: str,
     user: dict,
-) -> None:
+) -> str | None:
     """Rotate the first-boot password when the account is flagged.
 
     The bootstrap administrator is minted with ``must_change_password`` set, and the
     backend now enforces it on every route except ``/auth/me`` and
     ``/auth/change-password``. A smoke run must therefore behave like a real first
     login - read the flag, rotate, then continue - or every later call is a 403.
+
+    Returns the rotated password when a rotation happened. The rotation bumps the
+    account's token version, so the session that performed it is dead and the caller
+    must sign in again with the returned password.
     """
     if not bool(user.get("must_change_password")):
-        return
+        return None
 
     current_password = os.getenv("TOP10_SMOKE_PASSWORD", "").strip()
     rotated_password = f"Rotated!{secrets.token_urlsafe(18)}"
@@ -248,6 +256,7 @@ def _clear_rotation_required(
         raise RuntimeError(
             f"First-login password rotation failed with status {status}: {payload}"
         )
+    return rotated_password
 
 
 def _run_read_query(
@@ -387,13 +396,22 @@ def test_full_stack_smoke(smoke_env: _SmokeConfig) -> None:
         raise RuntimeError(
             "CSRF cookie missing after login. Cannot run state-changing smoke endpoints."
         )
-    _clear_rotation_required(
+    rotated_password = _clear_rotation_required(
         client,
         bff_url=bff_url,
         actor=actor,
         csrf_token=csrf_token,
         user=user,
     )
+    if rotated_password is not None:
+        # The rotation invalidated the session that performed it. Sign in again so
+        # the remaining smoke calls carry the new token version.
+        actor, user = _do_login(client, bff_url=bff_url, password=rotated_password)
+        csrf_token = _csrf_token_from_cookie(cookie_jar)
+        if not csrf_token:
+            raise RuntimeError(
+                "CSRF cookie missing after re-login following password rotation."
+            )
 
     read_payload = _run_read_query(
         client,

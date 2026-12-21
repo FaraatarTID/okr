@@ -332,6 +332,27 @@ export default function AtlasShell() {
     sessionCycles,
     resolvedCycle,
   });
+  // Resolve the sign-out handler before the admin actions that can invalidate the
+  // current session (an admin resetting their own password).
+  const { accessReady, handleSignOut } = useShellAccessControl({
+    authHydrated,
+    deepLinkReady,
+    user,
+    isAdmin,
+    isManager,
+    mode,
+    adminTab,
+    setAdminTab,
+    adminAiHealth,
+    adminPdfHealth,
+    adminAuditSummary,
+    routerReplace,
+    loadAdminResources,
+    loadAdminHealth,
+    loadAdminAuditSummary,
+    setUser,
+    clearSnapshot,
+  });
   const {
     adminCycleMessage,
     setAdminCycleMessage,
@@ -382,6 +403,7 @@ export default function AtlasShell() {
       setCycleId(String(cycle.id));
     },
     refreshSessionCycles,
+    onSelfPasswordReset: handleSignOut,
     toIsoStart,
     toIsoEnd,
   });
@@ -613,26 +635,6 @@ export default function AtlasShell() {
     mode,
     loadSnapshotForUser,
     refreshDashboardModeData,
-  });
-
-  const { accessReady, handleSignOut } = useShellAccessControl({
-    authHydrated,
-    deepLinkReady,
-    user,
-    isAdmin,
-    isManager,
-    mode,
-    adminTab,
-    setAdminTab,
-    adminAiHealth,
-    adminPdfHealth,
-    adminAuditSummary,
-    routerReplace,
-    loadAdminResources,
-    loadAdminHealth,
-    loadAdminAuditSummary,
-    setUser,
-    clearSnapshot,
   });
 
   if (!accessReady || !user) {

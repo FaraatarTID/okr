@@ -31,7 +31,9 @@ export default function SidebarAccountCard({
     >
       <div style={{ fontSize: "0.82rem", color: "var(--ink-soft)" }}>Signed in as</div>
       <strong style={{ display: "block", marginTop: "0.2rem" }}>{user.display_name}</strong>
-      {isAdmin ? null : <PasswordChangePanel user={user} compact />}
+      {isAdmin ? null : (
+        <PasswordChangePanel user={user} onComplete={onSignOut} compact />
+      )}
       <button
         className="primary-button"
         type="button"

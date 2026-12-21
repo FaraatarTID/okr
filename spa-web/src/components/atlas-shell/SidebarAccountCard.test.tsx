@@ -20,12 +20,33 @@ function makeUser(role: string): AuthUser {
 describe("SidebarAccountCard", () => {
   beforeEach(() => {
     changeOwnPasswordMock.mockReset();
+    changeOwnPasswordMock.mockResolvedValue({ updated: true });
   });
 
   it("shows the change-password entry to a member", () => {
     render(<SidebarAccountCard user={makeUser("member")} isAdmin={false} onSignOut={vi.fn()} />);
 
     expect(screen.getByRole("button", { name: "Change password" })).toBeTruthy();
+  });
+
+  it("signs out after the member changes their own password", async () => {
+    const onSignOut = vi.fn();
+    render(
+      <SidebarAccountCard user={makeUser("member")} isAdmin={false} onSignOut={onSignOut} />,
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "Change password" }));
+    fireEvent.change(screen.getByLabelText("Current password"), { target: { value: "old-pass" } });
+    fireEvent.change(screen.getByLabelText("New password"), { target: { value: "new-password" } });
+    fireEvent.change(screen.getByLabelText("Confirm new password"), {
+      target: { value: "new-password" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Change password" }));
+
+    expect(await screen.findByRole("status")).toHaveTextContent(
+      "Password updated. Please sign in again.",
+    );
+    expect(onSignOut).toHaveBeenCalledTimes(1);
   });
 
   it("shows the change-password entry to a manager, who has no admin panel", () => {

@@ -339,6 +339,11 @@ def reset_user_password_from_crud(
                 return False
             username = user.username
             user.password_hash = crud_module.hash_password(new_password)
+            # Invalidate every session minted before this reset. The scope resolver
+            # compares the request's token_version with this row on every request, so
+            # bumping it revokes old sessions everywhere at once - including the
+            # caller's own session when they change their own password.
+            user.token_version = int(getattr(user, "token_version", 1) or 1) + 1
             user.must_change_password = bool(require_change)
             user.password_changed_at = (
                 None if require_change else crud_module.utc_now_naive()

@@ -78,7 +78,7 @@ def test_password_change_updates_only_authenticated_users_password(
         username, _test_password("password_change_case_2")
     )
     assert updated_auth["success"] is True
-    assert updated_auth["user"].token_version == old_token_version
+    assert updated_auth["user"].token_version == old_token_version + 1
     assert updated_auth["user"].must_change_password is False
     assert updated_auth["user"].password_changed_at is not None
     assert (

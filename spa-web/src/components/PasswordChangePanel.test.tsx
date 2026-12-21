@@ -31,7 +31,7 @@ describe("PasswordChangePanel", () => {
     expect(screen.getByLabelText("Confirm new password")).toBeTruthy();
   });
 
-  it("changes the signed-in user's password and keeps the session active", async () => {
+  it("changes the signed-in user's password and ends the local session", async () => {
     const onComplete = vi.fn();
     render(<PasswordChangePanel user={user} onComplete={onComplete} compact />);
     fireEvent.click(screen.getByRole("button", { name: "Change password" }));
@@ -40,7 +40,9 @@ describe("PasswordChangePanel", () => {
     fireEvent.change(screen.getByLabelText("Confirm new password"), { target: { value: "new-password" } });
     fireEvent.click(screen.getByRole("button", { name: "Change password" }));
 
-    expect(await screen.findByRole("status")).toHaveTextContent("Password updated successfully.");
+    expect(await screen.findByRole("status")).toHaveTextContent(
+      "Password updated. Please sign in again.",
+    );
     expect(changeOwnPasswordMock).toHaveBeenCalledWith({
       username: "member",
       current_password: "old-pass",
@@ -103,7 +105,9 @@ describe("PasswordChangePanel", () => {
     fireEvent.change(screen.getByLabelText("Confirm new password"), { target: { value: atLimit } });
     fireEvent.click(screen.getByRole("button", { name: "Change password" }));
 
-    expect(await screen.findByRole("status")).toHaveTextContent("Password updated successfully.");
+    expect(await screen.findByRole("status")).toHaveTextContent(
+      "Password updated. Please sign in again.",
+    );
     expect(changeOwnPasswordMock).toHaveBeenCalledWith({
       username: "member",
       current_password: "old-pass",
