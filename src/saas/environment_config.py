@@ -4,16 +4,35 @@ from __future__ import annotations
 
 import os
 from dataclasses import dataclass
+from enum import StrEnum
 from typing import Mapping
 
 from src.db_url import has_explicit_postgres_driver
-
-from src.saas.environment_contract import normalize_deployment_profile
 from src.saas.identity_contract import load_enterprise_identity_config
 
 
 class ConfigError(ValueError):
     """Raised when the SaaS environment contract is not satisfied."""
+
+
+class DeploymentProfile(StrEnum):
+    ON_PREMISE = "on_premise"
+    SINGLE_TENANT_SAAS = "single_tenant_saas"
+    CONTROL_PLANE = "control_plane"
+
+
+def normalize_deployment_profile(
+    value: str, *, allow_legacy_alias: bool = False
+) -> DeploymentProfile:
+    normalized = str(value or "").strip().lower()
+    if allow_legacy_alias and normalized == "self_hosted":
+        normalized = DeploymentProfile.ON_PREMISE.value
+    try:
+        return DeploymentProfile(normalized)
+    except ValueError as exc:
+        raise ValueError(
+            "deployment profile must be on_premise, single_tenant_saas, or control_plane"
+        ) from exc
 
 
 def _required(env: Mapping[str, str], key: str) -> str:

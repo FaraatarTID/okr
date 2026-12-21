@@ -9,5 +9,5 @@
   "status": "pending",
   "restoration_duration_seconds": 0,
   "data_integrity": "pending",
-  "artifact": "evidence/rollback/rehearsal.json"
+  "artifact": "rollback/rehearsal.json"
 }

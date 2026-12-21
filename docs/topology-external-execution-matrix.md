@@ -27,9 +27,9 @@ mkdir -p "$EVIDENCE_DIR"
 | Check | Command/action | Expected result | Evidence | Failure action |
 |---|---|---|---|---|
 | Baseline/candidate SLO | `python scripts/slo_probe.py --base-url <origin> --username <user> --password-env <ENV> --release-id "$RELEASE_ID" --operator "$OPERATOR" --topology "$TOPOLOGY" --output "$EVIDENCE_DIR/slo.json"`; repeat with `TOPOLOGY=direct-api` and a separate output directory | Probe completes; all results and failures are recorded for both topologies | Two SLO JSON files with matching release ID, timestamps, operators, and topology names | Hold comparison; inspect `detail` and logs |
-| SLO comparison | `just topology-compare .artifacts/bff/slo.json .artifacts/direct-api/slo.json .artifacts/topology-comparison.json` | Comparison passes and records per-SLO deltas | Comparison JSON | Do not approve simplification; investigate regressions |
-| Resource overhead | `just topology-resources-sampled "$EVIDENCE_DIR/resources.json" 10 1 "$RELEASE_ID" "$OPERATOR" "$TOPOLOGY"` while synthetic probe traffic runs; repeat for the candidate | Stable container set; peak CPU and latest memory recorded | Resource JSON and traffic window for each topology | Repeat with equivalent load |
-| Session/CSRF/actor/signing/allowlist/rate limits | Run `npm --prefix spa-bff test` and `python -m pytest -q tests/test_backend_private_ingress_enforcement.py tests/test_auth_rate_limit.py tests/test_backend_security_state.py`; repeat the equivalent live cases and validate with `just topology-security-review <file>` | Each control explicitly passes with a sanitized observation | Security manifest and linked observations | Do not simplify topology; fix control parity |
+| SLO comparison | `python -m scripts.compare_topology_evidence .artifacts/bff/slo.json .artifacts/direct-api/slo.json --output .artifacts/topology-comparison.json` | Comparison passes and records per-SLO deltas | Comparison JSON | Do not approve simplification; investigate regressions |
+| Resource overhead | `python -m scripts.capture_compose_resources --output "$EVIDENCE_DIR/resources.json" --samples 10 --interval-seconds 1 --release-id "$RELEASE_ID" --operator "$OPERATOR" --topology "$TOPOLOGY"` while synthetic probe traffic runs; repeat for the candidate | Stable container set; peak CPU and latest memory recorded | Resource JSON and traffic window for each topology | Repeat with equivalent load |
+| Session/CSRF/actor/signing/allowlist/rate limits | Run `npm --prefix spa-bff test` and `python -m pytest -q tests/test_backend_private_ingress_enforcement.py tests/test_auth_rate_limit.py tests/test_backend_security_state.py`; repeat the equivalent live cases and validate with `python -m scripts.validate_security_parity <file>` | Each control explicitly passes with a sanitized observation | Security manifest and linked observations | Do not simplify topology; fix control parity |
 | BFF unavailable | `docker compose ... stop spa-bff`; run backend readiness and browser-origin checks; then `docker compose ... start spa-bff` | API remains independently diagnosable; browser path fails boundedly; recovery returns readiness | Failure-isolation scenario artifact | Restore BFF and hold release if API is masked or recovery fails |
 | API unavailable | Stop `backend-api`; check BFF health and an authenticated proxied request; restart API | BFF does not claim a healthy dependency path; API recovery restores the request | Failure-isolation scenario artifact | Restore API and inspect timeout/error shaping |
 | Worker unavailable | Stop `backend-worker`; check API readiness and queue/degraded behavior; restart worker | API remains ready; queue health is observable; worker recovery is recorded | Failure-isolation scenario artifact | Restore worker and inspect queued jobs |
@@ -51,10 +51,10 @@ or raw request/response bodies.
 The final review is complete only after the four category validators pass:
 
 ```text
-just topology-security-review .artifacts/security-parity.json
-just topology-failure-review .artifacts/failure-isolation.json
-just topology-rollback-review .artifacts/rollback-rehearsal.json
-just topology-review .artifacts/topology-review.json
+python -m scripts.validate_security_parity .artifacts/security-parity.json
+python -m scripts.validate_failure_isolation .artifacts/failure-isolation.json
+python -m scripts.validate_rollback_rehearsal .artifacts/rollback-rehearsal.json
+python -m scripts.validate_topology_review .artifacts/topology-review.json
 ```
 
 ## GitHub Actions configuration

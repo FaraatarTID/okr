@@ -120,7 +120,7 @@ rehearsal.
 Compare two captured runs with:
 
 ```text
-python scripts/compare_topology_evidence.py \
+python -m scripts.compare_topology_evidence \
   .artifacts/bff-slo.json \
   .artifacts/direct-api-slo.json \
   --baseline-resources .artifacts/bff-resources.json \
@@ -137,7 +137,7 @@ After the comparison, record the non-latency evidence in a review manifest and
 validate it with:
 
 ```text
-python scripts/validate_topology_review.py .artifacts/topology-review.json
+python -m scripts.validate_topology_review .artifacts/topology-review.json
 ```
 
 The manifest must include passed, linked evidence and a summary for
@@ -148,7 +148,7 @@ as approval to remove the BFF.
 For the resource-overhead category, capture a sanitized Compose snapshot with:
 
 ```text
-just topology-resources .artifacts/compose-resources.json
+python -m scripts.capture_compose_resources --output .artifacts/compose-resources.json
 ```
 
 The snapshot records container names, CPU percentages, and memory usage only; it
@@ -158,16 +158,16 @@ payloads.
 Record restart rehearsals with the required scenarios
 `bff_unavailable_api_reachable`, `api_unavailable_bff_reports_dependency_failure`,
 and `worker_unavailable_api_remains_ready`. Validate the resulting manifest with
-`python scripts/validate_failure_isolation.py`; each scenario must link its
+`python -m scripts.validate_failure_isolation`; each scenario must link its
 sanitized observation artifact and be explicitly marked `passed`.
 
 Record security-parity observations for session-cookie protection, CSRF and
 origin controls, actor binding, request signing, route allowlisting, and rate
-limiting. Validate the manifest with `just topology-security-review
+limiting. Validate the manifest with `python -m scripts.validate_security_parity
 .artifacts/security-parity.json`; every control must link its sanitized artifact
 and be explicitly marked `passed`.
 
-Validate rollback evidence with `just topology-rollback-review
+Validate rollback evidence with `python -m scripts.validate_rollback_rehearsal
 .artifacts/rollback-rehearsal.json`. It must identify the last-known-good and
 candidate releases, record restoration duration, verify data integrity, and
 link the sanitized rehearsal artifact.
@@ -286,12 +286,12 @@ P0-03 should move to `VERIFIED` only when this evidence is linked from the archi
 
 ## Control-plane boundary
 
-The backend exposes operator-only `/control-plane/environments` list and detail
-routes as an ephemeral, process-local inventory. They do not read the operator
-CLI state file and are not an authoritative environment or lifecycle record.
-Lifecycle changes remain in the explicit file-backed operator CLI workflow; the
-API has no lifecycle-event write route. The separate SQL-backed fleet rollout
-read remains operator-only. None of these routes is a customer-domain API or
-may proxy, query, or mutate goals, users, teams, or other OKR records. Customer
-traffic continues through the BFF to the canonical backend application
+The operator-only `/control-plane/environments`, `/control-plane/environments/{id}`,
+and `/control-plane/v1/rollouts/{rollout_id}` routes were retired on 2026-12-20
+together with the fleet control-plane modules and the local lifecycle CLIs. The
+backend now exposes no control-plane API, and none of the retired routes was a
+customer-domain API. The retired implementation is recoverable at tag
+`archive/enterprise-saas-baseline`; see
+[SOLO_MAINTAINER_SIMPLIFICATION.md](architecture/SOLO_MAINTAINER_SIMPLIFICATION.md).
+Customer traffic continues through the BFF to the canonical backend application
 boundary.

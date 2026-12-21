@@ -127,24 +127,8 @@ def test_security_state_engine_disables_prepared_statements(monkeypatch):
     assert seen["kwargs"]["connect_args"] == {"prepare_threshold": None}
 
 
-def test_fleet_control_plane_engine_disables_prepared_statements(monkeypatch):
-    import src.saas.fleet_control_plane as fleet
-
-    seen = _capture(monkeypatch, fleet)
-    with pytest.raises(_Captured):
-        fleet.SqlControlPlane(f"postgresql://okr:{_credential()}@db.internal:5432/okr")
-    assert seen["url"].startswith("postgresql+psycopg://")
-    assert seen["kwargs"]["connect_args"] == {"prepare_threshold": None}
-
-
 def test_sqlite_engines_get_no_postgres_driver_options(monkeypatch):
     from backend_app import security_state_database as security_state_store
-    import src.saas.fleet_control_plane as fleet
-
-    seen = _capture(monkeypatch, fleet)
-    with pytest.raises(_Captured):
-        fleet.SqlControlPlane("sqlite:///:memory:")
-    assert "connect_args" not in seen["kwargs"]
 
     seen = _capture(monkeypatch, security_state_store)
     with pytest.raises(_Captured):

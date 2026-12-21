@@ -11,7 +11,7 @@ Documentation HQ: [README](../README.md)
 
 ## Topology decision
 - Decision: retain_bff / simplify_topology
-- Review artifact: [docs/topology-review.json](../docs/topology-review.json)
+- Review artifact: `.artifacts/topology-review.json` (schema: [topology-review](../docs/templates/topology-review.example.json))
 
 ## Repository evidence status
 - Security parity: PASS / FAIL

@@ -57,7 +57,6 @@ jobs:
               - 'alembic.ini'
               - 'alembic/**'
               - 'scripts/verify_migration_*.py'
-              - 'tests/test_fleet_control_plane.py'
             runtime:
               - 'backend_app/**'
               - 'src/**'
@@ -65,7 +64,6 @@ jobs:
               # on the runtime lane unless they have the dedicated migration lane.
               - 'scripts/**'
               - 'tests/**'
-              - '!tests/test_fleet_control_plane.py'
             contracts:
               # A backend implementation can change the generated OpenAPI
               # surface without touching the committed artifact. Run every

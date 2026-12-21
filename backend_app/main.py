@@ -4,17 +4,15 @@
 from __future__ import annotations
 
 import logging
-import os
 import sys
 from typing import Any, Optional
 
-from fastapi import APIRouter, FastAPI, HTTPException, Request, Response, status  # noqa: F401
+from fastapi import FastAPI, HTTPException, Request, Response, status  # noqa: F401
 from sqlmodel import select  # noqa: F401
 
 from backend_app.job_limits import enforce_job_submit_limits  # noqa: F401
 from backend_app.authentication import (
     require_authenticated_principal,  # noqa: F401
-    require_control_plane_operator,  # noqa: F401
 )
 from backend_app.jobs import (  # noqa: F401
     count_dead_jobs,
@@ -408,18 +406,3 @@ from backend_app.routers.identity_exchange import (
 )
 
 app.include_router(_identity_exchange_router)
-
-from backend_app.routers.control_plane_routes import register_control_plane_routes
-from src.saas.control_plane import ControlPlane
-from src.saas.fleet_control_plane import SqlControlPlane
-
-control_plane = ControlPlane()
-# Production fleet state is deliberately separate from customer databases. The
-# legacy in-memory registry remains for local/runtime compatibility only.
-_fleet_control_plane_url = os.getenv("OKR_CONTROL_PLANE_DATABASE_URL", "").strip()
-fleet_control_plane = (
-    SqlControlPlane(_fleet_control_plane_url) if _fleet_control_plane_url else None
-)
-_control_plane_router = APIRouter()
-register_control_plane_routes(_control_plane_router, sys.modules[__name__])
-app.include_router(_control_plane_router)

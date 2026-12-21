@@ -31,10 +31,11 @@ working tree.
 
 2. Capture a resource snapshot during the probe window:
 
-   `just topology-resources-sampled .artifacts/bff-resources.json 10 1 <commit-sha> <operator-id> bff`
+   `python -m scripts.capture_compose_resources --output .artifacts/bff-resources.json --samples 10 --interval-seconds 1 --release-id <commit-sha> --operator <operator-id> --topology bff`
 
    The sampled command records peak CPU, latest memory, and sample count per
-   container. Use the one-shot `just topology-resources` command only for a
+   container. Use the default single-sample form
+   `python -m scripts.capture_compose_resources --output <file>` only for a
    quick diagnostic.
 
 3. Repeat both steps for the candidate topology, using separate output files.
@@ -43,21 +44,21 @@ working tree.
    [failure-isolation.example.json](templates/failure-isolation.example.json).
    Validate the completed manifest with:
 
-   `just topology-failure-review .artifacts/failure-isolation.json`
+   `python -m scripts.validate_failure_isolation .artifacts/failure-isolation.json`
 
 ## Compare and review
 
 Compare the SLO artifacts:
 
-`just topology-compare .artifacts/bff-slo.json .artifacts/direct-api-slo.json .artifacts/topology-comparison.json`
+`python -m scripts.compare_topology_evidence .artifacts/bff-slo.json .artifacts/direct-api-slo.json --output .artifacts/topology-comparison.json`
 
 Include resource deltas with:
 
-`just topology-compare-resources .artifacts/bff-slo.json .artifacts/direct-api-slo.json .artifacts/bff-resources.json .artifacts/direct-api-resources.json .artifacts/topology-comparison.json`
+`python -m scripts.compare_topology_evidence .artifacts/bff-slo.json .artifacts/direct-api-slo.json --baseline-resources .artifacts/bff-resources.json --candidate-resources .artifacts/direct-api-resources.json --output .artifacts/topology-comparison.json`
 
 If container names differ, add a logical mapping file and use
-`just topology-compare-mapped` with the same arguments plus
-`.artifacts/resource-map.json`. Start from
+`python -m scripts.compare_topology_evidence` with the same arguments plus
+`--resource-map .artifacts/resource-map.json`. Start from
 [resource-map.example.json](templates/resource-map.example.json) and map only
 equivalent logical roles.
 
@@ -68,7 +69,7 @@ evidence has been reviewed.
 
 Validate the final manifest:
 
-`just topology-review .artifacts/topology-review.json`
+`python -m scripts.validate_topology_review .artifacts/topology-review.json`
 
 ## Approval criteria
 
@@ -82,8 +83,9 @@ A topology change is ready for approval only when:
 - the final manifest passes `topology-review` validation.
 
 Use [rollback-rehearsal.example.json](templates/rollback-rehearsal.example.json)
-and validate it with `just topology-rollback-review` before marking the
-`rollback_rehearsal` category as passed.
+and validate it with
+`python -m scripts.validate_rollback_rehearsal .artifacts/rollback-rehearsal.json`
+before marking the `rollback_rehearsal` category as passed.
 
 Do not treat lower latency or lower resource use by itself as approval to
 remove the BFF.

@@ -2,12 +2,18 @@
 
 Documentation HQ: [README](../README.md)
 
-Status: `DOCUMENTED, BACKUP/RESTORE OPERATIONS IMPLEMENTED; PRODUCTION DRILL DEFERRED` for P0-06.
+Status: `DOCUMENTED; LOCAL BACKUP/RESTORE AUTOMATION RETIRED 2026-12-20; PRODUCTION DRILL DEFERRED` for P0-06.
 
 This runbook defines the release boundary and restoration path for the
 architecture migration slices. It is intentionally bounded to application,
 BFF, and database migration rollback; it does not authorize destructive
 commands against a live environment.
+
+The local backup/restore library, operator CLIs, and their focused tests were
+retired on 2026-12-20 with the remaining SaaS ghost layer; they are recoverable
+at tag `archive/enterprise-saas-baseline`. The production persistence
+onboarding gate below still applies and must be demonstrated with provider
+tooling, not the retired local adapters.
 
 ## Versioned release operations
 
@@ -134,7 +140,12 @@ The owner’s explicit risk acceptance was limited to disposable mock data and i
 - This was an isolated adapter rehearsal only. No Compose command, live service,
   customer environment, or production deployment was involved.
 
-## Provider-backed backup and isolated restore operations - 2026-09-01
+## Provider-backed backup and isolated restore operations - 2026-09-01 (historical)
+
+These records describe the local adapter contract that existed before the
+2026-12-20 retirement. The requirements they document remain the production
+onboarding expectations, but there is no in-repo local substitute for a
+provider-backed drill.
 
 - `BackupManager.create(environment_id)` requires a provider-issued backup
   identifier, provider name, checksum, retention class, operator identity, and
@@ -166,8 +177,9 @@ The owner’s explicit risk acceptance was limited to disposable mock data and i
   RPO/RTO policy, checksum, provider, operator, failure reason, and
   restore-test status. Checksum and stale failures persist this complete status
   before raising.
-- Focused evidence: `python -m pytest tests/test_saas_backup_operations.py -q`
-  returned `18 passed in 0.36s`.
+- Focused evidence: the retired local backup/restore test suite recorded 18
+  passing tests at the time; the suite is preserved at tag
+  `archive/enterprise-saas-baseline` and is no longer part of the active tree.
 - Isolated restore drill: provider `local-isolated`, explicitly registered
   target `rehearsal-db-1`, provider backup identifier generated with the
   `provider-backup-` prefix, SHA-256 verified, measured elapsed duration
@@ -218,7 +230,7 @@ Current disposition:
 
 - Application release rollback: local isolated adapter evidence exists for separately registered, immutable synthetic release artifacts `release-0` and `release-1`; failed health returns to the prior artifact and explicit rollback records operator/version data. Provider-backed rollback: **NOT AVAILABLE - provider/artifact not selected**.
 - Synthetic release fixture digests: `release-0` = `sha256:dc653afb00e8d53f9c94ff5f1bbec0de9ad7f76889af79f46efe9356b95c02fd`; `release-1` = `sha256:c2e19570b6aee82937bf4b09640059646a6985f80b1b16b91924f92a751a75a0`. These are generated test values, not registry artifacts.
-- Backup and restore: `LocalBackupProvider` metadata-only evidence creates a `provider-backup-*` record for `env-a`, verifies its SHA-256 checksum, registers isolated target `rehearsal-db-1`, and records a successful verified restore with measured non-negative elapsed/RTO values. Evidence is exercised by `tests/test_saas_backup_operations.py`; the checksum-failure persistence fixture is `.test-artifacts/backup-checksum-failure.json`.
+- Backup and restore (historical local evidence): `LocalBackupProvider` metadata-only evidence created a `provider-backup-*` record for `env-a`, verified its SHA-256 checksum, registered isolated target `rehearsal-db-1`, and recorded a successful verified restore with measured non-negative elapsed/RTO values. That adapter and its tests were retired on 2026-12-20; the production gate still requires provider-backed evidence.
 - Provider backup/restore, retention enforcement, measured provider RPO/RTO, and provider restore timing: **NOT AVAILABLE - provider/artifact not selected**.
 - Owners: repository owner accepts the pre-SaaS deferral; platform/operations owner: **UNASSIGNED**; each local rehearsal uses operator fixture `operator-a`.
 

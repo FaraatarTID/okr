@@ -173,6 +173,4 @@ This decision record is successful when:
 - [architecture-boundaries.md](architecture-boundaries.md)
 - [bff-boundary-adr.md](bff-boundary-adr.md)
 - [README.md](../README.md)
-- [environment_contract.py](../src/saas/environment_contract.py)
-- [provisioning.py](../src/saas/provisioning.py)
 - [SOLO_MAINTAINER_SIMPLIFICATION.md](architecture/SOLO_MAINTAINER_SIMPLIFICATION.md)
