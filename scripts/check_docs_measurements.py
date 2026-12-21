@@ -50,11 +50,12 @@ FACADE_TARGETS: tuple[tuple[str, str], ...] = (
         "`read_query_helpers.py` (not in the first inventory)",
         "backend_app/read_query_helpers.py",
     ),
+    ("`read_queries/*`", "backend_app/read_queries"),
     ("`routers/*`", "backend_app/routers"),
 )
 
-# A function that receives the facade as a parameter is still a facade reader; two of the
-# five targets above never import it.
+# A function that receives the facade as a parameter is still a facade reader; three of the
+# six targets above never import it.
 FACADE_PARAM_NAMES = frozenset({"main", "backend_main", "main_module"})
 
 # How tests bind the facade before patching an attribute on it.
