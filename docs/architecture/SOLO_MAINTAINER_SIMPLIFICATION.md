@@ -122,6 +122,29 @@ release paths:
 - The read-query branch bodies were verified AST-equivalent to the originals; targeted
   backend, parity, docs-measurement, and Ruff-baseline tests pass.
 
+### Phase 4 progress: admin and ritual panel hotspots (2026-12-21)
+
+The third Phase 4 target was reduced without changing rendered labels, DOM
+structure, or action callbacks:
+
+- `AdminModePanel.tsx` dropped from 38.2 KB / 856 lines to 12.2 KB / 347 lines.
+  Tab forms and lists now live in `spa-web/src/components/atlas-shell/admin/`
+  (`AdminCycleCreateForm`, `AdminCyclesList`, `AdminUserCreateForm`,
+  `AdminUsersList`, `AdminTeamCreateForm`, `AdminTeamsList`,
+  `AdminBackupPanel`, `AdminAuditPanel`, `AdminAiHealthPanel`), with shared
+  draft types in `adminTypes.ts`. The panel keeps the role gate, tab state,
+  manager/user/team memos, cycle-owner drafts, and status banners, and
+  re-exports the existing draft types for callers such as `useAdminActions.ts`.
+- `RitualModePanel.tsx` dropped from 36.7 KB / 739 lines to 6.2 KB / 183 lines.
+  Wizard steps now live in `spa-web/src/components/atlas-shell/ritual/`
+  (`RitualReviewStep`, `RitualCheckInStep`, `RitualPlanStep`), with the per-KR
+  card and experiment form/lifecycle split into `RitualCheckInCard`,
+  `RitualExperimentForm`, and `RitualExperimentLifecycle`; shared view and prop
+  types live in `ritualTypes.ts`.
+- The existing Admin and Ritual panel tests, SPA typecheck, whole-workspace
+  ESLint (no errors; only pre-existing test-file unused-import warnings), and
+  all 372 SPA tests pass; no backend or API surface changed.
+
 ---
 
 ## Execution record

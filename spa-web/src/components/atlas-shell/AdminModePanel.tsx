@@ -6,16 +6,36 @@ import type {
   AdminAiHealthResponse,
   AdminDbRestoreResponse,
   AdminPdfHealthResponse,
-  AuditEventSummaryView,
-  AuditSummaryBucketView,
   AuditSummaryView,
   CycleSummary,
   ReadQueryTeam,
   ReadQueryUser,
 } from "@/lib/api";
-import { passwordLimitMessage } from "@/lib/password-limit";
 
-export type AdminTab = "cycles" | "users" | "teams" | "backup" | "audit" | "ai";
+import AdminAiHealthPanel from "@/components/atlas-shell/admin/AdminAiHealthPanel";
+import AdminAuditPanel from "@/components/atlas-shell/admin/AdminAuditPanel";
+import AdminBackupPanel from "@/components/atlas-shell/admin/AdminBackupPanel";
+import AdminCycleCreateForm from "@/components/atlas-shell/admin/AdminCycleCreateForm";
+import AdminCyclesList from "@/components/atlas-shell/admin/AdminCyclesList";
+import AdminTeamCreateForm from "@/components/atlas-shell/admin/AdminTeamCreateForm";
+import AdminTeamsList from "@/components/atlas-shell/admin/AdminTeamsList";
+import AdminUserCreateForm from "@/components/atlas-shell/admin/AdminUserCreateForm";
+import AdminUsersList from "@/components/atlas-shell/admin/AdminUsersList";
+import type {
+  AdminCreateCycleDraft,
+  AdminResetDraft,
+  AdminTab,
+  AdminTeamDraft,
+  AdminUserDraft,
+} from "@/components/atlas-shell/admin/adminTypes";
+
+export type {
+  AdminCreateCycleDraft,
+  AdminResetDraft,
+  AdminTab,
+  AdminTeamDraft,
+  AdminUserDraft,
+} from "@/components/atlas-shell/admin/adminTypes";
 
 const ADMIN_TABS: ReadonlyArray<{ id: AdminTab; label: string }> = [
   { id: "cycles", label: "Cycles" },
@@ -25,35 +45,6 @@ const ADMIN_TABS: ReadonlyArray<{ id: AdminTab; label: string }> = [
   { id: "audit", label: "Audit" },
   { id: "ai", label: "AI/PDF Health" },
 ];
-
-export type AdminUserDraft = {
-  username: string;
-  displayName: string;
-  password: string;
-  role: "admin" | "manager" | "member";
-  managerId: string;
-  teamId: string;
-  mustChangePassword: boolean;
-};
-
-export type AdminTeamDraft = {
-  name: string;
-  description: string;
-};
-
-export type AdminResetDraft = {
-  userId: string;
-  newPassword: string;
-  requireChange: boolean;
-};
-
-export type AdminCreateCycleDraft = {
-  title: string;
-  startDate: string;
-  endDate: string;
-  isActive: boolean;
-  ownerManagerId: string;
-};
 
 type AdminModePanelProps = {
   isAdmin: boolean;
@@ -198,29 +189,7 @@ export default function AdminModePanel({
     }
     return map;
   }, [adminTeams]);
-  const formatBucketValue = (bucket: AuditSummaryBucketView): string => {
-    if (bucket.value === null || bucket.value === undefined || bucket.value === "") {
-      return "Unassigned";
-    }
-    return String(bucket.value);
-  };
-  const renderBuckets = (label: string, buckets: AuditSummaryBucketView[] | undefined) => (
-    <div style={{ marginTop: "0.55rem", border: "1px solid var(--line)", borderRadius: 10, padding: "0.55rem" }}>
-      <div style={{ fontSize: "0.84rem", color: "var(--ink-soft)" }}>{label}</div>
-      {buckets && buckets.length ? (
-        <div className="report-list" style={{ marginTop: "0.35rem" }}>
-          {buckets.map((bucket) => (
-            <article key={`${label}-${String(bucket.value)}`} className="report-list-row compact">
-              <strong>{formatBucketValue(bucket)}</strong>
-              <span>{bucket.count}</span>
-            </article>
-          ))}
-        </div>
-      ) : (
-        <p style={{ margin: "0.25rem 0 0", color: "var(--ink-soft)" }}>No data.</p>
-      )}
-    </div>
-  );
+
   return (
     <section className="panel" style={{ marginTop: "0.9rem", padding: "0.9rem" }}>
       <p className="kicker">{isAdmin ? "Admin" : "Cycle Management"}</p>
@@ -266,368 +235,65 @@ export default function AdminModePanel({
             }}
           >
             {adminTab === "cycles" ? (
-              <>
-                <p className="kicker" style={{ margin: 0 }}>
-                  Create cycle
-                </p>
-                <div className="grid-2" style={{ marginTop: "0.45rem", gap: "0.5rem" }}>
-                  <input
-                    className="input"
-                    value={adminCreateCycleDraft.title}
-                    onChange={(event) =>
-                      setAdminCreateCycleDraft((prev) => ({ ...prev, title: event.target.value }))
-                    }
-                    placeholder="Cycle title (example: Q1-2026)"
-                  />
-                  <label style={{ display: "flex", alignItems: "center", gap: "0.4rem", fontSize: "0.86rem" }}>
-                    <input
-                      type="checkbox"
-                      checked={adminCreateCycleDraft.isActive}
-                      onChange={(event) =>
-                        setAdminCreateCycleDraft((prev) => ({ ...prev, isActive: event.target.checked }))
-                      }
-                    />
-                    Active cycle
-                  </label>
-                  <input
-                    type="date"
-                    className="input"
-                    value={adminCreateCycleDraft.startDate}
-                    onChange={(event) =>
-                      setAdminCreateCycleDraft((prev) => ({ ...prev, startDate: event.target.value }))
-                    }
-                  />
-                  <input
-                    type="date"
-                    className="input"
-                    value={adminCreateCycleDraft.endDate}
-                    onChange={(event) =>
-                      setAdminCreateCycleDraft((prev) => ({ ...prev, endDate: event.target.value }))
-                    }
-                  />
-                  <select
-                    className="input"
-                    value={adminCreateCycleDraft.ownerManagerId}
-                    onChange={(event) =>
-                      setAdminCreateCycleDraft((prev) => ({ ...prev, ownerManagerId: event.target.value }))
-                    }
-                    disabled={!isAdmin}
-                    title={isAdmin ? undefined : "Cycles created by managers are anchored on the manager."}
-                  >
-                    <option value="">
-                      {isAdmin
-                        ? "Select cycle owner (manager/admin)"
-                        : "You will be set as the cycle owner"}
-                    </option>
-                    {managerOptions.map((row) => (
-                      <option key={`cycle-owner-${row.id}`} value={String(row.id)}>
-                        {String(row.display_name || row.username || "").trim() || row.username}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-                <button
-                  className="primary-button"
-                  type="button"
-                  onClick={onAdminCreateCycle}
-                  style={{ marginTop: "0.5rem" }}
-                >
-                  Create cycle
-                </button>
-              </>
+              <AdminCycleCreateForm
+                isAdmin={isAdmin}
+                adminCreateCycleDraft={adminCreateCycleDraft}
+                setAdminCreateCycleDraft={setAdminCreateCycleDraft}
+                onAdminCreateCycle={onAdminCreateCycle}
+                managerOptions={managerOptions}
+              />
             ) : null}
 
             {adminTab === "users" ? (
-              <>
-                <p className="kicker" style={{ margin: 0 }}>
-                  Create user
-                </p>
-                <div className="grid-2" style={{ marginTop: "0.45rem", gap: "0.5rem" }}>
-                  <input
-                    className="input"
-                    value={adminUserDraft.username}
-                    onChange={(event) => setAdminUserDraft((prev) => ({ ...prev, username: event.target.value }))}
-                    placeholder="Username"
-                  />
-                  <input
-                    className="input"
-                    value={adminUserDraft.displayName}
-                    onChange={(event) => setAdminUserDraft((prev) => ({ ...prev, displayName: event.target.value }))}
-                    placeholder="Display name"
-                  />
-                  <input
-                    className="input"
-                    type="password"
-                    value={adminUserDraft.password}
-                    onChange={(event) => setAdminUserDraft((prev) => ({ ...prev, password: event.target.value }))}
-                    placeholder="Password"
-                  />
-                  {passwordLimitMessage(adminUserDraft.password) ? (
-                    <p style={{ margin: "0.3rem 0 0", color: "var(--danger, #b3261e)", fontSize: "0.82rem" }}>
-                      {passwordLimitMessage(adminUserDraft.password)}
-                    </p>
-                  ) : null}
-                  <select
-                    className="input"
-                    value={adminUserDraft.role}
-                    onChange={(event) =>
-                      setAdminUserDraft((prev) => ({
-                        ...prev,
-                        role: event.target.value as "admin" | "manager" | "member",
-                      }))
-                    }
-                  >
-                    <option value="member">member</option>
-                    <option value="manager">manager</option>
-                    <option value="admin">admin</option>
-                  </select>
-                  <select
-                    className="input"
-                    value={adminUserDraft.managerId}
-                    onChange={(event) => setAdminUserDraft((prev) => ({ ...prev, managerId: event.target.value }))}
-                    disabled={adminUserDraft.role !== "member"}
-                  >
-                    <option value="">
-                      {adminUserDraft.role === "member" ? "Select manager" : "Manager not required"}
-                    </option>
-                    {managerOptions.map((row) => (
-                      <option key={`user-manager-${row.id}`} value={String(row.id)}>
-                        {String(row.display_name || row.username || "").trim() || row.username}
-                      </option>
-                    ))}
-                  </select>
-                  <select
-                    className="input"
-                    value={adminUserDraft.teamId}
-                    onChange={(event) => setAdminUserDraft((prev) => ({ ...prev, teamId: event.target.value }))}
-                  >
-                    <option value="">Select team (optional)</option>
-                    {adminTeams
-                      .slice()
-                      .sort((a, b) => String(a.name || "").localeCompare(String(b.name || "")))
-                      .map((row) => (
-                        <option key={`user-team-${row.id}`} value={String(row.id)}>
-                          {String(row.name || "").trim() || `Team ${row.id}`}
-                        </option>
-                      ))}
-                  </select>
-                </div>
-                <label style={{ marginTop: "0.4rem", display: "flex", alignItems: "center", gap: "0.4rem", fontSize: "0.86rem" }}>
-                  <input
-                    type="checkbox"
-                    checked={adminUserDraft.mustChangePassword}
-                    onChange={(event) =>
-                      setAdminUserDraft((prev) => ({ ...prev, mustChangePassword: event.target.checked }))
-                    }
-                  />
-                  Require password change at first login
-                </label>
-                <button className="primary-button" type="button" onClick={onAdminCreateUser} style={{ marginTop: "0.5rem" }}>
-                  Create user
-                </button>
-              </>
+              <AdminUserCreateForm
+                adminUserDraft={adminUserDraft}
+                setAdminUserDraft={setAdminUserDraft}
+                onAdminCreateUser={onAdminCreateUser}
+                managerOptions={managerOptions}
+                adminTeams={adminTeams}
+              />
             ) : null}
 
             {adminTab === "teams" ? (
-              <>
-                <p className="kicker" style={{ margin: 0 }}>
-                  Create team
-                </p>
-                <div className="grid-2" style={{ marginTop: "0.45rem", gap: "0.5rem" }}>
-                  <input
-                    className="input"
-                    value={adminTeamDraft.name}
-                    onChange={(event) => setAdminTeamDraft((prev) => ({ ...prev, name: event.target.value }))}
-                    placeholder="Team name"
-                  />
-                  <input
-                    className="input"
-                    value={adminTeamDraft.description}
-                    onChange={(event) => setAdminTeamDraft((prev) => ({ ...prev, description: event.target.value }))}
-                    placeholder="Description (optional)"
-                  />
-                </div>
-                <button className="primary-button" type="button" onClick={onAdminCreateTeam} style={{ marginTop: "0.5rem" }}>
-                  Create team
-                </button>
-              </>
+              <AdminTeamCreateForm
+                adminTeamDraft={adminTeamDraft}
+                setAdminTeamDraft={setAdminTeamDraft}
+                onAdminCreateTeam={onAdminCreateTeam}
+              />
             ) : null}
 
             {adminTab === "backup" ? (
-              <>
-                <p className="kicker" style={{ margin: 0 }}>
-                  Database backup/restore
-                </p>
-                <p style={{ margin: "0.35rem 0 0", color: "var(--ink-soft)" }}>
-                  Restore is guarded and requires `OKR_ENABLE_DIRECT_DB_RESTORE=true` plus non-production runtime.
-                </p>
-                <button
-                  className="primary-button"
-                  type="button"
-                  onClick={onAdminBackupExport}
-                  disabled={adminBackupPending}
-                  style={{ marginTop: "0.5rem" }}
-                >
-                  {adminBackupPending ? "Working..." : "Download Backup JSON"}
-                </button>
-                <div style={{ marginTop: "0.6rem" }}>
-                  <input
-                    type="file"
-                    accept=".json,application/json"
-                    onChange={(event) => {
-                      const file = event.target.files?.[0] || null;
-                      setAdminBackupFile(file);
-                      setAdminBackupRestoreResult(null);
-                    }}
-                  />
-                </div>
-                <input
-                  className="input"
-                  value={adminBackupConfirm}
-                  onChange={(event) => setAdminBackupConfirm(event.target.value)}
-                  placeholder='Type RESTORE to confirm'
-                  style={{ marginTop: "0.45rem" }}
-                />
-                <button
-                  className="primary-button"
-                  type="button"
-                  onClick={onAdminBackupRestore}
-                  disabled={adminBackupPending}
-                  style={{ marginTop: "0.5rem" }}
-                >
-                  {adminBackupPending ? "Working..." : "Restore Backup"}
-                </button>
-                {adminBackupRestoreResult ? (
-                  <div style={{ marginTop: "0.55rem", border: "1px solid var(--line)", borderRadius: 10, padding: "0.55rem" }}>
-                    <div style={{ fontSize: "0.84rem", color: "var(--ink-soft)" }}>Restore summary</div>
-                    <p style={{ margin: "0.2rem 0 0" }}>Format: {String(adminBackupRestoreResult.format || "-")}</p>
-                    <p style={{ margin: "0.2rem 0 0" }}>
-                      Exported at: {formatOptionalDate(adminBackupRestoreResult.exported_at)}
-                    </p>
-                    <details style={{ marginTop: "0.3rem" }}>
-                      <summary style={{ cursor: "pointer", fontSize: "0.84rem", color: "var(--ink-soft)" }}>
-                        Restored row counts
-                      </summary>
-                      <pre style={{ margin: "0.3rem 0 0", whiteSpace: "pre-wrap", fontSize: "0.8rem" }}>
-                        {JSON.stringify(adminBackupRestoreResult.restored_counts || {}, null, 2)}
-                      </pre>
-                    </details>
-                  </div>
-                ) : null}
-              </>
+              <AdminBackupPanel
+                adminBackupPending={adminBackupPending}
+                onAdminBackupExport={onAdminBackupExport}
+                setAdminBackupFile={setAdminBackupFile}
+                setAdminBackupRestoreResult={setAdminBackupRestoreResult}
+                adminBackupConfirm={adminBackupConfirm}
+                setAdminBackupConfirm={setAdminBackupConfirm}
+                onAdminBackupRestore={onAdminBackupRestore}
+                adminBackupRestoreResult={adminBackupRestoreResult}
+                formatOptionalDate={formatOptionalDate}
+              />
             ) : null}
 
             {adminTab === "audit" ? (
-              <>
-                <p className="kicker" style={{ margin: 0 }}>
-                  Audit summary
-                </p>
-                <div style={{ display: "flex", gap: "0.45rem", marginTop: "0.45rem", flexWrap: "wrap" }}>
-                  <button
-                    className="primary-button"
-                    type="button"
-                    disabled={adminAuditSummaryPending}
-                    onClick={onLoadAdminAuditSummary}
-                  >
-                    {adminAuditSummaryPending ? "Loading..." : "Refresh Summary"}
-                  </button>
-                </div>
-                {adminAuditSummaryError ? (
-                  <p style={{ margin: "0.4rem 0 0", color: "var(--error)" }}>{adminAuditSummaryError}</p>
-                ) : null}
-                {adminAuditSummary ? (
-                  <>
-                    <div className="report-card-grid" style={{ marginTop: "0.55rem" }}>
-                      <article className="report-card">
-                        <span className="kicker">Events</span>
-                        <strong>{adminAuditSummary.total_events ?? 0}</strong>
-                      </article>
-                      <article className="report-card">
-                        <span className="kicker">Success</span>
-                        <strong>{adminAuditSummary.success_events ?? 0}</strong>
-                      </article>
-                      <article className="report-card">
-                        <span className="kicker">Failure</span>
-                        <strong>{adminAuditSummary.failure_events ?? 0}</strong>
-                      </article>
-                      <article className="report-card">
-                        <span className="kicker">Latest</span>
-                        <strong>{formatOptionalDate(adminAuditSummary.latest_event_at)}</strong>
-                      </article>
-                    </div>
-                    {renderBuckets("By actor role", adminAuditSummary.by_actor_role)}
-                    {renderBuckets("By actor team", adminAuditSummary.by_actor_team_id)}
-                    {renderBuckets("By target type", adminAuditSummary.by_target_type)}
-                    {renderBuckets("By entity", adminAuditSummary.by_entity)}
-                    {renderBuckets("By action", adminAuditSummary.by_action)}
-                    <div style={{ marginTop: "0.55rem", border: "1px solid var(--line)", borderRadius: 10, padding: "0.55rem" }}>
-                      <div style={{ fontSize: "0.84rem", color: "var(--ink-soft)" }}>Recent events</div>
-                      {adminAuditSummary.recent_events?.length ? (
-                        <div className="report-list" style={{ marginTop: "0.35rem" }}>
-                          {adminAuditSummary.recent_events.map((event) => (
-                            <AuditEventRow key={event.id} event={event} />
-                          ))}
-                        </div>
-                      ) : (
-                        <p style={{ margin: "0.25rem 0 0", color: "var(--ink-soft)" }}>No audit events in this window.</p>
-                      )}
-                    </div>
-                  </>
-                ) : (
-                  <p style={{ margin: "0.45rem 0 0", color: "var(--ink-soft)" }}>
-                    Audit summary will load when this tab is opened.
-                  </p>
-                )}
-              </>
+              <AdminAuditPanel
+                adminAuditSummary={adminAuditSummary}
+                adminAuditSummaryPending={adminAuditSummaryPending}
+                adminAuditSummaryError={adminAuditSummaryError}
+                onLoadAdminAuditSummary={onLoadAdminAuditSummary}
+                formatOptionalDate={formatOptionalDate}
+              />
             ) : null}
 
             {adminTab === "ai" ? (
-              <>
-                <p className="kicker" style={{ margin: 0 }}>
-                  AI/PDF health
-                </p>
-                <div style={{ display: "flex", gap: "0.45rem", marginTop: "0.45rem", flexWrap: "wrap" }}>
-                  <button
-                    className="primary-button"
-                    type="button"
-                    disabled={adminHealthPending}
-                    onClick={onLoadAdminHealthConfig}
-                  >
-                    {adminHealthPending ? "Checking..." : "Check Config Only"}
-                  </button>
-                  <button
-                    className="primary-button"
-                    type="button"
-                    disabled={adminHealthPending}
-                    onClick={onLoadAdminHealthLive}
-                  >
-                    {adminHealthPending ? "Checking..." : "Run Live Probe"}
-                  </button>
-                </div>
-                {adminAiHealth ? (
-                  <div style={{ marginTop: "0.55rem", border: "1px solid var(--line)", borderRadius: 10, padding: "0.55rem" }}>
-                    <div style={{ fontSize: "0.84rem", color: "var(--ink-soft)" }}>AI Provider</div>
-                    <p style={{ margin: "0.2rem 0 0" }}>
-                      {String(adminAiHealth.provider || "unknown")} - status: {String(adminAiHealth.status || "unknown")}
-                    </p>
-                    <p style={{ margin: "0.2rem 0 0", color: "var(--ink-soft)" }}>
-                      {String(adminAiHealth.probe_message || adminAiHealth.config_message || "")}
-                    </p>
-                  </div>
-                ) : null}
-                {adminPdfHealth ? (
-                  <div style={{ marginTop: "0.55rem", border: "1px solid var(--line)", borderRadius: 10, padding: "0.55rem" }}>
-                    <div style={{ fontSize: "0.84rem", color: "var(--ink-soft)" }}>PDF Runtime</div>
-                    <p style={{ margin: "0.2rem 0 0" }}>
-                      method: {String(adminPdfHealth.method || "unknown")} - supported: {adminPdfHealth.supported_method ? "yes" : "no"}
-                    </p>
-                    <p style={{ margin: "0.2rem 0 0", color: "var(--ink-soft)" }}>
-                      playwright: {adminPdfHealth.playwright_available ? "available" : "missing"} - pdfshift key:{" "}
-                      {adminPdfHealth.pdfshift_api_key_configured ? "set" : "missing"}
-                    </p>
-                  </div>
-                ) : null}
-              </>
+              <AdminAiHealthPanel
+                adminHealthPending={adminHealthPending}
+                onLoadAdminHealthConfig={onLoadAdminHealthConfig}
+                onLoadAdminHealthLive={onLoadAdminHealthLive}
+                adminAiHealth={adminAiHealth}
+                adminPdfHealth={adminPdfHealth}
+              />
             ) : null}
           </div>
 
@@ -639,218 +305,43 @@ export default function AdminModePanel({
           {adminCycleMessage ? <p style={{ margin: "0.3rem 0", color: "var(--accent)" }}>{adminCycleMessage}</p> : null}
 
           {adminTab === "cycles" ? (
-            <div className="atlas-node-list" style={{ maxHeight: "52vh" }}>
-              {adminCycles.length ? (
-                adminCycles.map((cycle) => (
-                  <div
-                    key={cycle.id}
-                    style={{
-                      border: "1px solid var(--line)",
-                      borderRadius: 10,
-                      background: "var(--surface-alt)",
-                      padding: "0.58rem 0.62rem",
-                      marginBottom: "0.45rem",
-                    }}
-                  >
-                    <div style={{ display: "flex", justifyContent: "space-between", gap: "0.5rem", flexWrap: "wrap" }}>
-                      <div>
-                        <strong>{cycle.title}</strong>
-                        <div style={{ fontSize: "0.82rem", color: "var(--ink-soft)", marginTop: "0.1rem" }}>
-                          {cyclePeriodLabel(cycle) || `${toDateInputValue(cycle.start_date)} to ${toDateInputValue(cycle.end_date)}`}
-                        </div>
-                        <div style={{ fontSize: "0.8rem", color: "var(--ink-soft)", marginTop: "0.1rem" }}>
-                          Owner: {cycle.owner_manager_id ? (userLabelById.get(cycle.owner_manager_id) || "Unknown manager") : "Unassigned"}
-                        </div>
-                      </div>
-                      <div style={{ fontSize: "0.82rem", color: cycle.is_active ? "var(--accent)" : "var(--ink-soft)" }}>
-                        {cycle.is_active ? "Active" : "Inactive"}
-                      </div>
-                    </div>
-                    <div style={{ display: "flex", gap: "0.45rem", marginTop: "0.48rem", flexWrap: "wrap" }}>
-                      <select
-                        className="input"
-                        value={cycleOwnerDraftById[cycle.id] ?? String(cycle.owner_manager_id || "")}
-                        onChange={(event) =>
-                          setCycleOwnerDraftById((prev) => ({ ...prev, [cycle.id]: event.target.value }))
-                        }
-                        style={{ minWidth: 220 }}
-                      >
-                        <option value="">Select owner</option>
-                        {managerOptions.map((row) => (
-                          <option key={`cycle-owner-row-${cycle.id}-${row.id}`} value={String(row.id)}>
-                            {String(row.display_name || row.username || "").trim() || row.username}
-                          </option>
-                        ))}
-                      </select>
-                      <button
-                        className="primary-button"
-                        type="button"
-                        onClick={() => {
-                          const raw = cycleOwnerDraftById[cycle.id] ?? String(cycle.owner_manager_id || "");
-                          const parsed = Number.parseInt(raw, 10);
-                          onAdminUpdateCycleOwner(cycle, Number.isFinite(parsed) && parsed > 0 ? parsed : null);
-                        }}
-                      >
-                        Save owner
-                      </button>
-                      <button
-                        className="primary-button"
-                        type="button"
-                        onClick={() => onAdminSetCycleActive(cycle, !cycle.is_active)}
-                      >
-                        {cycle.is_active ? "Deactivate" : "Activate"}
-                      </button>
-                      <button className="primary-button" type="button" onClick={() => onAdminDeleteCycle(cycle)}>
-                        Delete
-                      </button>
-                    </div>
-                  </div>
-                ))
-              ) : (
-                <p style={{ margin: 0, color: "var(--ink-soft)" }}>No cycles found.</p>
-              )}
-            </div>
+            <AdminCyclesList
+              adminCycles={adminCycles}
+              cycleOwnerDraftById={cycleOwnerDraftById}
+              setCycleOwnerDraftById={setCycleOwnerDraftById}
+              managerOptions={managerOptions}
+              userLabelById={userLabelById}
+              onAdminUpdateCycleOwner={onAdminUpdateCycleOwner}
+              onAdminSetCycleActive={onAdminSetCycleActive}
+              onAdminDeleteCycle={onAdminDeleteCycle}
+              cyclePeriodLabel={cyclePeriodLabel}
+              toDateInputValue={toDateInputValue}
+            />
           ) : null}
 
           {adminTab === "users" ? (
-            <div className="atlas-node-list" style={{ maxHeight: "52vh" }}>
-              {adminUsers.length ? (
-                adminUsers.map((row) => (
-                  <div key={row.id} style={{ border: "1px solid var(--line)", borderRadius: 10, background: "var(--surface-alt)", padding: "0.58rem 0.62rem", marginBottom: "0.45rem" }}>
-                    <div style={{ display: "flex", justifyContent: "space-between", gap: "0.5rem", flexWrap: "wrap" }}>
-                      <div>
-                        <strong>{row.display_name || row.username}</strong>
-                        <div style={{ fontSize: "0.82rem", color: "var(--ink-soft)" }}>
-                          Username: {row.username} | Role: {row.role}
-                        </div>
-                        <div style={{ fontSize: "0.8rem", color: "var(--ink-soft)", marginTop: "0.1rem" }}>
-                          Manager: {row.manager_id ? (userLabelById.get(row.manager_id) || "Unknown") : "None"} | Team:{" "}
-                          {row.team_id ? (teamLabelById.get(row.team_id) || "Unknown") : "None"}
-                        </div>
-                      </div>
-                      <div style={{ fontSize: "0.82rem", color: row.is_active ? "var(--accent)" : "var(--ink-soft)" }}>
-                        {row.is_active ? "Active" : "Inactive"}
-                      </div>
-                    </div>
-                    <div style={{ display: "flex", gap: "0.45rem", marginTop: "0.48rem", flexWrap: "wrap" }}>
-                      <button className="primary-button" type="button" onClick={() => onAdminToggleUserActive(row)}>
-                        {row.is_active ? "Deactivate" : "Activate"}
-                      </button>
-                      {isAdmin ? (
-                        <button
-                          className="primary-button"
-                          type="button"
-                          onClick={() => {
-                            setAdminResetDraft((prev) => ({
-                              ...prev,
-                              userId: prev.userId === String(row.id) ? "" : String(row.id),
-                              newPassword: "",
-                            }));
-                          }}
-                        >
-                          {adminResetDraft.userId === String(row.id) ? "Cancel password change" : "Change password"}
-                        </button>
-                      ) : null}
-                    </div>
-                    {isAdmin && adminResetDraft.userId === String(row.id) ? (
-                      <div style={{ marginTop: "0.55rem", paddingTop: "0.55rem", borderTop: "1px solid var(--line)" }}>
-                        <p style={{ margin: 0, color: "var(--ink-soft)", fontSize: "0.82rem" }}>
-                          At least 12 characters with uppercase, lowercase, number, and symbol.
-                        </p>
-                        <input
-                          className="input"
-                          type="password"
-                          value={adminResetDraft.newPassword}
-                          onChange={(event) => setAdminResetDraft((prev) => ({ ...prev, newPassword: event.target.value }))}
-                          placeholder="New password"
-                          autoComplete="new-password"
-                          style={{ marginTop: "0.4rem" }}
-                        />
-                        {passwordLimitMessage(adminResetDraft.newPassword) ? (
-                          <p style={{ margin: "0.3rem 0 0", color: "var(--danger, #b3261e)", fontSize: "0.82rem" }}>
-                            {passwordLimitMessage(adminResetDraft.newPassword)}
-                          </p>
-                        ) : null}
-                        <label style={{ marginTop: "0.4rem", display: "flex", alignItems: "center", gap: "0.4rem", fontSize: "0.86rem" }}>
-                          <input
-                            type="checkbox"
-                            checked={adminResetDraft.requireChange}
-                            onChange={(event) => setAdminResetDraft((prev) => ({ ...prev, requireChange: event.target.checked }))}
-                          />
-                          Require change at next login
-                        </label>
-                        <button className="primary-button" type="button" onClick={onAdminResetPassword} style={{ marginTop: "0.5rem" }}>
-                          Reset password
-                        </button>
-                      </div>
-                    ) : null}
-                  </div>
-                ))
-              ) : (
-                <p style={{ margin: 0, color: "var(--ink-soft)" }}>No users found.</p>
-              )}
-            </div>
+            <AdminUsersList
+              adminUsers={adminUsers}
+              userLabelById={userLabelById}
+              teamLabelById={teamLabelById}
+              isAdmin={isAdmin}
+              adminResetDraft={adminResetDraft}
+              setAdminResetDraft={setAdminResetDraft}
+              onAdminToggleUserActive={onAdminToggleUserActive}
+              onAdminResetPassword={onAdminResetPassword}
+            />
           ) : null}
 
           {adminTab === "teams" ? (
-            <div className="atlas-node-list" style={{ maxHeight: "52vh" }}>
-              {adminTeams.length ? (
-                adminTeams.map((team) => (
-                  <div key={team.id} style={{ border: "1px solid var(--line)", borderRadius: 10, background: "var(--surface-alt)", padding: "0.58rem 0.62rem", marginBottom: "0.45rem" }}>
-                    <input
-                      className="input"
-                      value={team.name}
-                      onChange={(event) =>
-                        setAdminTeams((prev) =>
-                          prev.map((item) => (item.id === team.id ? { ...item, name: event.target.value } : item)),
-                        )
-                      }
-                    />
-                    <input
-                      className="input"
-                      value={String(team.description || "")}
-                      onChange={(event) =>
-                        setAdminTeams((prev) =>
-                          prev.map((item) =>
-                            item.id === team.id ? { ...item, description: event.target.value } : item,
-                          ),
-                        )
-                      }
-                      style={{ marginTop: "0.35rem" }}
-                    />
-                    <div style={{ display: "flex", gap: "0.45rem", marginTop: "0.48rem", flexWrap: "wrap" }}>
-                      <button className="primary-button" type="button" onClick={() => onAdminUpdateTeam(team)}>
-                        Update
-                      </button>
-                      <button className="primary-button" type="button" onClick={() => onAdminDeleteTeam(team)}>
-                        Delete
-                      </button>
-                    </div>
-                  </div>
-                ))
-              ) : (
-                <p style={{ margin: 0, color: "var(--ink-soft)" }}>No teams found.</p>
-              )}
-            </div>
+            <AdminTeamsList
+              adminTeams={adminTeams}
+              setAdminTeams={setAdminTeams}
+              onAdminUpdateTeam={onAdminUpdateTeam}
+              onAdminDeleteTeam={onAdminDeleteTeam}
+            />
           ) : null}
         </>
       )}
     </section>
-  );
-}
-
-function AuditEventRow({ event }: { event: AuditEventSummaryView }) {
-  return (
-    <article className="report-list-row compact">
-      <strong>
-        {String(event.action || "-")} / {String(event.entity || "-")}
-      </strong>
-      <span>
-        {String(event.actor || "unknown")} • {String(event.result || "-")} • {String(event.target_type || "-")}
-      </span>
-      <span className="muted">
-        {String(event.created_at || "-")}
-      </span>
-    </article>
   );
 }
