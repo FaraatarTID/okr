@@ -156,7 +156,7 @@ On-premise deployments continue to use the existing supported deployment profile
 ## Immediate execution sequence
 
 1. Approve this roadmap and the linked single-tenant design.
-2. Define the customer-environment manifest and lifecycle contract in [Customer Environment Contract](../saas/customer-environment-contract.md).
+2. Define the customer-environment manifest and lifecycle contract. The 2026-09-20 contract implementation was retired on 2026-12-20; it remains recoverable at tag `archive/enterprise-saas-baseline` and is recorded in [SOLO_MAINTAINER_SIMPLIFICATION.md](SOLO_MAINTAINER_SIMPLIFICATION.md).
 3. Build one repeatable isolated environment from the existing artifacts.
 4. Add versioned deployment, health-gated promotion, and application rollback.
 5. Execute the [Hamravesh/Darkube provider evidence handoff](../saas/provider-evidence-handoff.md), add provider-backed backup/restore, and document measured RPO/RTO before onboarding real data.

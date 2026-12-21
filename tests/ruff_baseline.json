@@ -163,18 +163,6 @@
     "src/domain/read_queries.py": {
       "BLE001": 2
     },
-    "src/saas/backup_operations.py": {
-      "S101": 1
-    },
-    "src/saas/provisioning.py": {
-      "BLE001": 1,
-      "S101": 1
-    },
-    "src/saas/release_operations.py": {
-      "BLE001": 3,
-      "S101": 2,
-      "S110": 1
-    },
     "src/services/ai_service.py": {
       "BLE001": 9
     },

@@ -45,11 +45,13 @@ that one module together with the tests that patch it, as the two done modules w
 | [main_workflow_handlers.py](../backend_app/main_workflow_handlers.py) | One function-level import | Not started |
 | `backend_app/routers/*` | `Depends(main.…)` and `main._require_admin_actor_scope(...)` | Not started |
 
-Two seams were deliberately kept because callers still depend on them, so their `noqa: F401` markers stay:
+One seam remains deliberately kept because callers still depend on it, so its `noqa: F401` marker stays:
 
-- `require_control_plane_operator` is still read from the facade by the control-plane router through `getattr(main, …)`.
 - `require_service_access` is still bound by every router as `Depends(main.require_service_access)`, and tests
   override it on the facade with `dependency_overrides`.
+
+The control-plane operator policy and router were retired with the cross-customer fleet surface on
+2026-12-20; see [SOLO_MAINTAINER_SIMPLIFICATION.md](architecture/SOLO_MAINTAINER_SIMPLIFICATION.md).
 
 Tests that patched `backend_main._resolve_scope_for_actor` to influence the service dependency were moved to patch
 `backend_app.scope_resolution`, which is the seam the dependency now uses. Handlers and routers still resolve the
@@ -76,7 +78,7 @@ that read it take it in `register_*_routes(router, main)`. A scan that follows i
 which is why `getattr(backend_main, "name", None)` and `_resolve_backend_main().x` have to be resolved by name.
 
 <!-- measured:facade-cost:start -->
-**187 sites on 60 distinct names in 23 test files.** They target the `backend_main` alias, none is a `delattr`, and 86
+**185 sites on 58 distinct names in 22 test files.** They target the `backend_main` alias, none is a `delattr`, and 85
 are multi-line calls.
 
 | Module | Names read through the facade | Of those, patched by tests | Patch sites |
@@ -85,12 +87,12 @@ are multi-line calls.
 | `main_workflow_handlers.py` | 12 | 3 | 8 |
 | `main_mutation_handlers.py` | 16 | 9 | 17 |
 | `read_query_helpers.py` (not in the first inventory) | 54 | 20 | 61 |
-| `routers/*` | 80 | 26 | 109 |
+| `routers/*` | 77 | 25 | 108 |
 
-The columns overlap: one patch site can target a name that several modules read, so the rows sum to 246, not to the
-187 total.
+The columns overlap: one patch site can target a name that several modules read, so the rows sum to 245, not to the
+185 total.
 
-Of those 187 sites, 158 target a name one of these five modules reads; the other 29 patch names the facade owns
+Of those 185 sites, 157 target a name one of these five modules reads; the other 28 patch names the facade owns
 itself, chiefly `init_database` (23).
 
 The most patched names are `init_database` (23), `_resolve_actor_scope` (19), `get_session_context` (18) and

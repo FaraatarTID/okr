@@ -33,7 +33,7 @@ This backlog is executed through the Architecture Delivery System:
 Execution sources:
 
 - Status ledger: [../architecture-status.md](../architecture-status.md)
-- Working journal: [../WORKLOG.md](../WORKLOG.md)
+- Working journal: `docs/WORKLOG.md` (local, gitignored; not a tracked link)
 
 All items must follow `PLANNED -> IN-PROGRESS -> IMPLEMENTED -> VERIFIED -> CLOSED`.
 `CLOSED` requires the purpose-drill evidence and a one-line retrospective note.

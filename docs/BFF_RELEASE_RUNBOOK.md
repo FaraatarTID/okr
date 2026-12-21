@@ -66,7 +66,7 @@ Proceed to promote only if:
 - repo evidence is green
 
 ## Required artifacts
-- [docs/topology-review.json](../docs/topology-review.json)
+- Topology review manifest for the current release at `.artifacts/topology-review.json` (schema contract: [topology-review](templates/topology-review.example.json)); the historical pending review is archived at [docs/archive/topology-review-2026-09-14.json](../docs/archive/topology-review-2026-09-14.json)
 - Live captures under `.artifacts/` (schema contracts: [security-parity](templates/security-parity.example.json), [failure-isolation](templates/failure-isolation.example.json), [rollback-rehearsal](templates/rollback-rehearsal.example.json))
 - [docs/BFF_RUNTIME_RELEASE_GATE.md](../docs/BFF_RUNTIME_RELEASE_GATE.md)
 - [docs/BFF_RELEASE_SIGNOFF_TEMPLATE.md](../docs/BFF_RELEASE_SIGNOFF_TEMPLATE.md)

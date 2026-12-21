@@ -82,7 +82,7 @@ Point-in-time evidence captures are no longer committed to Git; they are written
 - `uv run python -m scripts.validate_security_parity .artifacts/security-parity.json`
 - `uv run python -m scripts.validate_failure_isolation .artifacts/failure-isolation.json`
 - `uv run python -m scripts.validate_rollback_rehearsal .artifacts/rollback-rehearsal.json`
-- `uv run python -m scripts.validate_topology_review docs/topology-review.json`
+- `uv run python -m scripts.validate_topology_review .artifacts/topology-review.json`
 
 The `docs/templates/*.example.json` files remain the schema contracts and are intentionally
 `pending`; they are not release evidence.

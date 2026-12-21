@@ -2,7 +2,7 @@
 
 Documentation HQ: [README](../../README.md)
 
-Status: executed 2026-12-20 — see [Execution record](#execution-record).
+Status: executed 2026-12-20 — see [Execution record](#execution-record) and [follow-up cleanup](#follow-up-cleanup-retire-the-remaining-saas-ghost-layer-2026-12-20).
 
 ## Engineering Directive: Solo-Maintainer Overhead Reduction
 
@@ -99,7 +99,7 @@ Executed on `main` at `f7465902` on 2026-12-20. Recovery point: annotated tag `a
 - `publish-ghcr.yml`, `verify-ghcr-signatures.yml`, `darkube-prerelease.yml`, and `promote-production.yml` remain the active release chain and were preserved.
 - `promote-production.yml` runs `scripts/check_saas_phase1_evidence.py` in its `phase-1-evidence` job, and `tests/test_phase1_promotion_gate.py` pins that placement as a mandatory promotion gate. To honor the directive's "do not break active deployment paths" constraint, that script, `docs/saas/phase-1-entry-evidence.md`, the `just saas-evidence` recipe, and their tests were retained rather than deleted.
 - `promote-production.yml` also references `OKR_SAAS_ATTESTATION_SECRET`; that declaration remains in `docs/deploy/required-secrets.json` with the deleted fleet workflow removed from its `workflows` list.
-- Fleet tests that imported removed scripts were trimmed to keep coverage of the retained `src/saas` control-plane modules. Tests that only drove removed operator CLIs were removed with their CLIs.
+- Fleet tests that imported removed scripts were trimmed to keep coverage of the then-retained `src/saas` control-plane modules. Tests that only drove removed operator CLIs were removed with their CLIs; the follow-up cleanup below retires those remaining modules too.
 
 ### Phase 3
 
@@ -113,3 +113,50 @@ Executed on `main` at `f7465902` on 2026-12-20. Recovery point: annotated tag `a
 ### Deferred
 
 - Phase 4 hotspot refactors are not part of this change; they remain a separate refactoring programme.
+
+## Follow-up cleanup: retire the remaining SaaS ghost layer (2026-12-20)
+
+The first cleanup left a half-retired `src.saas` surface: the operator CLIs were
+gone, but the library modules and a control-plane API were still wired into the
+backend and tested. Import tracing resolved the boundary:
+
+- `scripts/check_saas_phase1_evidence.py` imports no `src.saas` module.
+- Active backend paths import only `identity_binding` and `identity_contract`;
+  `scripts/check_deploy_config.py` imports `environment_config`, which needed
+  only the deployment-profile normalizer.
+
+The follow-up branch `chore/retire-saas-ghost-layer`:
+
+- Removed `backup_operations.py`, `control_plane.py`, `entitlement_policy.py`,
+  `environment_contract.py`, `file_lock.py`, `fleet_control_plane.py`,
+  `identity_ports.py`, `manual_darkube.py`, `operational_evidence.py`,
+  `operator_credentials.py`, `provider_adapter.py`, `provisioning.py`, and
+  `release_operations.py`; moved `DeploymentProfile` and
+  `normalize_deployment_profile` into `environment_config.py`.
+- Removed `backend_app/routers/control_plane_routes.py`, its registration in
+  `backend_app/main.py`, and the `require_control_plane_operator` policy; the
+  generated OpenAPI schema, SPA-BFF types, and SPA operation routes were
+  regenerated without the three `/control-plane/...` paths. The API surface is
+  unused by `spa-bff` and `spa-web`.
+- Retained `identity_binding.py`, `identity_contract.py`, and
+  `environment_config.py` as the active identity and deployment-configuration
+  paths. Deleted tests for the retired modules; preserved the Phase 1 checker
+  tests in `tests/test_saas_phase1_evidence_checks.py`.
+- Restored relative-link validation in `scripts/check_docs_hq_links.py`,
+  skipping historical archives/plans and `.github` templates. Fixed dangling
+  links and stale paths in `docs/architecture-status.md`,
+  `docs/operating-model-decision.md`, `docs/REMAINING_ENGINEERING_PLAN.md`,
+  `docs/architecture/ENTERPRISE_SAAS_ROADMAP.md`, and the architecture/BFF
+  boundary docs; marked the retired backup/restore and control-plane sections in
+  `docs/migration-rollback-runbook.md` as historical; corrected template
+  artifact paths to match the `.artifacts/` layout; replaced non-existent `just
+  topology-*` commands with the real `python -m scripts.*` invocations.
+- Archived the pending 2026-09-14 topology review at
+  `docs/archive/topology-review-2026-09-14.json` instead of falsifying its
+  `pending` statuses. Its linked captures were deliberately deleted, so the
+  validated review command correctly fails closed on it; the validator tests
+  remain green and the live review manifest belongs under `.artifacts/`.
+- Evidence retention: no custom ledger is maintained. Live captures and uploaded
+  workflow artifacts use the GitHub Actions repository-default retention (90
+  days unless the repository setting changes). The recovery point for all
+  retired code and snapshots remains tag `archive/enterprise-saas-baseline`.

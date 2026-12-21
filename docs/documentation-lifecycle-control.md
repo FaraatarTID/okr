@@ -21,7 +21,7 @@ This document defined how the architecture backlog, delivery system, status ledg
 | [PRE_SAAS_ARCHITECTURE_BACKLOG.md](architecture/PRE_SAAS_ARCHITECTURE_BACKLOG.md) | Work package scope and sequencing (archived historical record) | Frozen; superseded by [REMAINING_ENGINEERING_PLAN.md](REMAINING_ENGINEERING_PLAN.md) | Architecture |
 | [ARCHITECTURE_DELIVERY_SYSTEM.md](ARCHITECTURE_DELIVERY_SYSTEM.md) | Delivery process and verification model; describes the process that was used, and the backlog it tracked is superseded | Frozen | Architecture and delivery |
 | [architecture-status.md](architecture-status.md) | Status ledger for the pre-SaaS packages (now historical) | Superseded by [REMAINING_ENGINEERING_PLAN.md](REMAINING_ENGINEERING_PLAN.md) for current status | Architecture |
-| [WORKLOG.md](WORKLOG.md) | Append-only execution record | Add a dated entry for every material state change | Delivery owner |
+| `docs/WORKLOG.md` (local, gitignored) | Append-only execution record | Add a dated entry for every material state change | Delivery owner |
 | `docs/*-adr.md` | Architecture decision record | Record context, decision, alternatives, and evidence | Decision owner |
 | `docs/*-inventory.md` | Evidence and discovery artifact | Mark observed facts separately from proposals | Work package owner |
 
