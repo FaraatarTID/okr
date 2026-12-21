@@ -8,6 +8,20 @@ import scripts.verify_logging_contract as verifier
 ROOT = Path(__file__).resolve().parents[1]
 
 
+def _write_bff_fixture(tmp_path: Path, *, helper: str) -> None:
+    source_dir = tmp_path / verifier.BFF_SOURCE_DIR
+    source_dir.mkdir(parents=True, exist_ok=True)
+    (source_dir / "server.ts").write_text(
+        "const app = Fastify({ logger: true });\n",
+        encoding="utf-8",
+    )
+    (source_dir / "http.ts").write_text(helper, encoding="utf-8")
+    (source_dir / "lifecycle.ts").write_text(
+        "app.log.info('ok');\napp.log.error('error');\n",
+        encoding="utf-8",
+    )
+
+
 def test_repository_logging_contract_passes() -> None:
     assert verifier.validate_logging_contract(ROOT) == []
 
@@ -26,18 +40,13 @@ def test_contract_rejects_raw_secret_inputs(tmp_path: Path) -> None:
     audit = tmp_path / verifier.AUDIT_FILE
     audit.parent.mkdir(parents=True, exist_ok=True)
     shutil.copyfile(ROOT / verifier.AUDIT_FILE, audit)
-    bff = tmp_path / verifier.BFF_FILE
-    bff.parent.mkdir(parents=True, exist_ok=True)
-    bff.write_text(
-        """const app = Fastify({ logger: true });
-function buildBffLogPayload(event, request, status) {
+    _write_bff_fixture(
+        tmp_path,
+        helper="""function buildBffLogPayload(event, request, status) {
   return { event, ts: new Date().toISOString(), authorization: request.headers.authorization };
 }
-app.log.info(buildBffLogPayload('ok', request, 200));
-app.log.error(buildBffLogPayload('error', request, 500));
 type BffRequestState = {};
 """,
-        encoding="utf-8",
     )
 
     errors = verifier.validate_logging_contract(tmp_path)
@@ -59,18 +68,13 @@ def test_contract_rejects_missing_structured_bff_timestamp(tmp_path: Path) -> No
     audit = tmp_path / verifier.AUDIT_FILE
     audit.parent.mkdir(parents=True, exist_ok=True)
     shutil.copyfile(ROOT / verifier.AUDIT_FILE, audit)
-    bff = tmp_path / verifier.BFF_FILE
-    bff.parent.mkdir(parents=True, exist_ok=True)
-    bff.write_text(
-        """const app = Fastify({ logger: true });
-function buildBffLogPayload(event, request, status) {
+    _write_bff_fixture(
+        tmp_path,
+        helper="""function buildBffLogPayload(event, request, status) {
   return { event };
 }
-app.log.info(buildBffLogPayload('ok', request, 200));
-app.log.error(buildBffLogPayload('error', request, 500));
 type BffRequestState = {};
 """,
-        encoding="utf-8",
     )
 
     errors = verifier.validate_logging_contract(tmp_path)
@@ -83,9 +87,10 @@ def test_contract_rejects_file_based_audit_sink(tmp_path: Path) -> None:
         destination = tmp_path / relative
         destination.parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(ROOT / relative, destination)
-    bff = tmp_path / verifier.BFF_FILE
-    bff.parent.mkdir(parents=True, exist_ok=True)
-    shutil.copyfile(ROOT / verifier.BFF_FILE, bff)
+    source_dir = tmp_path / verifier.BFF_SOURCE_DIR
+    source_dir.mkdir(parents=True, exist_ok=True)
+    for source in (ROOT / verifier.BFF_SOURCE_DIR).glob("*.ts"):
+        shutil.copyfile(source, source_dir / source.name)
 
     audit = tmp_path / verifier.AUDIT_FILE
     audit.parent.mkdir(parents=True, exist_ok=True)
@@ -134,14 +139,12 @@ def test_contract_requires_centralized_redaction(tmp_path: Path) -> None:
         "logging.StreamHandler(sys.stderr)\n",
         encoding="utf-8",
     )
-    bff = tmp_path / verifier.BFF_FILE
-    bff.parent.mkdir(parents=True, exist_ok=True)
-    bff.write_text(
-        "const app = Fastify({ logger: true });\n"
-        "function buildBffLogPayload(event) { return { event, ts: 'now' }; }\n"
-        "app.log.info('ok'); app.log.error('error');\n"
-        "type BffRequestState = {};\n",
-        encoding="utf-8",
+    _write_bff_fixture(
+        tmp_path,
+        helper=(
+            "function buildBffLogPayload(event) { return { event, ts: 'now' }; }\n"
+            "type BffRequestState = {};\n"
+        ),
     )
 
     errors = verifier.validate_logging_contract(tmp_path)
