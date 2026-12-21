@@ -51,7 +51,10 @@ export default function PasswordChangePanel({
       setCurrentPassword("");
       setNewPassword("");
       setConfirmPassword("");
-      setSuccess("Password updated successfully.");
+      // The backend bumps the account's token version with the new hash, so every
+      // session minted before this point is already dead. Tell the user, then let the
+      // owner of this panel end the local session and return to the login screen.
+      setSuccess("Password updated. Please sign in again.");
       onComplete?.();
     } catch (changeError) {
       setError(String(changeError instanceof Error ? changeError.message : changeError));

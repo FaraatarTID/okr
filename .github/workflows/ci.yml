@@ -354,12 +354,7 @@ jobs:
         run: python scripts/verify_dependency_licenses.py
 
       - name: Lint (Ruff)
-        run: |
-          python -m ruff check \
-            backend_app \
-            scripts \
-            tests \
-            --select E9,F63,F7,F82
+        run: python -m ruff check backend_app src scripts tests
 
       - name: Format Check (Ruff, repo-wide)
         run: python -m ruff format --check .

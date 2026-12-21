@@ -25,7 +25,10 @@ import backend_app.main as backend_main
 from backend_app.openapi_rotation import all_operations, password_gated_operations
 from src.crud import User, UserRole, get_session_context, hash_password
 from tests import _test_credentials
-from tests.session_registry_test_support import attach_registered_test_session
+from tests.session_registry_test_support import (
+    attach_registered_test_session,
+    registered_test_session_headers,
+)
 
 from backend_app.scope_resolution import (
     ROTATION_REQUIRED_CODE,
@@ -254,6 +257,22 @@ def test_clearing_the_flag_restores_access_to_everything_else(flagged_client) ->
     )
     assert changed.status_code == 200, changed.text
 
+    # The password change ends every session minted before it, the caller's included.
+    stale = flagged_client.get("/v1/auth/me", headers={"X-OKR-Actor": "flagged"})
+    assert stale.status_code == 401, stale.text
+
+    # Signing in again yields a session carrying the new token version.
+    with get_session_context() as session:
+        refreshed = session.exec(select(User).where(User.username == "flagged")).one()
+    actor_id = int(flagged_client.headers["X-OKR-Session-Actor"])
+    flagged_client.headers.update(
+        registered_test_session_headers(
+            actor_id=actor_id,
+            session_id=f"test-session-registry-renewed-{actor_id:08d}",
+        )
+    )
+    flagged_client.headers["x-okr-token-version"] = str(refreshed.token_version)
+
     me = flagged_client.get("/v1/auth/me", headers={"X-OKR-Actor": "flagged"})
     allowed = _call(
         flagged_client,
@@ -266,5 +285,6 @@ def test_clearing_the_flag_restores_access_to_everything_else(flagged_client) ->
         },
     )
 
+    assert me.status_code == 200, me.text
     assert me.json()["must_change_password"] is False
     assert allowed.status_code == 200, allowed.text

@@ -35,7 +35,7 @@ function makeEphemeralTestCredential(): string {
   return `pw-${Math.random().toString(36).slice(2, 10)}`;
 }
 
-function renderAdminHook() {
+function renderAdminHook(options: { onSelfPasswordReset?: () => void } = {}) {
   const loadAdminCycles = vi.fn().mockResolvedValue(undefined);
   const adminCycles: CycleSummary[] = [];
   const loadAdminUsersAndTeams = vi.fn().mockResolvedValue(undefined);
@@ -68,6 +68,7 @@ function renderAdminHook() {
       loadAdminResources,
       refreshSessionCycles,
       onCycleActivated,
+      onSelfPasswordReset: options.onSelfPasswordReset,
       toIsoStart: (value) => `${value}T00:00:00Z`,
       toIsoEnd: (value) => `${value}T23:59:59Z`,
     }),
@@ -81,6 +82,7 @@ function renderAdminHook() {
     loadAdminResources,
     refreshSessionCycles,
     onCycleActivated,
+    onSelfPasswordReset: options.onSelfPasswordReset,
     setAdminCycleError,
     setAdminDataError,
   };
@@ -301,5 +303,27 @@ describe("useAdminActions", () => {
       }),
     );
     expect(result.current.adminCycleMessage).toBe("Password reset for Alice.");
+  });
+
+  it("signs out after an admin resets their own password", async () => {
+    const resetUserPasswordMutationMock = vi.mocked(api.resetUserPasswordMutation);
+    resetUserPasswordMutationMock.mockResolvedValue({ ok: true } as never);
+    const onSelfPasswordReset = vi.fn();
+    const { result } = renderAdminHook({ onSelfPasswordReset });
+    const generatedCredential = makeEphemeralTestCredential();
+
+    act(() => {
+      result.current.setAdminResetDraft({
+        userId: "1",
+        newPassword: generatedCredential,
+        requireChange: false,
+      });
+    });
+
+    await act(async () => {
+      await result.current.handleAdminResetPassword();
+    });
+
+    expect(onSelfPasswordReset).toHaveBeenCalledTimes(1);
   });
 });

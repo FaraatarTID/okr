@@ -3,7 +3,7 @@
 import { Suspense, useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 
-import { bffLogin, readSessionUser } from "@/lib/api";
+import { bffLogin, logoutSession, readSessionUser } from "@/lib/api";
 import type { AuthUser } from "@/lib/api/auth";
 import PasswordChangePanel from "@/components/PasswordChangePanel";
 const SAFE_RETURN_PATHS = new Set([
@@ -127,7 +127,17 @@ function LoginPageContent() {
   return (
     <main className="page-shell">
       {passwordChangeUser ? (
-        <PasswordChangePanel user={passwordChangeUser} onComplete={() => router.replace(returnTo)} />
+        <PasswordChangePanel
+          user={passwordChangeUser}
+          onComplete={() => {
+            // The password change already invalidated the server session. Clear the
+            // browser cookies too and return to the sign-in form rather than routing
+            // back into the shell with a dead session.
+            void logoutSession().catch(() => undefined);
+            setPasswordChangeUser(null);
+            router.replace("/login");
+          }}
+        />
       ) : null}
       {!passwordChangeUser ? (
       <section className="panel login-shell-hero">

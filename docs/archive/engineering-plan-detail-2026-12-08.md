@@ -246,6 +246,8 @@ Deterministic authenticated request-waterfall coverage and the protected release
 
 Signed-in password change is available in AtlasShell, requires the current password, and uses the actor-bound BFF route. TCP and Supabase paths verify the current password; Supabase mode also applies a shared security-state rate limit, audits attempts without recording credentials, checks token-version equality, and updates the password timestamp. Local browser E2E exercises SPA proxy → BFF → TCP backend, verifies wrong-current rejection and successful change, then confirms the same session after reload. All 17 opt-in E2E tests and the full Python suite passed locally; hosted CI [run 36554290444](https://github.com/FaraatarTID/okr/actions/runs/36554290444) passed on `30a1a49`, including `spa-e2e`. Live Supabase provider interoperability remains unverified.
 
+**Update 2026-12-21:** the retained-session assertion above is superseded. Password changes and admin resets now bump `token_version` in the same transaction as the new hash; the session that made the change is rejected on its next request, and the browser flow signs out and requires a fresh login. `tests/test_e2e_playwright_spa_login_to_atlas.py` now asserts that old-session rejection and a new login with the new password.
+
 <a id="c5-ci-follow-up-2"></a>
 
 ## C5 CI follow-up - After push `5836a12`, GitHub Actions run [36401056149](https://github.
@@ -287,6 +289,8 @@ Same-process logout replay, the most severe member of the D3 family and the only
 ## D10 - `User.token_version` is account-level: bumping it invalidates **every*
 
 `User.token_version` is account-level: bumping it invalidates **every** session for that account, not the one being logged out, so it implements "revoke all account sessions" rather than "log out this session". T21 now enforces the supplied version on the next actor-bound request across the protected surface, but the repository has no production operation that increments the value; only the dev seeder does (`scripts/seed_dev_demo.py:154`). The T14 password-change path deliberately leaves it unchanged. Therefore account-wide revocation is enforced if a bump occurs, but no operational bump trigger is delivered here. This remains separate from D3 per-session logout and unknown-session semantics.
+
+**Update 2026-12-21:** superseded for password changes and admin resets. Both now increment `token_version` when they write the new hash, so existing sessions for the account are rejected on their next request, including the caller's own. An explicit operator-triggered revocation action is still not implemented; D3 per-session logout and unknown-session semantics remain separate.
 
 <a id="d4-2"></a>
 

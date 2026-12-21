@@ -1391,8 +1391,10 @@ def _exercise_route_surfaces(page, app_url: str) -> None:
     expect(latest_event_label).to_have_text(event_label, timeout=90_000)
 
 
-def test_signed_in_password_change_preserves_session(e2e_stack: E2EStack) -> None:
-    """A wrong current password fails; the real browser path changes it in place."""
+def test_signed_in_password_change_ends_session_and_requires_login(
+    e2e_stack: E2EStack,
+) -> None:
+    """A wrong current password fails; a real change forces signing in again."""
     from playwright.sync_api import expect, sync_playwright
 
     chromium_path = _resolve_chromium_executable()
@@ -1442,24 +1444,24 @@ def test_signed_in_password_change_preserves_session(e2e_stack: E2EStack) -> Non
                 submit.click()
             assert changed_response.value.status == 200
             assert changed_response.value.json() == {"updated": True}
-            expect(page.get_by_role("status")).to_have_text(
-                "Password updated successfully."
-            )
 
-            # Reload sends the original browser's cookie through SPA -> BFF again.
+            # The change invalidated the session that made it: the browser is sent
+            # back to the sign-in form rather than into the shell.
+            expect(
+                page.get_by_role("button", name="Sign in", exact=True)
+            ).to_be_visible(timeout=90_000)
+
+            # Reload sends the old browser cookie through SPA -> BFF again, and the
+            # backend must refuse it because its token version is stale.
             with page.expect_response(
                 lambda response: response.url == f"{e2e_stack.app_url}/api/session/me"
                 and response.request.method == "GET"
             ) as session_response:
                 page.reload(wait_until="domcontentloaded", timeout=90_000)
-            assert session_response.value.status == 200
-            assert (
-                session_response.value.json()["user"]["username"]
-                == _PASSWORD_CHANGE_USERNAME
-            )
-            expect(
-                page.get_by_role("button", name="Sign out", exact=True)
-            ).to_be_visible(timeout=90_000)
+            assert session_response.value.status == 401
+
+            # The new password starts a fresh session.
+            _login(page, _PASSWORD_CHANGE_USERNAME, new_password)
             context.close()
         finally:
             browser.close()
