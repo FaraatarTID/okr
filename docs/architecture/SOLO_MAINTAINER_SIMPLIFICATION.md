@@ -82,6 +82,24 @@ Once operational overhead is trimmed, focus refactoring bandwidth on the four la
 3. `spa-web/src/components/atlas-shell/AdminModePanel.tsx` (38.2 KB) & `RitualModePanel.tsx` (36.7 KB) — split into tab/step sub-components.
 4. `spa-bff/src/server.ts` (30.8 KB) — separate route registration, middleware stack, and lifecycle wiring.
 
+### Phase 4 progress: AtlasShell hotspot (2026-12-21)
+
+The first Phase 4 target was reduced without changing routes, APIs, or active
+release paths:
+
+- Extracted derived shell data into `useAtlasViewData`, `useTimelineRows`,
+  `useModeMetrics`, `useDashboardMetrics`, and `useShellOptions`.
+- Extracted inspector/create modal state and orchestration into
+  `useShellModals`, and moved modal JSX into `AtlasInspectorModal`,
+  `AtlasCreateNodeModal`, and `AtlasTimerModal`.
+- Extracted the sidebar and dashboard workspace into `ShellSidebar` and
+  `DashboardModePanel`.
+- `AtlasShell.tsx` went from 82.6 KB / 2,248 lines to 35.0 KB / 1,048 lines
+  while preserving existing behavior. No keyboard-shortcut handling existed in
+  the shell, so none was added.
+- Added focused tests for the new hooks and components alongside the SPA
+  typecheck and test suite.
+
 ---
 
 ## Execution record
