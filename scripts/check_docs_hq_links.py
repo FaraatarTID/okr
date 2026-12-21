@@ -17,32 +17,38 @@ HQ_LINK_RE = re.compile(
 )
 _MD_LINK_RE = re.compile(r"!?\[[^\]]*\]\((?P<link>[^)]+)\)")
 _FENCE_RE = re.compile(r"^\s*(`{3,}|~{3,})")
+_INLINE_CODE_RE = re.compile(r"(`+)([^`\n]*?)\1")
 _SCHEME_RE = re.compile(r"^[a-zA-Z][a-zA-Z0-9+.-]*:")
 _EXCLUDED_LINK_PREFIXES = (".github/", "docs/archive/", "docs/superpowers/")
 
 
-def _tracked_markdown_files() -> list[Path]:
-    """Return tracked markdown files in the repository."""
+def _git_ls_files() -> list[str] | None:
+    """Return tracked repository paths, or None when git is unavailable."""
     try:
         output = subprocess.check_output(
-            ["git", "ls-files", "*.md"],
+            ["git", "ls-files"],
             cwd=ROOT,
             text=True,
         )
-        files = []
-        for rel in output.splitlines():
-            rel = rel.strip()
-            if not rel:
-                continue
-            path = (ROOT / rel).resolve()
-            # Skip tracked docs that are currently deleted in the working tree.
-            # This keeps local checks stable before `git add -A`.
-            if path.exists():
-                files.append(path)
-        return files
     except Exception:
-        # Fallback if git is unavailable.
+        return None
+    return [line.strip() for line in output.splitlines() if line.strip()]
+
+
+def _tracked_markdown_files(tracked_files: list[str] | None) -> list[Path]:
+    """Return tracked markdown files in the repository."""
+    if tracked_files is None:
         return sorted(p.resolve() for p in ROOT.rglob("*.md") if ".git" not in p.parts)
+    files: list[Path] = []
+    for rel in tracked_files:
+        if not rel.endswith(".md"):
+            continue
+        path = (ROOT / rel).resolve()
+        # Skip tracked docs that are currently deleted in the working tree.
+        # This keeps local checks stable before `git add -A`.
+        if path.exists():
+            files.append(path)
+    return files
 
 
 def _clean_link_target(link: str) -> str:
@@ -76,6 +82,7 @@ def _iter_markdown_links(text: str):
             continue
         if fence_character:
             continue
+        line = _INLINE_CODE_RE.sub("", line)
         for match in _MD_LINK_RE.finditer(line):
             yield line_number, match.group("link").strip()
 
@@ -97,7 +104,23 @@ def _is_historical_doc(doc: Path) -> bool:
     return relative.startswith(_EXCLUDED_LINK_PREFIXES)
 
 
-def _validate_relative_links(files: list[Path]) -> list[str]:
+def _tracked_paths(tracked_files: list[str] | None) -> set[str] | None:
+    """Return tracked files and their parent directories, relative to the repo."""
+    if tracked_files is None:
+        return None
+    tracked: set[str] = set()
+    for path in tracked_files:
+        tracked.add(path)
+        parent = path.rpartition("/")[0]
+        while parent:
+            tracked.add(parent)
+            parent = parent.rpartition("/")[0]
+    return tracked
+
+
+def _validate_relative_links(
+    files: list[Path], tracked_paths: set[str] | None
+) -> list[str]:
     """Validate local Markdown links in live documentation.
 
     Historical archives and planning notes are excluded because they deliberately
@@ -128,6 +151,19 @@ def _validate_relative_links(files: list[Path]) -> list[str]:
                 errors.append(
                     f"{_display_path(doc)}:{line_number}: link '{raw_link}' does not "
                     f"resolve to an existing path ({_display_path(resolved)})."
+                )
+                continue
+            try:
+                relative = resolved.relative_to(ROOT).as_posix()
+            except ValueError:
+                continue
+            tracked = relative == "." or (
+                tracked_paths is not None and relative in tracked_paths
+            )
+            if tracked_paths is not None and not tracked:
+                errors.append(
+                    f"{_display_path(doc)}:{line_number}: link '{raw_link}' resolves "
+                    f"to an untracked path ({_display_path(resolved)})."
                 )
     return errors
 
@@ -160,7 +196,8 @@ def _validate_hq_targets(readme_text: str) -> list[str]:
 
 def validate() -> int:
     errors: list[str] = []
-    files = _tracked_markdown_files()
+    tracked_files = _git_ls_files()
+    files = _tracked_markdown_files(tracked_files)
 
     if not ROOT_README.exists():
         print("ERROR: README.md not found at repository root.")
@@ -170,7 +207,7 @@ def validate() -> int:
     if "## Documentation HQ" not in readme_text:
         errors.append("README.md is missing the '## Documentation HQ' section.")
     errors.extend(_validate_hq_targets(readme_text))
-    errors.extend(_validate_relative_links(files))
+    errors.extend(_validate_relative_links(files, _tracked_paths(tracked_files)))
 
     for doc in files:
         if doc == ROOT_README:
