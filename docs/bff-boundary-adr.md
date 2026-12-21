@@ -274,7 +274,7 @@ Rejected because it would encourage business logic duplication and make future c
 - BFF test suite passed: `npm --prefix spa-bff test` completed 16 test files and 233 tests successfully (measured 2026-09-29; re-measure rather than trust this figure, because it changes with every added test).
 - The cross-layer OpenAPI contract workflow and CI gates are documented in [openapi-contract-synchronization.md](openapi-contract-synchronization.md).
 - Initial live health baseline captured on 2026-08-31: backend HTTP 200 in approximately 1146 ms and BFF HTTP 200 in approximately 7 ms for single local requests. This is a local baseline sample, not a production performance conclusion.
-- Route and responsibility inventory for `spa-bff/src/server.ts`.
+- Route and responsibility inventory for `spa-bff/src/{server,middleware,auth-routes,proxy-routes,lifecycle}.ts`.
 - API contract mapping for every BFF-to-backend call.
 - Latency and error-budget measurement for the BFF hop.
 - Security review of session, signing, and authorization behavior.

@@ -145,6 +145,30 @@ structure, or action callbacks:
   ESLint (no errors; only pre-existing test-file unused-import warnings), and
   all 372 SPA tests pass; no backend or API surface changed.
 
+### Phase 4 progress: BFF server hotspot (2026-12-21)
+
+The final Phase 4 target was reduced without changing routes, middleware order,
+hook order, exported surfaces, or lifecycle behavior:
+
+- `spa-bff/src/server.ts` dropped from 30.8 KB / 877 lines to 1.2 KB / 46
+  lines. It now composes Fastify, registers middleware and routes, and keeps the
+  entrypoint guard.
+- Supporting modules under `spa-bff/src/` own the moved responsibilities:
+  `middleware.ts` (security headers, request IDs, rate limiting, response
+  logging, error handler), `auth-routes.ts` (`/session/login`, `/session/me`,
+  `/session/logout`, fresh-user validation), `proxy-routes.ts` (allowlist,
+  actor/CSRF enforcement, backend forwarding, restore body limit and
+  preflight), `lifecycle.ts` (listen and signal shutdown wiring), `http.ts`
+  (request identifiers, error envelopes, log payloads, timing, response header
+  filtering), `request-auth.ts` (shared session credential extraction), and
+  `body-limits.ts` (default and restore body ceilings).
+- `server.ts` continues to export `createServer`, `DEFAULT_BODY_LIMIT_BYTES`,
+  and `DB_RESTORE_BODY_LIMIT_BYTES`. All 22 BFF test files / 325 tests,
+  `spa-bff` typecheck and build, ESLint, the BFF boundary check, the logging
+  contract, and the module design/efficiency gate pass.
+- `verify_logging_contract.py` and its tests now scan the split BFF source
+  directory instead of requiring every logging symbol to remain in one file.
+
 ---
 
 ## Execution record

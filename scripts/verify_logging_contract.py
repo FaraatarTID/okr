@@ -18,7 +18,7 @@ BACKEND_FILES = (
     "backend_app/worker.py",
 )
 AUDIT_FILE = "src/audit.py"
-BFF_FILE = "spa-bff/src/server.ts"
+BFF_SOURCE_DIR = "spa-bff/src"
 FORBIDDEN_LOG_TERMS = (
     "password",
     "authorization",
@@ -90,13 +90,26 @@ def _python_contract(root: Path) -> list[str]:
     return errors
 
 
+def _bff_source_contents(root: Path) -> dict[str, str]:
+    source_dir = root / BFF_SOURCE_DIR
+    if not source_dir.is_dir():
+        raise LoggingContractError(f"missing logging surface: {BFF_SOURCE_DIR}")
+    files = sorted(path for path in source_dir.glob("*.ts") if path.is_file())
+    if not files:
+        raise LoggingContractError(f"missing logging surface: {BFF_SOURCE_DIR}")
+    return {path.name: path.read_text(encoding="utf-8") for path in files}
+
+
 def _bff_contract(root: Path) -> list[str]:
     errors: list[str] = []
-    content = _read(root, BFF_FILE)
+    content = "\n".join(_bff_source_contents(root).values())
     if "Fastify({" not in content or "logger:" not in content:
         errors.append("BFF must configure Fastify logging to stdout/stderr")
     start = content.find("function buildBffLogPayload")
     end = content.find("\ntype BffRequestState", start)
+    exported_end = content.find("\nexport type BffRequestState", start)
+    if end < 0 or (exported_end >= 0 and exported_end < end):
+        end = exported_end
     helper = content[start:end] if start >= 0 and end >= 0 else ""
     if not helper:
         errors.append("BFF structured log payload helper is missing")
