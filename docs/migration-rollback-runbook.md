@@ -1,203 +1,121 @@
-# Pre-SaaS Migration Rollback Runbook
+# Migration and Rollback Runbook
 
 Documentation HQ: [README](../README.md)
 
-Status: `DOCUMENTED; LOCAL BACKUP/RESTORE AUTOMATION RETIRED 2026-12-20; PRODUCTION DRILL DEFERRED` for P0-06.
+Lifecycle: Operational | Owner: Platform/Operations | Last reviewed: 2026-12-26
 
-This runbook defines the release boundary and restoration path for the
-architecture migration slices. It is intentionally bounded to application,
-BFF, and database migration rollback; it does not authorize destructive
-commands against a live environment.
+This runbook defines the active release boundary and rollback procedure for a
+single-tenant OKR environment with a dedicated PostgreSQL database. It covers
+application/BFF rollback and database migration recovery. It does not authorize
+destructive commands against a live environment.
 
-The local backup/restore library, operator CLIs, and their focused tests were
-retired on 2026-12-20 with the remaining SaaS ghost layer; they are recoverable
-at tag `archive/enterprise-saas-baseline`. The production persistence
-onboarding gate below still applies and must be demonstrated with provider
-tooling, not the retired local adapters.
+The former pre-SaaS fleet and local release/backup automation was retired on
+2026-12-20. The historical rehearsal record is preserved at
+[archive/migration-rollback-pre-saas-rehearsal-2026-09.md](archive/migration-rollback-pre-saas-rehearsal-2026-09.md).
+No `ReleaseManager`, `BackupManager`, `RestoreManager`, or local backup adapter
+exists in the active tree, and the production persistence onboarding gate below
+must be satisfied with provider-supported evidence.
 
-## Versioned release operations
+## Current release mechanics
 
-- Register an immutable artifact descriptor containing the backend, BFF, and web
-  image references, release version, and artifact digest.
-- Deploy only through `ReleaseManager.deploy(environment_id, release_artifact)`.
-- The local adapter deploys the candidate, runs its health gate, and restores the
-  previous artifact when the gate fails before reporting the deployment failure.
-- Roll back through `ReleaseManager.rollback(environment_id, previous_artifact)`.
-- Every operation records the previous version, target version, operator, health
-  result, rollback result, digest, and timestamp.
-- Local exercises previously used `scripts/deploy_saas_release.py` with descriptor
-  files and `tmp/saas-release-state.json`; that CLI and the fleet release state it
-  managed were retired on 2026-12-20 with the cross-customer fleet pruning.
-  See [SOLO_MAINTAINER_SIMPLIFICATION.md](architecture/SOLO_MAINTAINER_SIMPLIFICATION.md).
-- The adapter boundary is explicit: Compose receives pinned release image
-  references through `OKR_RELEASE_BACKEND_IMAGE`, `OKR_RELEASE_BFF_IMAGE`, and
-  `OKR_RELEASE_WEB_IMAGE`, while the active release chain is the GHCR build,
-  signature verification, and `promote-production.yml`.
+- The deployable artifacts are immutable images for `backend-api`,
+  `backend-worker`, `spa-bff`, and `spa-web`, bound to a release manifest and
+  commit SHA. `backend-api` and `backend-worker` share the backend image.
+- The active path is the GHCR publish and signature-verification workflow,
+  prerelease verification, and `promote-production.yml`. Provider-specific
+  topology, ingress, backup, and restore configuration remain external
+  decisions.
+- The release environment must use its dedicated database. Product boundaries
+  and configuration requirements are in [DEPLOYMENT.md](../DEPLOYMENT.md) and
+  [ADR-001](ADR-001-multitenant-data-access-boundary.md).
+- Alembic owns the schema. `backend-api` and `backend-worker` call
+  `init_database()` at startup, which applies pending migrations and the schema
+  guard; a controlled release should also run `uv run alembic upgrade head`
+  explicitly before promotion. Do not rely on several replicas racing at
+  startup.
+- Read the current migration head from the repository and database; do not copy
+  a historical revision from this runbook into a deployment plan.
 
 ## Release boundary
 
-- Record the deployed image digest, Compose file revision, Alembic revision, and environment profile before promotion.
-- Keep the previous backend, BFF, and web images available for one release cycle.
-- Capture backend health, BFF health, web reachability, and migration revision before and after promotion.
-- Stop promotion if health, contract, or data-access mode checks fail.
+1. Record the deployed image digests, Compose/orchestrator revision, Alembic
+   revision, and environment profile before promotion.
+2. Keep the previous backend, BFF, and web images available for at least one
+   release cycle. Promote only explainable, compatible schema changes.
+3. Capture backend health (`/healthz`), BFF health (`/healthz`), web
+   reachability, and the migration revision before and after promotion.
+4. Stop promotion if health, contract, signature, or data-access-mode checks
+   fail. Do not repair a failed gate by rebuilding an image or re-tagging a
+   mutable image.
+5. For a production promotion, use the verified release manifest and the
+   production approval path. The workflow must verify staging evidence, image
+   signatures, and the release gate before production deployment.
 
 ## Application and BFF rollback
 
-1. Set the deployment image references back to the recorded last-known-good digests.
-2. Run `docker compose -f deploy/docker/docker-compose.yml up -d backend-api backend-worker spa-bff spa-web`.
-3. Run `python scripts/verify_deploy_readiness.py --compose-file deploy/docker/docker-compose.yml --timeout-seconds 30 --retry-interval 1`.
-4. Confirm the backend and BFF health endpoints, route allowlist, and SPA root response.
-5. Preserve failed-container logs and the request/correlation identifiers for incident review.
+Application rollback means redeploying the last known-good immutable image set
+and keeping the schema compatible with it. It is not a schema downgrade by
+itself.
+
+1. Freeze further promotion and record the failing release identity, current
+   digests, and the incident/ticket reference.
+2. Select the previous complete release manifest and verify its signatures.
+   Never rebuild it.
+3. For the managed path, run the production rollback workflow against the
+   previous release SHA and manifest run; it re-verifies the manifest and
+   signatures before deployment.
+4. For a self-hosted Compose environment, set the recorded image references:
+   `OKR_RELEASE_BACKEND_IMAGE`, `OKR_RELEASE_BFF_IMAGE`, and
+   `OKR_RELEASE_WEB_IMAGE` (or the documented image variables in
+   [deploy/docker/docker-compose.yml](../deploy/docker/docker-compose.yml)),
+   then recreate the four application services. Pin image digests; do not use
+   mutable tags.
+5. Validate with the readiness script and service health endpoints, then run a
+   read and a write through `spa-bff`:
+
+   ```bash
+   python scripts/verify_deploy_readiness.py \
+     --compose-file deploy/docker/docker-compose.yml \
+     --timeout-seconds 30 --retry-interval 1
+   ```
+
+6. Confirm that the previous API/worker pair is running, the BFF session path
+   works, and the SPA loads. Preserve failed-container logs and request/
+   correlation identifiers for the incident record.
+7. If the database schema is not compatible with the previous image, follow the
+   database recovery path instead of repeatedly rolling back application code.
 
 ## Database migration rollback
 
-1. Freeze application promotion and record the current Alembic revision with `docker compose -f deploy/docker/docker-compose.yml exec -T backend-api alembic current`.
-2. Confirm the target downgrade revision and data-loss impact with the migration owner.
-3. Take the approved database backup before any downgrade.
-4. Run the explicitly approved Alembic downgrade through the backend migration environment.
-5. Restart the backend and worker, then rerun readiness, import-boundary, contract, and smoke checks.
-6. If downgrade safety is uncertain, restore the approved backup instead of improvising a partial downgrade.
-
-## Multi-tenant migration orchestration
-
-The cross-customer fleet migration orchestration was retired on 2026-12-20.
-`scripts/migrate_tenant_databases.py`, the `just saas-migrate*` recipes, and
-`.github/workflows/saas-migrations.yml` no longer exist; the fleet rollout
-runbooks and control-plane bootstrap were removed at the same time. See
-[SOLO_MAINTAINER_SIMPLIFICATION.md](architecture/SOLO_MAINTAINER_SIMPLIFICATION.md).
-
-The application database migration itself remains a single-release Alembic
-operation; use the release boundary and database rollback procedure above.
-
-## Rehearsal record
-
-### Current release-boundary snapshot
-
-- Backend API and worker image: `okr-backend:local`, image `f6ff45d9d68f`.
-- BFF image: `okr-spa-bff:local`, image `fdf48f393a2f`.
-- Web image: `okr-spa-web:local`, image `972f5aa81c4b`.
-- Postgres image: `postgres:16-alpine`, image `57c72fd2a128`.
-- Current Alembic revision: `drop_global_cycle_index (head)`.
-- Current Compose state: backend API and Postgres healthy; worker, BFF, and web running.
-- Snapshot date: 2026-08-31.
-
-### SaaS database profile smoke result
-
-- A disposable database was created and migrated from an empty state through `drop_global_cycle_index`.
-- A temporary API process started with `OKR_DEPLOYMENT_PROFILE=single_tenant_saas` and `OKR_DATA_ACCESS_MODE=database` and returned HTTP 200 from `/healthz`.
-- The health payload reported `data_access_mode=database`, `configured_mode=database`, and `dead_jobs=0`.
-- The disposable database was removed after the probe; this was a forward migration smoke test, not a rollback rehearsal.
-- The persistent local database remains stamped with obsolete `baseline_2026_08_26_schema` metadata and must not be repaired by an unapproved stamp operation.
-
-| Rehearsal | Status | Evidence required |
-|---|---|---|
-| Application/BFF image rollback | Not rehearsed | Previous image digests, readiness output, health output, and logs |
-| Alembic downgrade or backup restore | Not rehearsed | Database backup identity, revision before/after, migration output, and smoke results |
-| Wrapper-level recovery | Not rehearsed | Wrapper command output and service-state comparison |
+1. Freeze promotion and record the current Alembic revision with
+   `uv run alembic current` (or the equivalent command in the deployment
+   environment) and the last known-good application digests.
+2. Confirm the target revision and data-loss impact with the migration owner.
+   Confirm whether a forward fix is safer than a downgrade.
+3. Take or verify the approved provider backup before any destructive step. The
+   backup must be provider-supported and restorable into an isolated target.
+4. Run a downgrade only when a reviewed migration explicitly supports it and the
+   target revision and compatibility window are approved. Use the backend
+   migration environment with the approved credentials; never improvise a
+   partial downgrade or stamp a database to hide a mismatch.
+5. Restart API and worker, verify the schema guard and `/healthz`, and run
+   authenticated read/write smoke checks through the BFF.
+6. If downgrade safety is uncertain, restore the approved provider backup
+   instead. Provider-backed restore evidence and measured RPO/RTO are required
+   before real customer data; direct restore is blocked in production runtime.
 
 ## Safety rules
 
-- Never run a downgrade against production without an approved backup and named owner.
+- Never run a downgrade against production without an approved backup and a
+  named owner.
 - Never treat a healthy process as proof that data compatibility is preserved.
-- Never remove the previous image or migration artifact until the release boundary expires.
-- Update this record after every rehearsal and link the evidence from the P0-06 status ledger.
-
-## Pre-SaaS release decision
-
-The versioned release mechanism is implemented and can be exercised with two
-deployable artifact descriptors. The owner has explicitly deferred live
-application rollback rehearsal under the disposable pre-SaaS risk acceptance.
-Before production SaaS data is stored, the operator must select retained image
-digests, run a real deployment and rollback rehearsal, and attach health and
-rollback evidence here.
-## Execution update: 2026-09-01
-
-- The running backend's actual compatibility database is the Supabase PostgreSQL target, not the local Compose `postgres` database.
-- The runtime target was independently queried and reported Alembic revision `drop_global_cycle_index (head)`.
-- A PostgreSQL 17-compatible custom-format backup of the live runtime database was captured at `tmp/okr-runtime-pre-rollback-rehearsal.dump`.
-- The backup was restored into an isolated PostgreSQL 17 rehearsal instance with `pg_restore --clean --if-exists --no-owner --no-privileges --exit-on-error`; restore exit code was `0`, and the restored public schema contained 23 tables. The rehearsal instance was removed afterward.
-- The live runtime database was not modified by the backup or restore rehearsal.
-- The database backup/recovery condition is now evidenced. P0-06 remains `IN-PROGRESS` only for the application release rollback rehearsal and release-artifact selection.
-## Owner decision: disposable pre-SaaS database - 2026-09-01
-
-For the disposable pre-SaaS phase, the owner explicitly waived database dump, migration, and database rollback work while the runtime database contained disposable mock data. The application schema remains in place and all application data has been purged. This exemption applies only to the disposable phase and does not waive the future SaaS backup/recovery requirement.
-## Phase disposition: disposable pre-SaaS - 2026-09-01
-
-The owner’s explicit risk acceptance was limited to disposable mock data and is not a production approval. This runbook remains the required starting point for the SaaS persistence phase; it must be completed with provider-supported backups, isolated restore evidence, application release rollback rehearsal, RPO/RTO targets, and an operational owner before real tenant data is stored.
-
-## Isolated two-artifact rollback rehearsal - 2026-09-01
-
-- Descriptor A: `env-acme`, version `2026.09.0`, pinned images with digest
-  `sha256:0000000000000000000000000000000000000000000000000000000000000000`.
-- Descriptor B: `env-acme`, version `2026.09.1`, pinned images with digest
-  `sha256:1111111111111111111111111111111111111111111111111111111111111111`.
-- The local adapter promoted B, then rolled back to registered A.
-- Focused tests evidence `DEPLOYED`, rollback to A, persisted records, environment
-  binding, and candidate removal after a failed health gate.
-- Failed candidate artifacts remain registered and persisted for auditability, but
-  they are removed from the active deployment before the `ROLLED_BACK` result is
-  returned.
-- This was an isolated adapter rehearsal only. No Compose command, live service,
-  customer environment, or production deployment was involved.
-
-## Provider-backed backup and isolated restore operations - 2026-09-01 (historical)
-
-These records describe the local adapter contract that existed before the
-2026-12-20 retirement. The requirements they document remain the production
-onboarding expectations, but there is no in-repo local substitute for a
-provider-backed drill.
-
-- `BackupManager.create(environment_id)` requires a provider-issued backup
-  identifier, provider name, checksum, retention class, operator identity, and
-  configured RPO/RTO targets.
-- `BackupManager.verify(backup_id)` computes a canonical SHA-256 over the
-  provider verification payload and compares it with the provider checksum;
-  presence-only verification is not accepted. It also records backup freshness,
-  last-success, and last-failure status.
-- Provider `create_backup` failures persist a complete failed backup status,
-  including timestamp, operator, retention, RPO/RTO, and error, even when no
-  provider backup identifier was issued.
-- Provider `verify_backup` failures persist the complete existing backup status
-  with the failure timestamp and error before re-raising.
-- `RestoreManager.restore(backup_id, isolated_target)` rejects false, empty, and
-  `live`/`production`/`prod` targets before calling the provider. Live restore is
-  prohibited by the operation boundary, not merely by CLI convention.
-- `BackupProvider` and `RestoreProvider` are separate production contracts.
-  They require provider-issued identifiers, provider verification, and a
-  provider-reported restore duration. No cloud provider is selected yet.
-- `LocalBackupProvider` is explicitly **TEST-ONLY**. It is metadata-only and
-  isolated: it does not connect to PostgreSQL, invoke `pg_dump`, or modify
-  services. Production CLI execution refuses this adapter unless `--test-only`
-  is explicitly supplied.
-- Lifecycle CLIs require `OKR_OPERATOR_TOKEN` verified against an operator
-  credential file supplied by `--credential-file` or
-  `OKR_OPERATOR_CREDENTIAL_FILE`. A missing, blank, invalid, or unassigned
-  credential is rejected; there is no operator-name or insecure default.
-- Persisted status includes last success, last failure, freshness, retention,
-  RPO/RTO policy, checksum, provider, operator, failure reason, and
-  restore-test status. Checksum and stale failures persist this complete status
-  before raising.
-- Focused evidence: the retired local backup/restore test suite recorded 18
-  passing tests at the time; the suite is preserved at tag
-  `archive/enterprise-saas-baseline` and is no longer part of the active tree.
-- Isolated restore drill: provider `local-isolated`, explicitly registered
-  target `rehearsal-db-1`, provider backup identifier generated with the
-  `provider-backup-` prefix, SHA-256 verified, measured elapsed duration
-  recorded, restore-test status persisted as `PASSED`, and cleanup is disposal
-  of the isolated adapter state. No live database or application data was
-  touched.
-- Restore rejects unregistered targets, environment-mismatched targets, and
-  broad live/production-like identifiers or URLs before provider invocation.
-- The restore CLI never marks its supplied target as registered. The target must
-  already exist in the supplied backup/target state file through explicit
-  provider registration. Unknown targets fail before backup verification or
-  restore provider invocation.
-- Verification and provider failures persist restore-test status `FAILED`, the
-  error, timestamp, and measured elapsed time before the error is raised.
-- Production SaaS remains gated on selecting a real provider, configuring
-  retention/RPO/RTO, proving provider-supported restore, and assigning an
-  accountable operator. This local drill is implementation evidence, not
-production disaster-recovery evidence.
+- Never remove the previous image or migration artifact until the release
+  boundary expires and rollback evidence is retained.
+- Do not use local/synthetic adapters, an empty database, or prose-only claims
+  as production recovery evidence.
+- Update this runbook and the evidence record after every rehearsal. The
+  architecture status ledger (`P0-06`) is historical and is not the active
+  recovery gate.
 
 ## Production persistence onboarding gate
 
@@ -207,31 +125,27 @@ must identify the target environment and customer and must include:
 
 1. A provider-supported backup, provider-issued backup ID, retention policy,
    checksum/integrity verification, and freshness result.
-2. A restore from that backup into a registered isolated target, provider-issued
-   restore ID, integrity result, measured restore duration, and cleanup record.
+2. An isolated restore from that backup into a registered non-production target,
+   a provider-issued restore ID, integrity result, measured restore duration,
+   and a cleanup record.
 3. Approved RPO/RTO targets and numeric measured recovery results from the
    provider-backed drill.
-4. Named decision and platform/operations owners, with authenticated operators
-   recorded for the backup and restore actions.
+4. A named platform/operations owner and a named decision owner, with
+   authenticated operators recorded for the backup and restore actions.
 5. Immutable application release rollback evidence and explicit approval to
    onboard real data.
 
-The gate is fail-closed: local/test adapters, synthetic release fixtures,
-empty databases, prose-only claims, or the historical disposable pre-SaaS risk
-acceptance are not production evidence. This does not change disposable
-pre-release behavior; it only prevents that environment from being mistaken
-for a production recovery control.
+The gate is fail-closed: local/test adapters, synthetic release fixtures, empty
+databases, prose-only claims, or the disposable pre-SaaS risk acceptance are not
+production evidence. The current repository has no completed provider evidence
+record and the five decisions in [EXTERNAL_DECISIONS.md](EXTERNAL_DECISIONS.md)
+remain open. This does not change disposable pre-SaaS behavior; it prevents that
+environment from being mistaken for a production recovery control.
 
-## Task 7 entry-gate handoff (2026-09-01)
+## Historical record
 
-The Phase 1 evidence record is [docs/saas/phase-1-entry-evidence.md](saas/phase-1-entry-evidence.md). This runbook records the boundary between local contract evidence and production recovery evidence.
-
-Current disposition:
-
-- Application release rollback: local isolated adapter evidence exists for separately registered, immutable synthetic release artifacts `release-0` and `release-1`; failed health returns to the prior artifact and explicit rollback records operator/version data. Provider-backed rollback: **NOT AVAILABLE - provider/artifact not selected**.
-- Synthetic release fixture digests: `release-0` = `sha256:dc653afb00e8d53f9c94ff5f1bbec0de9ad7f76889af79f46efe9356b95c02fd`; `release-1` = `sha256:c2e19570b6aee82937bf4b09640059646a6985f80b1b16b91924f92a751a75a0`. These are generated test values, not registry artifacts.
-- Backup and restore (historical local evidence): `LocalBackupProvider` metadata-only evidence created a `provider-backup-*` record for `env-a`, verified its SHA-256 checksum, registered isolated target `rehearsal-db-1`, and recorded a successful verified restore with measured non-negative elapsed/RTO values. That adapter and its tests were retired on 2026-12-20; the production gate still requires provider-backed evidence.
-- Provider backup/restore, retention enforcement, measured provider RPO/RTO, and provider restore timing: **NOT AVAILABLE - provider/artifact not selected**.
-- Owners: repository owner accepts the pre-SaaS deferral; platform/operations owner: **UNASSIGNED**; each local rehearsal uses operator fixture `operator-a`.
-
-The current empty/mock-data pre-SaaS database does not justify production recovery closure. This is an intentional phase boundary, not evidence that production recovery is complete.
+The pre-SaaS snapshots and local-adapter rehearsal details were archived at
+[archive/migration-rollback-pre-saas-rehearsal-2026-09.md](archive/migration-rollback-pre-saas-rehearsal-2026-09.md).
+They are retained for traceability only. The current gate is the provider-based
+gate above and the pilot gate in
+[ADR-002](ADR-002-pilot-validation-gates-engineering.md).

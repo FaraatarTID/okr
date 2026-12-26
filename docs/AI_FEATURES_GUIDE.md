@@ -1,168 +1,238 @@
 # AI Features Guide
+
 Documentation HQ: [README](../README.md)
 
-This guide documents AI behavior that is currently implemented in code (`src/services/ai_service.py`, `spa-web/`, `spa-bff/`).
+Lifecycle: Operational | Owner: Product Engineering | Last reviewed: 2026-12-26
 
-## 1. Where AI Is Available in the UI
+This guide documents the AI behavior currently implemented in
+`src/services/ai_service.py`, `src/services/ai_provider.py`, `backend_app/`,
+and `spa-web/`. AI is optional and provider-driven. It is advisory: it never
+writes KR outcome progress on its own.
 
-AI is used in these places:
-- **AI Analysis button** (Atlas workspace, below Focus Map): batch-analyzes all KRs in scope.
-- **KR Inspector modal** (popup): shows cached AI analysis for a Key Result, with "Run Analysis" button to re-analyze.
-- **Suggest Next Initiative** (timer section, top sidebar): picks the single best next initiative.
-- `Weekly Check-In` step 1 (AI weekly summary generation).
-- `Weekly Report` (AI executive brief generation).
-- `Leadership Insights -> Execution` (`AI Team Coach`, manager/admin).
-- `Leadership Insights -> Strategy Pulse` (burnout, strategy gaps, predictive outlook, achievement portfolio PDF).
+## 1. Where AI appears in the UI
 
-## 1.1 Runtime Execution Path
+- **AI Assist -> AI Analysis** (Atlas workspace): refreshes analysis for
+  in-scope Key Results.
+- **KR Inspector**: shows cached AI analysis for a Key Result and provides
+  **Run Analysis**.
+- **Suggest Next Initiative** (Initiative Timer sidebar): chooses one Initiative
+  from the current scope.
+- **Weekly Report**, **Daily Report**: **Generate AI Summary** produces a
+  summary for the current view.
+- **Dashboard -> Leadership Insights** (manager/admin): **Generate Team Coach**
+  and **Generate Strategy Pulse**, plus baseline **Refresh Metrics**.
 
-Runtime path is backend-segregated:
-- Frontend submits `ai.generate_json` jobs to `backend-api`.
-- `backend-worker` executes provider calls asynchronously.
+There is no AI Progress Sync, preview/apply-progress, max-delta,
+allow-decreases, or undo control. There is no achievement-portfolio PDF export
+button or separate global AI control center in the current SPA.
 
-For `analyze_node` specifically, the backend calls the AI provider directly (synchronously) rather than through the job queue, since the result is needed immediately.
+## 2. Runtime execution path
 
-## 2. Implemented AI Capabilities
+- Batch and per-node AI analysis call the backend `analyze-node` endpoint, which
+  calls the configured AI provider synchronously while assembling the analysis.
+  The frontend then stores the resulting analysis through the normal node
+  update path.
+- **Suggest Next Initiative**, report AI summaries, and other job-backed AI work
+  submit an `ai.generate_json` job to `backend-api`; `backend-worker` executes
+  the provider call asynchronously.
+- Team Coach and Strategy Pulse call dedicated backend AI endpoints. When the
+  AI call fails, the client keeps or shows the local baseline summary and shows
+  the error; it does not present baseline values as AI output.
+- Every AI action still requires the normal actor/session authorization. AI
+  read context is actor-scoped and AI result writes require normal mutation
+  permission.
 
-### A) AI Analysis (Atlas workspace)
+## 3. AI Analysis
 
-The primary AI interaction point. A single "AI Analysis" button analyzes all KRs in scope.
+### A) Batch AI Analysis in Atlas
 
-**Flow:**
-1. User clicks "AI Analysis" below the Focus Map.
-2. System auto-analyzes all KRs that need analysis (no existing `ai_analysis` or stale >24h).
-3. Analysis results are stored on each KR as `ai_analysis` JSON.
-4. Report shows: analyzed count, cached count, errors.
+1. Open Atlas for the intended cycle and scope.
+2. In **AI Assist**, click **AI Analysis**.
+3. The client examines in-scope Key Results and skips those with a fresh
+   analysis: an existing `ai_overall_score` and `analysis_updated_at` newer
+   than 24 hours.
+4. Missing/stale KRs are analyzed through the backend and their `ai_analysis`
+   is saved. Results report analyzed, cached, unchanged, and failed counts.
 
-**Key design principle:** AI provides analysis only — it does NOT estimate or update KR progress. KR progress is entered exclusively by users via check-in sessions.
+The batch action is analysis-only. It never computes or applies KR progress.
+The UI label is "AI Analysis" even though the underlying helper in older code
+used a "sync" name; there is no progress-sync operation.
 
-**Data sent to AI per KR:**
-- KR title, description, metrics (target/current/progress).
-- Children (initiatives) with title, description, effort ratio (`effort_ratio`), time spent, deadlines, work log summaries.
-- Check-in history (cycle-scoped, last 10): value, confidence (0-10), variation type, comment.
-- Experiments (cycle-scoped): hypothesis, change description, status, decision, expected effect direction.
-- Parent context: Objective title/progress + Goal title/progress.
-- Cycle context: cycle title, start/end dates, elapsed percentage, days remaining.
-- Previous analysis results (for delta comparison with prior run).
+### B) Per-node AI Analysis in the Inspector
 
-### B) Per-Node AI Analysis (KR Inspector)
+For a Key Result, **Inspector -> AI Analysis** displays cached efficiency,
+effectiveness, overall scores, summary, gap analysis, quality assessment,
+deadline warnings, and proposed follow-up Initiatives. If no analysis exists,
+**Run Analysis** calls the same backend analysis path and stores the result.
 
-Available as a read-only display in the Inspector modal for Key Results only. Shows:
-- Efficiency/effectiveness/overall scores
-- Gap analysis, quality assessment
-- Proposed initiatives, deadline warnings
-- Summary
+**Objectives do not display this analysis panel.** Objective scores are a
+weighted/unweighted rollup of child KRs, not an AI-generated outcome score.
+The current UI exposes the AI Analysis section for Key Results only.
 
-If no analysis exists, a "Run Analysis" button appears to trigger on-demand analysis.
+### C) Suggest Next Initiative
 
-**Objectives do NOT have AI analysis** — their score is a weighted rollup from child KRs.
+Located in the **Initiative Timer** section of the sidebar:
 
-### C) Suggest Next Initiative (Timer section)
+- Takes up to 40 current-scope Initiatives, ranked locally by a priority score
+  based on remaining progress, overdue days, and parent KR AI score.
+- Sends the candidates and instructions to an `ai.generate_json` job.
+- The AI must return one candidate `task_ref` plus `reason` and `confidence`.
+  The client rejects a `task_ref` outside the current scope.
+- A valid selection sets the Active Initiative and shows the reason/confidence.
+  It does not create a timer session, work log, or change any score.
+- If AI is disabled, unavailable, returns no valid candidate, or the job fails,
+  the error is shown and no suggestion is applied.
 
-Located in the initiative timer section of the top sidebar.
+The internal payload still uses `task_ref` as a compatibility field; the
+product concept and UI label are **Initiative**.
 
-Uses local priority scoring (urgency, progress gaps, parent KR scores) to pick the single best next initiative.
+### D) Report AI summaries
 
-### D) AI Team Coach (Dashboard)
+In **Daily Report** or **Weekly Report**, **Generate AI Summary** submits a
+job with the current report data. The returned summary (markdown, highlights,
+focus analysis) is displayed in that report view only.
 
-Available for manager/admin in Strategic Dashboard.
+It is not persisted to the report record and is not included in **Export PDF**
+or **Export HTML**. Reloading the page or re-exporting does not reproduce it;
+generate a new summary if needed. Provider failure is shown as an error and
+never replaced by invented summary text.
 
-Uses aggregated team metrics to return:
-- overall health score/grade
-- per-dimension insights (productivity, deadlines, alignment, workload, momentum)
-- top priorities, quick wins, and watch-out signal
+### E) Team Coach
 
-### E) Strategy Pulse (Leadership Insights)
+Available to manager/admin on **Dashboard -> Leadership Insights**. The client
+first builds baseline team metrics, then calls the backend team-coach endpoint
+with aggregate team data (hygiene, confidence, progress distribution, and
+related team signals). When successful, the result replaces the baseline
+display with:
 
-Location:
-- Open `Strategic Dashboard`, then switch to `Strategy Pulse` tab in `Leadership Insights`.
+- overall health score and grade;
+- top priorities, quick wins, and watch-outs;
+- per-dimension coaching insight where returned.
 
-Capabilities:
-- Burnout risk scoring from recent effort/output signals.
-- Ghost-goal / strategy-gap detection for active objectives.
-- AI predictive forecast generation.
-- Achievement portfolio generation and PDF export.
+It is advisory coaching input, not a node mutation and not performance
+measurement by itself.
 
-## 3. Initiative Effort: Auto-Computed, Never an Outcome Score
+### F) Strategy Pulse
 
-Initiative effort is auto-computed from time tracking and stored as `effort_ratio`:
+Available to manager/admin on **Dashboard -> Leadership Insights** via
+**Generate Strategy Pulse**. The backend combines the cycle's leadership
+metrics with burnout/effort signals and detected strategy gaps, then calls the
+configured AI provider for a predictive outlook. The view displays burnout
+risk/score, average daily focus, 14-day output, predictive outlook with
+confidence, and gap signals when returned.
 
-```
-effort_ratio = total_time_spent / estimated_minutes * 100
-```
+There is no achievement-portfolio PDF generation control in this SPA and no
+"ghost-goal scanner" separate page. Strategy gaps are surfaced through this
+panel.
 
-- If `estimated_minutes > 0`: `effort_ratio` is computed as percentage (it may exceed 100% when the initiative takes longer than estimated).
-- If `estimated_minutes = 0` (no estimate): falls back to `total_time_spent` as raw minutes.
-- Effort is recomputed automatically when a work log is created (timer stopped) or deleted.
-- There is no `progress <= 100` constraint for initiatives.
-- Effort and initiative status never feed KR, Objective, or Goal scores. Only measured KR metric values and check-in deltas determine outcome progress.
+## 4. What is sent to the provider
 
-## 4. AI Analysis Data Storage
+Depending on the feature, relevant OKR content can be sent to the configured
+provider:
 
-- Analysis results are stored in the `ai_analysis` column on KeyResult.
-- `ai_overall_score` is a virtual/derived field computed at read time from `ai_analysis` JSON.
-- Analysis staleness is tracked via `analysis_updated_at` (24h threshold for re-analysis).
+- KR titles, descriptions, metrics, and progress;
+- child Initiatives with titles, descriptions, effort, time spent, deadlines,
+  and work-log summaries;
+- check-in history (cycle-scoped), confidence, variation type, and comments;
+- experiments (cycle-scoped): hypothesis, change description, status, decision,
+  and expected effect;
+- parent Objective/Goal titles and progress;
+- cycle title and start/end timeline;
+- prior AI analysis for comparison;
+- for report summaries: report rows and metrics;
+- for leadership features: aggregated team metrics, burnout/effort signals,
+  and detected strategy gaps.
 
-## 5. Human-in-the-Loop Rules
+Do not enable external AI until the provider/data-flow complies with your
+organization's privacy and data-classification rules.
 
-- AI suggestions are advisory only — no autonomous mutations.
-- KR progress is entered exclusively by users via check-in sessions.
-- Manual KR edits/check-ins remain first-class.
+## 5. Storage, scoring, and human-in-the-loop rules
 
-## 6. RBAC Boundaries for AI Access
+- AI analysis is stored on the Key Result as `ai_analysis` JSON.
+- `ai_overall_score` is a derived field computed by the backend when the node
+  is read. It is not a field the UI edits directly.
+- Staleness for batch analysis is tracked through `analysis_updated_at` with a
+  24-hour threshold. The manual **Run Analysis** action can re-run analysis
+  regardless.
+- AI output is advisory only. Manual KR edits and check-ins remain first-class.
+- KR progress is entered exclusively by people through check-ins or explicit
+  metric edits. AI never estimates, applies, or undoes KR progress.
+- Suggested Initiatives, report summaries, Team Coach, and Strategy Pulse do
+  not execute work or mutate plan data.
 
-- UI analysis actions pass actor context into `analyze_node`.
-- `analyze_node` reads node context through `get_node(..., actor_username=...)` when actor context is provided.
-- `get_node` performs `READ` authorization against the node's ancestor goal before returning data.
-- AI result writes still use normal mutation paths.
+## 6. Permission boundaries
 
-## 7. Data Quality Requirements
+- AI analysis reads node context through the actor-scoped read path
+  (`get_node(..., actor_username=...)`) and checks `READ` permission before
+  assembling prompt context.
+- `analyze_node` returns an authorization error rather than context for
+  unauthorized nodes.
+- AI result writes pass normal mutation authorization
+  (`update_key_result(..., actor_username=...)` or equivalent).
+- Alignment add/remove and all other mutations require the normal
+  authorization checks.
+- AI cannot bypass role scope through the normal BFF/API flow.
+
+## 7. Data quality requirements
 
 AI output quality depends on:
-- clear KR titles and descriptions
-- current KR metric values (`start/current/target`)
-- clean work log summaries
-- regular Weekly Check-In check-ins (confidence + comments)
-- initiative estimated minutes (for AI to assess effort allocation)
 
-If these inputs are weak, AI recommendations become generic.
+- clear KR titles and descriptions;
+- current KR metric values (`start`/`current`/`target`);
+- clean work-log summaries;
+- regular check-ins with confidence and comments;
+- variation classification and experiment records;
+- Initiative estimated minutes and deadlines.
 
-## 8. DB Connection Fallback
+Weak inputs produce generic or misleading recommendations. Improve the source
+data before re-running analysis.
 
-For `analyze_node`, the system implements a two-tier fallback:
-1. **Default**: Direct PostgreSQL via port 6543 (transaction mode pooler).
-2. **Fallback**: If port 6543 is unreachable → Supabase REST API via HTTPS 443.
+## 8. Provider configuration and failure behavior
 
-This ensures AI analysis works even when direct database connectivity is unavailable.
+Supported providers:
 
-## 9. Limits and Non-Features (Current Build)
+- `AI_PROVIDER=gemini` uses Google Gemini and requires `GEMINI_API_KEY`
+  (the provider defaults to `gemini` if the setting is absent, but external AI
+  is still blocked unless enabled).
+- `AI_PROVIDER=openai_compatible` uses an OpenAI-compatible endpoint selected by
+  `AI_BASE_URL` + `AI_MODEL` (optional `AI_API_KEY`). This includes local or
+  self-hosted runtimes that expose a compatible chat-completions API.
 
-The current implementation does not guarantee:
-- citation-number outputs in every response,
-- autonomous background retraining from every user edit,
-- automatic execution of proposed initiatives,
-- a separate global AI control center outside Atlas/Dashboard surfaces.
+Security defaults:
 
-Deployment policy control:
-- Set `ALLOW_EXTERNAL_AI=false` to hard-disable outbound AI calls.
-- Set `AI_PROVIDER=openai_compatible` with `AI_BASE_URL` + `AI_MODEL` to route AI to local/self-hosted OpenAI-compatible runtimes.
+- `ALLOW_EXTERNAL_AI` defaults to false. Set `ALLOW_EXTERNAL_AI=true` to allow
+  outbound provider calls; otherwise AI features fail closed with an explicit
+  policy error.
+- `AI_PROVIDER_ALLOWLIST` can restrict providers; the built-in allowlist is
+  `gemini` and `openai_compatible`.
+- Provider errors and timeouts are returned/displayed as failures. Do not
+  substitute cached, fabricated, or local heuristic output and present it as
+  provider output.
 
-## 10. AI Data and Privacy Notice
+Database behavior:
 
-AI features are optional and provider-driven:
-- `AI_PROVIDER=gemini` uses Google Gemini (`GEMINI_API_KEY` required).
-- `AI_PROVIDER=openai_compatible` routes to any OpenAI-compatible endpoint using `AI_BASE_URL` + `AI_MODEL` (optional `AI_API_KEY`).
+- All AI features read from the deployment's direct PostgreSQL connection. There
+  is no Supabase REST/HTTPS fallback and no port 6543-to-443 fallback. If the
+  database is unavailable, the request fails with an error; it does not switch
+  data access modes.
+- Do not describe the provider as Gemini-only, and do not enable AI by setting
+  a key alone: `ALLOW_EXTERNAL_AI=true` is also required.
 
-Hard-disable policy:
-- Set `ALLOW_EXTERNAL_AI=false` to block all outbound AI calls.
+Configuration details are in [CONFIG_REFERENCE.md](CONFIG_REFERENCE.md) and
+[DEPLOYMENT.md](../DEPLOYMENT.md). An administrator can check provider
+configuration in **Admin -> AI/PDF Health** and run a live probe there.
 
-When AI is enabled, relevant OKR content can be sent to the configured provider, including:
-- titles and descriptions
-- progress and deadlines
-- work-log summaries/reflections used for analysis
-- check-in history (cycle-scoped)
-- experiment outcomes (cycle-scoped)
-- parent Objective/Goal context
-- cycle timeline (start/end dates, elapsed percentage)
+## 9. Current limits and non-features
 
-Before enabling AI in production, confirm provider/data-flow compliance with your company privacy and data-classification policies.
+The current build does not guarantee:
+
+- citation-numbered outputs in every response;
+- autonomous retraining from user edits;
+- automatic execution of proposed Initiatives;
+- persistence of report AI summaries;
+- an AI analysis panel on Objectives;
+- any AI progress application, preview, or rollback control.
+
+AI remains an assistive analysis and coaching layer. If the provider is not
+configured or is unavailable, the product's manual OKR workflows remain the
+source of truth.

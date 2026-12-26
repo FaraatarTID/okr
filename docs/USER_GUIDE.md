@@ -1,311 +1,339 @@
 # User Guide
+
 Documentation HQ: [README](../README.md)
 
-This guide describes the current SPA-first behavior implemented in `spa-web/`, `spa-bff/`, `backend_app/`, and shared domain modules under `src/`.
+Lifecycle: Operational | Owner: Product | Last reviewed: 2026-12-26
 
-Learning Loop canonical guide (EN+FA, synced headings): [`docs/learning-loop.md`](learning-loop.md).
+This guide describes the current SPA behavior implemented in `spa-web/`,
+`spa-bff/`, `backend_app/`, and shared domain modules under `src/`. The
+Learning Loop canonical guide is [learning-loop.md](learning-loop.md); where
+this guide summarizes it, the canonical guide remains authoritative for the
+detailed learning model.
 
-## 1. Atlas Workspace as Your Cockpit
+## 1. Atlas Workspace
 
-The main execution workspace is Atlas (`render_atlas_workspace`), composed of:
-- Focus Initiative strip
-- Focus Map tab
-- Inspector tab
+**Atlas Workspace** is your main planning and execution cockpit. The sidebar
+also provides Dashboard, Weekly Report, Daily Report, Check-In, Retrobox,
+Timeline, and (for admin or manager) Admin/Cycles.
 
-### Focus Initiative strip
-- Shows a suggested next initiative based on urgency and execution context.
-- Lets you start/stop timer sessions and capture a short session summary.
-- Timer authorization follows canonical goal-owner scope.
-- Supports sprint presets (`25m`, `50m`, `Custom`).
-- `Use Suggested` sets both focus initiative and current selection.
-- The strip shows `effort_ratio` (time spent versus estimate), which may exceed 100. Effort and initiative status never change KR, Objective, or Goal outcome scores.
+The left sidebar contains the **Initiative Timer** and the workspace links.
 
-### Focus Map tab
-- Quick Jump search for any goal/objective/KR/initiative.
-- Cycle selector is role-aware:
-  - Admin can select any visible cycle; managers can select their owned cycles and admin-owned global cycles.
-  - Members resolve to their manager's active cycle, with an active admin-owned global cycle as fallback.
-- Owner filter is available for admin users to narrow Atlas reads.
-- Map Lens supports `Focus`, `Health`, and `Owner` views.
-- Map key includes:
-  - Performance bands for Goals/Objectives/KRs: `0.0-0.3 Missed`, `0.4-0.6 At Risk`, `0.7-0.9 On Track`, `1.0 Superstar`.
-  - Health labels for initiative/branch state: `Needs care`, `On track`, `Complete`.
+### Initiative Timer
 
-### Inspector tab
-- Opens details for the selected node.
-- Use it for edits, lifecycle updates, alignment links, and initiative schedule/work history.
-- On empty hierarchies, `Manage Nodes` still appears so you can create the first `Goal` without pre-selecting a node.
+- Choose an **Active Initiative** from the current scope (or None).
+- **Start timer** begins a work-log session. While it is running, **Open timer
+  modal** lets you write a session summary and **Stop timer + save log**.
+- The timer records work-log minutes and updates initiative effort tracking.
+  It does not change Key Result, Objective, or Goal outcome progress.
+- **Suggest Next Initiative** asks the AI provider to select one candidate from
+  the current initiative scope and selects it for you. It does not start a
+  timer, write a work log, or change any score. If AI is disabled or the job
+  fails, the suggestion fails visibly.
+- Effort ratio is time spent versus estimate and may exceed 100. It is shown
+  in the Initiative Inspector. There are no sprint presets or automatic
+  focus-time suggestions.
 
-### 1.1 Goal vs Objective vs KR (Use Before Editing)
+### Atlas controls
 
-- `Goal`: why this strategic change matters and what strategic direction it sets.
-- `Objective`: what changed state should exist by cycle end.
-- `KR`: how that changed state is proven numerically.
+- **Cycle**: admins can inspect every visible cycle. Managers can select active
+  cycles; members follow the managed active cycle for their scope.
+- **Owner Filter** (admin only): narrow the workspace by one or more owners.
+- **Lens**: **Focus** preserves hierarchy order; **Health** ranks riskier items
+  first; **Owner** groups by owner.
+- The Focus Map has **Map** and **Outline** views, search across outcomes,
+  owners, and descriptions, and **Focus path** to dim unrelated branches.
+- The map legend uses four progress labels: **Early**, **Moving**, **Strong**,
+  and **Complete**. The selected-node breadcrumb uses the corresponding
+  descriptive status text. These are progress indicators, not the old
+  "Missed / At Risk / On Track / Superstar" bands. Subjective quality and
+  confidence are reviewed through check-ins and analysis instead.
+
+### Focus Map and Inspector
+
+- The **Focus Map** shows Goals -> Objectives -> Key Results -> Initiatives and
+  lets you select a node. Double-click or use the Inspector control to open
+  details; use the add/create action to create a child or a new Goal.
+- The **Inspector** shows the node's progress, owner, path, and node-specific
+  details. Its editor exposes:
+  - all nodes: title and description;
+  - Key Result: progress, start value, target value;
+  - Initiative: effort ratio, deadline, estimated minutes;
+  - Objective: alignment/links panel where authorized;
+  - Initiative: work-history list with delete-log action;
+  - Key Result: cached **AI Analysis** with a **Run Analysis** action.
+- The Inspector does **not** currently expose lifecycle state (`DRAFT/ACTIVE/
+  GRADING/ARCHIVED`), score mode, weight, metric type/unit, or assignee/parent
+  reassignment. Those values may appear in node details but are not editable
+  there.
+- The **Manage Nodes** create action can create a Goal, Objective, Key Result,
+  or Initiative. Goal creation uses the current cycle and can set optional
+  strategy tags. KR creation accepts target value, unit, and optional
+  initiative tags. Initiative creation accepts estimated minutes and an
+  optional deadline.
+
+### Goal, Objective, KR, and Initiative
+
+- **Goal**: why this strategic change matters and the direction it sets.
+- **Objective**: the changed state that should exist by cycle end.
+- **KR (Key Result)**: a measurable outcome with a baseline, target, unit, and
+  current value.
+- **Initiative**: execution work attached to a KR. It has a deadline, estimate,
+  effort ratio, and status; it is not itself proof of strategic outcome.
 
 Classification shortcut:
-- If it expresses purpose/direction and intended strategic shift -> `Goal`.
-- If it is a strategic outcome that needs multiple indicators -> `Objective`.
-- If it is one measurable line (`from A to B by date`) -> `KR`.
-- If it is an action step -> initiative attached to a KR (not objective/KR evidence).
 
-OKR time boundaries:
-- Goals and Objectives are time-bounded by the OKR cycle, NOT by individual deadlines.
-- Only Key Results have measurable outcome progress (measured through check-in sessions).
+- Purpose/direction and intended strategic shift -> Goal.
+- Strategic outcome needing multiple indicators -> Objective.
+- One measurable line (`from A to B by date`) -> KR.
+- An action step -> Initiative under a KR.
+
+OKR boundaries:
+
+- Goals and Objectives are bounded by the OKR cycle, not by individual
+  deadlines.
+- Only Key Results have outcome progress, measured from check-ins and metric
+  values.
 - Only Initiatives have deadlines and effort tracking.
-- Initiative `effort_ratio` is time spent versus estimate (may exceed 100). It is never converted into KR progress.
+- Initiative completion, status, and effort never become KR, Objective, or Goal
+  outcome progress.
 
 Common writing mistakes:
-- Objective written as a single metric line -> should be a KR.
-- KR written as broad narrative ("improve experience") -> should be an objective.
-- Initiative completion text in KR check-ins -> not valid KR evidence without metric delta.
 
-## 2. How KR Updates Actually Work
+- Objective written as a single metric line -> move the metric to a KR.
+- KR written as broad narrative without baseline/target -> rewrite as an
+  Objective or add a measurable KR.
+- Initiative completion text in a KR check-in without a metric delta -> not KR
+  outcome evidence.
 
-KR progress is driven by KR metric values (`start_value`, `current_value`, `target_value`) and score logic.
-An initiative's status or logged effort does not directly set KR metric values; only measured KR outcome movement does.
+### Business-as-usual (BAU) boundary
 
-You can update KRs manually in two ways:
-- Weekly Check-In -> Step 2 `Update KRs` creates a check-in (`create_check_in`) with value, confidence, and comment.
-- Inspector on a KR -> edit Start/Current/Target values (and metric type/unit) directly.
+BAU means recurring operational work that would happen without this cycle's
+Objective/KR. It can be urgent and deadline-driven, but it is not strategic
+progress evidence.
+
+Before writing a KR update, ask:
+
+1. Would this work happen the same way without the OKR? If yes, treat it as
+   BAU.
+2. Can I state the KPI movement from A to B by date? If not, it is probably
+   BAU or an unmeasured initiative.
+3. Am I reporting activity count instead of KPI movement? If yes, it is not KR
+   outcome evidence.
+
+Members keep BAU notes in external governance/operational artifacts, not in KR
+check-in comments. Ask your manager to classify BAU candidates in the weekly
+review. Do not add BAU classification markers to check-in forms. See
+[OKR_BAU_BOUNDARY_GUIDE.md](OKR_BAU_BOUNDARY_GUIDE.md).
+
+## 2. How KR updates work
+
+KR progress is driven by `start_value`, `current_value`, `target_value`, and
+metric type/scoring. An Initiative's status or effort does not set KR metrics.
+
+You can move a KR in two ways:
+
+- **Check-In -> Check-Ins**: record a new metric value plus confidence,
+  comment, and variation classification. This creates a check-in and updates
+  current progress.
+- **Inspector -> Edit Node**: adjust progress and start/target values directly
+  when an authorized user must correct the metric definition.
 
 Important:
-- `get_krs_needing_checkin` lists ACTIVE KRs with stale/missing check-ins.
-- DRAFT objectives/KRs are excluded from rollups.
-- **Every check-in now requires variation classification** (see Learning Loop below).
 
-### 2.1 Critical Boundary: OKRs vs BAU (Do Not Mix)
+- Only `ACTIVE` KRs appear in the check-in needs list. `DRAFT` Objectives/KRs
+  are excluded from rollups.
+- Every check-in requires a **variation classification** (Common Cause or
+  Special Cause). Confidence is captured as **Confident** or **Uncertain**; an
+  Uncertain result requires a comment. A comment is also required to explain
+  an Uncertain check-in.
+- Special Cause requires a short note and cannot link to an experiment.
+- Common Cause can optionally link to a running experiment.
+- Current UI limitation: new Objectives and KRs receive the domain default
+  `DRAFT`, and the SPA has no lifecycle-state editor. If your new KR does not
+  appear in the check-in queue or rollups, report it to an administrator rather
+  than trying to edit the database.
 
-Rule:
-- If an initiative or piece of work would happen the same way without this cycle's Objective/KR, it is BAU and should not be counted as strategic progress.
-- Deadline or urgency does not make work strategic; it can still be BAU.
+## 3. Learning Loop: variation and experiments
 
-10-second self-check:
-1. "Would my manager ask this even without an OKR?" -> Yes means BAU.
-2. "Can I write the KPI movement from A to B by date?" -> No means BAU.
-3. "Am I reporting activity count instead of KPI shift?" -> Yes means BAU.
+The Learning Loop turns weekly check-ins into explicit learning. The canonical
+detail is in [learning-loop.md](learning-loop.md).
 
-Use this fast `SHIFT` check before writing KR updates:
-- `S` (System change): does this change how work is done?
-- `H` (Hypothesis): is there a testable prediction?
-- `I` (Insight): will it produce reusable learning?
-- `F` (Frequency): is it recurring regardless of strategy?
-- `T` (Target delta): should a baseline KPI move materially?
+### Variation classification
 
-Member decision shortcut:
-- Mostly routine + recurring (`F` yes, weak `S/H/T`) -> treat as BAU.
-- Time-boxed change with measurable KPI delta (`S/H/T` yes) -> keep in OKR.
+| Type | Meaning | Required evidence |
+|---|---|---|
+| **Common Cause** | Normal variation within the expected system | Optional link to a running experiment |
+| **Special Cause** | An exceptional event or outage | A special-cause note; no experiment link |
 
-Weekly practice for members:
-1. Log suspected routine work in the external BAU governance note/release log (not in app check-in comment fields).
-2. Keep BAU notes transparent in that external artifact; do not frame them as KR attainment.
-3. Ask manager to classify in weekly review (`release to BAU` vs `convert to true OKR change`).
-4. If manager assigns BAU work with deadlines, track it in the operational lane (for example Odoo/ticketing/paper list), not as OKR-progress evidence.
-5. Keep two separate sections in external weekly governance notes: `Strategic lane` and `Operational lane`.
+A special-cause note is required when you choose Special Cause. The two types
+are not interchangeable; classify according to what actually happened in the
+period.
 
-Important boundary:
-- Do not add BAU classification markers into KR check-in forms; check-ins remain for KR metric + learning-loop data.
+### Experiment lifecycle
 
-Example rewrite:
-- Weak: "Handled daily support tickets."
-- Strong: "Reduced incoming support tickets per active user by launching self-service flow."
+Experiments are linked to a Key Result:
 
-Policy reference:
-- `docs/OKR_BAU_BOUNDARY_GUIDE.md`
+| Status | UI action |
+|---|---|
+| `PLANNED` | Defined but not started; **Start** |
+| `RUNNING` | In progress; can be closed with a decision |
+| `DECIDED` | Closed; decision shown in the experiment record |
 
-## 3. Learning Loop: Variation Classification & Experiments
+The current UI offers **Adopt**, **Iterate**, or **Revert** when closing a
+running experiment and requires a decision rationale. The backend contract also
+has an `UNKNOWN` decision value for inconclusive results, but it is not offered
+as a button in this SPA.
 
-The Learning Loop transforms weekly check-ins from passive reporting into active system improvement.
+### Creating and reviewing experiments
 
-### 3.1 Variation Classification
+1. In **Check-In -> Check-Ins**, choose a Common Cause check-in for a KR.
+2. Use **Create Experiment**, fill in hypothesis, change description, expected
+   direction/effect, and submit.
+3. The new experiment starts as `PLANNED`; use **Start** to put it in
+   `RUNNING`.
+4. In **Check-In -> Review**, review experiments that are still running or
+   ended in the period and record a decision where appropriate.
+5. Link a Common Cause check-in to a running experiment when that experiment
+   explains the observed change.
 
-Every KR check-in requires classifying the metric change:
+A check-in without an experiment is still valid when no controlled change is
+being tested. Experiments are learning structure, not a substitute for the
+measured KR metric.
 
-| Type | Meaning | When to Use |
-|------|---------|-------------|
-| **Common Cause** | Normal system behavior | Regular fluctuations within expected range |
-| **Special Cause** | Exceptional event | One-time events, outages, external factors |
+## 4. Check-In, Retrospective, and Retrobox
 
-**Common Cause flow:**
-- Optionally link to an active experiment (if testing a change)
-- If no experiment exists, you can create one inline
+**Check-In** is a three-step guided flow:
 
-**Special Cause flow:**
-- Must provide a note (min 5 characters) explaining the exceptional event
-- Cannot link to experiments (special causes are not controlled tests)
+1. **Review**: current review window, work-log effort, KR outcome snapshot,
+   experiments, and retrospective entry.
+2. **Check-Ins**: for each KR needing an update, enter Metric Value, choose
+   Confidence, add a comment when required, choose the variation signal, and
+   optionally link an experiment. Then **Submit Check-In**.
+3. **Plan**: set up to three weekly priorities (priority 1 is required) and
+   **Finish Check-In**.
 
-### 3.2 Experiment Lifecycle
+A retrospective is saved in Review or in Retrobox. **Retrobox** lets you add a
+retrospective (content and optional sentiment) and view saved entries. It does
+not create KR check-ins or change KR values.
 
-Experiments are first-class artifacts linked to Key Results:
+The app does not enforce exact weekdays. A common cadence is one Check-In per
+week followed by team review.
 
-| Status | Description |
-|--------|-------------|
-| `PLANNED` | Experiment defined but not started |
-| `RUNNING` | Experiment in progress |
-| `DECIDED` | Experiment concluded with a decision |
+## 5. Reports
 
-Decisions:
-| Decision | Meaning |
-|----------|---------|
-| `ADOPT` | Keep the change permanently |
-| `REVERT` | Roll back the change |
-| `ITERATE` | Modify and retry |
-| `UNKNOWN` | Inconclusive results |
+### Daily Report
 
-### 3.3 Experiment Review in Weekly Check-In
+- Window: today since local midnight.
+- Shows sessions, focus minutes, average session, deep-work share (sessions of
+  45+ minutes), time distribution, top initiatives, and the work-log list.
+- **Export Daily PDF**, **Export Daily HTML**, and **Generate AI Summary**.
 
-**Step 1 (Review Week):**
-- Shows experiments that ended this week OR are still RUNNING
-- For each experiment, record decision and rationale
-- Decision updates both `RetroExperimentOutcome` AND closes the experiment (status â†’ DECIDED)
+### Weekly Report
 
-**Step 2 (Update KRs):**
-- Classify variation type for each check-in
-- Link to active experiment (if Common Cause)
+- Window: the last 7 days (the report window is computed on the client).
+- Shows effort minutes, average session, priority coverage, check-in backlog,
+  weekly priorities, top initiatives, KRs needing check-in, experiments, and
+  work logs.
+- **Export Weekly PDF**, **Export Weekly HTML**, and **Generate AI Summary**.
 
-### 3.4 Creating Experiments
+Export details:
 
-From KR check-in (Common Cause flow):
-1. Click "Start New Experiment"
-2. Fill: hypothesis ("If we do X, then Y will happen"), change description, expected direction/effect
-3. Submit creates experiment and sets status to RUNNING
+- Work logs are the source data. Reports do not convert initiative effort into
+  KR outcome progress.
+- HTML export works without a PDF runtime. PDF export depends on the
+  configured PDF method (`pdfshift` or `chromium`); if PDF content is
+  unavailable, the client may download an HTML fallback and display an error.
+- **Generate AI Summary** runs an asynchronous AI job and shows the result only
+  in the current report view. It is not stored on the report and is not included
+  in the exported PDF/HTML; generate it again after a reload.
 
-## 4. Weekly Check-In vs Retrospective (Clearly Distinguished)
+Technical path: reports, timers, check-ins, alignments, admin operations, and
+read queries go through `spa-bff` to `backend-api`; AI/PDF generation runs in
+`backend-worker`. If the backend path is unavailable, the runtime fails closed
+and does not silently use a browser-local or SQLite read/mutation fallback.
 
-Weekly Check-In (`active_report_mode = "Check-In"`) is a 3-step guided flow:
-1. Review Week: work-log recap, optional AI summary, and retrospective text input.
-2. Update KRs: check-ins for KRs that need updates.
-3. Plan Next Week: set top 3 priorities (`WeeklyPlan`).
+## 6. Dashboard and Leadership Insights
 
-Retrospective entry:
-- Captured in Check-In Step 1 (`create_retrospective`).
-- RetroBox is a viewer for saved retrospectives; it is not the KR-update flow.
+**Dashboard** for the selected cycle includes:
 
-Timing:
-- The app does not enforce exact weekdays.
-- Recommended cadence: run Check-In once per week and review RetroBox after submission.
+- Cycle summary, **Execution Completion**, **Risk Pressure**, **Focus Velocity
+  (30d)**, **Program Structure**, and **Initiative Throughput**.
+- **Trend Deltas (Last 15d vs Prior 15d)** for focus minutes, work sessions, and
+  done initiatives.
+- Status chips for Done, In Progress, Todo, Blocked, and Overdue.
+- **Owner Load**, **Top Focus Areas (30d)**, and **Risk Drill-Down** (KR title,
+  reason, owner, deadline, confidence, risk score, check-in lag where
+  available).
+- For manager/admin roles, **Leadership Insights** with **Refresh Metrics**,
+  **Generate Team Coach**, and **Generate Strategy Pulse**. The baseline view is
+  shown from current metrics and is replaced or attributed when AI generation
+  succeeds.
 
-## 4. Reports: Process and Timing by Report Type
+The old tabbed "Execution / Strategy Pulse" dialog, team filter on the
+Dashboard, and achievement-portfolio PDF button are not present in the current
+SPA. Use the cycle/role scope to narrow what you can see; admins can narrow
+Atlas by owner.
 
-Daily Report:
-- Time window: today since local midnight.
-- Best use: end-of-day execution recap.
+## 7. Timeline
 
-Weekly Report:
-- Time window: last 7 days.
-- Adds optional AI weekly brief and weekly trend chart.
+**Timeline** shows the cycle's initiatives in a Project Gantt view with a
+today marker and status filters (All, Todo, In Progress, Done, Blocked,
+Overdue).
 
-Both report types:
-- Source data: work logs tied to initiatives.
-- Include detailed log table, objective time distribution, and deadline health.
-- Export: PDF via `PDF_METHOD=pdfshift` or `PDF_METHOD=chromium`; if renderer is unavailable, HTML fallback is offered.
+- Summary counts cover initiatives in the cycle, visible initiatives, done,
+  in progress, and blocked/overdue.
+- Search filters by initiative, owner, objective, goal, or status.
+- Each row shows its KR/Objective/Goal lineage, a projected bar, overdue
+  marking, and **Open in Atlas**.
+- Timeline is bounded to the resolved authorized cycle; member/manager/admin
+  visibility follows the normal role scope.
 
-Technical note:
-- In backend-segregated deployments, frontend read and write operations route through `backend-api` including node CRUD, timer, user/cycle/team admin actions, Learning Loop writes, alignments, and read-heavy Atlas/leadership queries.
-- Report AI/PDF generation runs through internal async jobs (`backend-api` + `backend-worker`).
-- If backend transport is unavailable, runtime behavior is fail-closed (no local mutation/read fallback execution).
+## 8. Inspector quick reference
 
-## 5. Strategic Dashboard (What It Actually Shows)
+| Node | Current editable fields | Read-only or related context |
+|---|---|---|
+| Goal | Title, description | Cycle and strategy tags; create Objectives/children |
+| Objective | Title, description; alignment links in its panel | Score mode/weight and lifecycle displayed when present |
+| Key Result | Title, description, progress, start value, target value | Cached AI analysis and **Run Analysis**; create Initiatives |
+| Initiative | Title, description, effort ratio, deadline, estimated minutes | Work history and delete-log action; timer target |
 
-Strategic Dashboard (`active_report_mode = "Dashboard"`) includes:
-- Key metrics: Data Hygiene, Avg Confidence, At-Risk KRs, Overdue Initiatives, At Risk Initiatives.
-- Team filter for managers/admins.
-- Progress by team member.
-- Deadline health by member.
-- Strategic Alignment Matrix (efficiency vs effectiveness, colored by confidence).
-- At-risk KR list.
-- Overdue initiative list.
-- Optional AI Team Coach section (manager/admin).
+The Inspector editor does not expose lifecycle state, assignee, parent, or
+score-mode changes. Use the supported API/administrative path for transitions;
+do not edit the database directly.
 
-Leadership Insights dialog structure:
-- `Execution` tab: KPI cards, risk lists, team distribution, AI Team Coach.
-- `Strategy Pulse` tab: burnout indicator, ghost-goal gap scan, AI predictive forecast, and achievement portfolio PDF export.
-- Managers should use both tabs together: monitor execution in `Execution`, then decide coaching/rebalancing interventions from `Strategy Pulse`.
+## 9. Recommended weekly rhythm
 
-Use this view for weekly governance and escalation, not for deep field editing.
+1. During the week: pick an Active Initiative, run the timer, and write clear
+   session summaries.
+2. End of week: complete **Check-In** (Review, Check-Ins, Plan) and classify
+   each KR variation accurately.
+3. Review **Retrobox** and export **Weekly Report** if an artifact is needed.
+4. Managers/admins: review Dashboard risk and Leadership Insights, then coach
+   or escalate with named actions.
 
-## 6. Project Timeline and Other Tools
+Timing is recommended, not hard-enforced by the application.
 
-Project Timeline dialog:
-- Renders a Gantt chart from initiative data.
-- Visualizes start, finish/deadline fallback, and status colors.
+## 10. Tool and feature matrix
 
-Current implementation note:
-- Timeline is strictly scoped to an authorized cycle and role visibility:
-  - Member: their manager's active cycle, with an active admin-owned global cycle as fallback.
-  - Manager: selected owned cycle or an admin-owned global cycle.
-  - Admin: any visible cycle.
+| Tool | Primary user | Purpose | Typical timing |
+|---|---|---|---|
+| Initiative Timer + work log | Member/Manager/Admin | Focus a work session and record effort | During work blocks |
+| Focus Map + Lens + Owner Filter | All (Owner Filter admin) | Navigate hierarchy and find risk | Daily / session start |
+| Inspector | Role-authorized user | Correct editable fields, view AI analysis, delete work logs | When data quality issues appear |
+| Check-In | All; managers review | KR check-ins, variation/experiment learning, weekly plan | Weekly |
+| Retrobox | All; managers review | Add and review retrospectives | After Check-In |
+| Daily Report | All | Work-log execution summary | End of day |
+| Weekly Report | All; managers review | Weekly work-log and priority summary | End of week |
+| Dashboard | All; leadership insights for manager/admin | Risk, load, trends, execution completion | Weekly and risk spikes |
+| Timeline | All in authorized scope | Initiative schedule and deadline pressure | Planning / triage |
 
-Other useful tools:
-- Weekly Focus card in sidebar for top 3 priorities.
-- Weekly Check-In + Reports for personal execution loop.
-- Strategic Dashboard for team-level monitoring.
+## 11. Visibility and permissions
 
-## 7. Inspector Quick Reference
-
-Goal:
-- Narrative direction and intent: why this change matters and what strategic shift it points to.
-- Title, description, cycle assignment, strategy tags.
-
-Objective:
-- Strategic outcome: what should be different by cycle end.
-- Title/description, score mode, weight, lifecycle state, final reflection, alignment links.
-
-Key Result:
-- Numeric proof: how objective movement is verified (`start/current/target` over time).
-- Start/Target/Current values, unit, metric type, weight, lifecycle state, final reflection, initiative tags.
-- AI analysis run action from Inspector.
-
-Initiative:
-- Title/description, `effort_ratio` (time spent versus estimate, may exceed 100), estimated minutes, assignee (role-based), start date, due date, deadline status.
-- Effort and initiative status never feed KR, Objective, or Goal scores.
-- Work History list with delete-log action.
-
-## 8. Recommended Weekly Operating Rhythm
-
-1. During week: run Focus Initiative timer and keep initiative work summaries clean.
-2. End of week: complete Weekly Check-In (all three steps).
-3. After Check-In: review Weekly Report and export if needed.
-4. Managers/admins: review Strategic Dashboard (`Execution` + `Strategy Pulse`) and RetroBox.
-
-## 9. Tool-by-Tool Process and Timing Matrix
-
-Timing note:
-- The app does not hard-enforce weekdays. The table below is the operational cadence recommended for a SCRUM-inspired OKR loop.
-
-| Tool / Feature | Primary Owner | Process | Recommended Timing | Frequency | Expected Output |
-|---|---|---|---|---|---|
-| Focus Initiative (Atlas) | Member / Manager / Admin | Pick one initiative, run sprint timer, stop with summary. | Start of each focused work block. | Multiple times per day. | Work logs with clear execution effort evidence. |
-| Focus Map + Map Lens | Member / Manager / Admin | Select an authorized cycle when applicable, optionally filter owners (admin), switch `Focus`/`Health`/`Owner`, identify `Needs care`. | At session start and when priorities shift. | Daily. | Clear next branch/initiative decision. |
-| Inspector | Role-authorized user | Edit node fields (KR metrics, lifecycle, assignments, dates). | Immediately when data quality gaps are found. | Ad hoc (usually daily/weekly). | Correct and auditable OKR data. |
-| Lifecycle & Closing (Inspector) | Objective/KR owner, Manager, Admin | Move state (`DRAFT/ACTIVE/GRADING/ARCHIVED`) and capture reflection. | At phase boundaries of the quarter. | Few times per quarter. | Valid state transitions and closure notes. |
-| Organizational Alignment (Objective Inspector) | Manager / Admin (or authorized owner) | Add/remove objective alignment edges with cycle-safe validation. | During planning and mid-quarter replanning. | Weekly or milestone-based. | Traceable cross-objective dependencies. |
-| Weekly Check-In | Member / Manager / Admin | 3 steps: Review Week, Update KRs, Plan Next Week. | End of work week. | Weekly. | KR check-ins, retrospective entry, next-week priorities. |
-| RetroBox | Member / Manager / Admin | Review stored retrospectives (personal/team). | After Weekly Check-In and in weekly team review. | Weekly. | Reflection visibility and coaching input. |
-| Daily Report | Member / Manager / Admin | Open `Daily Report` (today window) and review execution. | End of day. | Daily. | Day-level execution summary and export. |
-| Weekly Report | Member / Manager / Admin | Open `Weekly Report` (7-day window), generate optional AI brief, export. | End of week after Check-In. | Weekly. | Week-level summary, trends, and artifacts. |
-| Strategic Dashboard | Manager / Admin (member in own scope) | Review KPI cards, risk lists, matrix, and team distribution. | Weekly governance meeting; also mid-week if risk spikes. | Weekly + event-driven. | Prioritized interventions and escalation decisions. |
-| Strategy Pulse (Leadership Insights) | Manager / Admin | Review burnout risk, ghost-goal gaps, AI forecast, and generate Achievement Portfolio PDF. | Immediately after reviewing Strategic Dashboard execution signals. | Weekly + on risk spikes. | Early risk detection, team coaching actions, and reusable leadership evidence pack. |
-| AI Progress Sync (Atlas sidebar) | Manager / Admin | Run preview first, then apply bounded sync if needed; use undo when necessary. | After major KR analysis refresh or before governance review. | Weekly or as needed. | Consistent KR analysis/progress refresh under policy controls. |
-| Project Timeline | Member / Manager / Admin | Review gantt view of initiatives and deadline shape. | Sprint planning and when deadlines move. | 1-2 times per week. | Schedule clarity and deadline risk awareness. |
-| Weekly Focus Card (Sidebar) | Member / Manager / Admin | Set/track top 3 priorities from Weekly Check-In plan. | Start of week and daily check-in. | Weekly + daily glance. | Stable weekly execution focus. |
-
-## 10. Manager Visibility + Privilege Clarification
-
-How managers see team OKRs/initiatives:
-1. In Atlas Focus Map, choose a cycle where you are assigned as cycle owner.
-2. In Strategic Dashboard, use team/member filter.
-3. In Project Timeline, manager sees role-filtered team-visible initiatives for the selected owned cycle or global cycle.
-
-Read/Edit/None rules (current behavior):
-1. Manager read: own nodes + direct-report nodes + same-team visibility.
-2. Manager edit/delete: own nodes + direct-report nodes (manager-of-owner rule).
-3. Member: own-scope only.
-4. Admin: full scope.
-
-Gemini retrieval boundary:
-1. AI analysis calls pass actor identity from UI.
-2. Node reads can be actor-scoped (`get_node(..., actor_username=...)`) and are checked against `READ` permission.
-3. AI output writes still require normal mutation authorization.
-
-Manager step-by-step operating guide:
-- [Manager Playbook](MANAGER_PLAYBOOK.md)
+- **Manager** can read own, direct-report, and same-team nodes; can edit/delete
+  own and direct-report nodes only (manager-of-owner).
+- **Member** can read/edit own-scope nodes only.
+- **Admin** can read/edit organization scope and administer users, teams, and
+  cycles.
+- AI analysis and suggestion calls are actor-scoped, and AI output never grants
+  extra permissions. AI writes still use the normal authorized mutation path.
+- See [Manager Playbook](MANAGER_PLAYBOOK.md) for the manager operating guide.

@@ -1,132 +1,267 @@
 Documentation HQ: [README](../README.md)
 
-Lifecycle: Operational | Owner: Platform/Operations | Last reviewed: 2026-08-31
+Lifecycle: Operational | Owner: Platform/Operations | Last reviewed: 2026-12-26
 
 Troubleshooting
+===============
 
-### Runtime scope (important)
+Use this page for startup, connectivity, UI, and migration diagnostics. For the
+supported deployment model and configuration requirements, see
+[DEPLOYMENT.md](../DEPLOYMENT.md) and
+[CONFIG_REFERENCE.md](CONFIG_REFERENCE.md).
 
-- Primary runtime and deployment path is SPA-first: `backend-api` + `backend-worker` + `spa-bff` + `spa-web`.
+Runtime scope
+-------------
 
-### Blank page or reconnecting loop
+The supported runtime is `spa-web` + `spa-bff` + `backend-api` +
+`backend-worker` + a dedicated PostgreSQL database. All browser reads and writes
+go through `spa-bff`. If the backend is unavailable, the application fails
+closed; there is no local read, mutation, Streamlit, or in-process proxy
+fallback.
 
-- Check reverse proxy websocket headers (Upgrade/Connection)
-- Verify BASE_URL_PATH is set when using subpath hosting
+Startup and preflight
+---------------------
 
-### Hybrid local launcher: remote DB unreachable
+### Backend exits with a database URL error
 
-- `scripts/windows/run_hybrid_app_local.bat` now probes DB connectivity before startup.
-- If remote DB DNS/TCP checks fail, launcher can auto-fallback to local SQLite:
-  - Path: `tmp/okr-local-dev.sqlite3`
-  - Toggle fallback: `OKR_LOCAL_DB_FALLBACK=true|false` (default `false`)
-  - Reset local DB on launch: `OKR_LOCAL_DB_RESET=true|false` (default `false`)
-- If fallback is disabled and remote DB is unreachable, startup stops early with a clear error.
-- If your firewall blocks Postgres ports (`5432`/`6543`), test Supabase HTTPS access on `443`:
-  - `python scripts/supabase_https_probe.py --url https://<project-ref>.supabase.co`
-  - For authenticated REST check, set either `SUPABASE_SERVICE_ROLE_KEY` or `SUPABASE_ANON_KEY`. These variables apply only to the `scripts/supabase_https_probe.py` connectivity probe; the app does not read them and always uses direct PostgreSQL.
+- Confirm `OKR_DATABASE_URL` is set, uses `postgresql+psycopg://`, and includes a
+  host.
+- If you use the Compose bundled `postgres` service, set
+  `OKR_ALLOW_NON_SUPABASE_DB=true`. Without it, startup's provider guard reports
+  `Supabase pooler URL is required for runtime database connections.`
+- If you use Supabase, use its transaction-pooler URL (`:6543`,
+  `sslmode=require`) and a least-privilege user. Leave
+  `OKR_ALLOW_NON_SUPABASE_DB=false` so strict validation remains on.
+- If your provider is neither Supabase nor Compose's bundled PostgreSQL, set
+  `OKR_ALLOW_NON_SUPABASE_DB=true` and enforce database isolation and network
+  access outside the application.
+- URL-encode special characters in database passwords.
 
-### Atlas Inspector does not show `Create Goal`
+### Runtime preflight reports configuration errors
 
-- On current SPA builds, `Manage Nodes` should be visible even when no node is selected.
-- If you still do not see `Create Goal`:
-  - Make sure you launched the SPA hybrid stack (`scripts/windows/run_hybrid_app_local.bat`) and not a stale browser tab.
-  - Fully reload the browser (`Ctrl+F5`) after pulling code updates.
-  - Check `tmp/local-hybrid-logs/spa-web.err.log` for build/runtime errors.
+`OKR_STRICT_RUNTIME_PREFLIGHT` is enabled by default. Set it to `0` only for
+temporary diagnosis; production deployments should keep it strict.
+
+- `OKR_DATA_ACCESS_MODE`: only `database` is accepted. The removed
+  `supabase_api` mode stops startup.
+- `PDF_METHOD=pdfshift` without `PDFSHIFT_API_KEY`: set `PDFSHIFT_API_KEY` in the
+  environment (or config key `pdfshift_api_key`). A PDF renderer problem is
+  logged as a warning and HTML export remains available; it does not stop the
+  backend.
+- `PDF_METHOD=chromium` without Playwright/Chromium: install the Playwright
+  package and a Chromium binary. The default backend image omits both; rebuild
+  with `--build-arg INSTALL_BROWSER_GROUP=true` and set
+  `OKR_CHROMIUM_EXECUTABLE_PATH`. Locally, `uv sync --group browser` (or
+  `--group dev`) installs the package; the browser binary is still external.
+- `OKR_BACKEND_SECURITY_STATE_BACKEND must be database`: production requires
+  `database`. `memory` is for local disposable development; `redis` is removed.
+- Missing/duplicate signing secrets: set distinct values for
+  `OKR_BACKEND_SERVICE_TOKEN` and `OKR_BACKEND_SIGNING_SECRET`. When request
+  signing is enforced, both `spa-bff` and `backend-api` must hold the same
+  values.
+- Missing bootstrap password: production requires
+  `OKR_BOOTSTRAP_ADMIN_PASSWORD` and the strong-password policy (at least 12
+  characters with upper/lower case, a number, and a symbol). Use a development
+  environment name only for a disposable stack.
+
+### Compose services start and then exit
+
+Check the service logs and health:
+
+```bash
+docker compose -f deploy/docker/docker-compose.yml ps
+docker compose -f deploy/docker/docker-compose.yml logs backend-api backend-worker
+docker compose -f deploy/docker/docker-compose.yml logs spa-bff spa-web
+```
+
+Common causes are placeholder values left in `deploy/docker/.env`, a blank
+`OKR_DATABASE_URL`, a missing `BFF_SESSION_SECRET` in production, a weak or
+missing bootstrap admin password, or the bundled-database provider flag
+described above. `just health` checks the running stack.
+
+Blank page or reconnecting loop
+-------------------------------
+
+- Load the page from the configured public origin and fully reload it
+  (`Ctrl+F5`) after upgrading the web image.
+- Check `spa-web` and `spa-bff` logs. A failed BFF session or backend
+  connectivity error is deliberately fail-closed.
+- Check the reverse proxy forwards the expected `Host`, WebSocket upgrade
+  headers where applicable, and `X-OKR-Client-IP` from `$remote_addr`; see
+  [deploy/nginx.conf](../deploy/nginx.conf) and
+  [client-ip-trust-adr.md](client-ip-trust-adr.md).
+- The SPA is designed for root-path hosting. `BASE_URL_PATH` is not read by the
+  current web application; mounting it under a subpath without adding base-path
+  support will break assets and API routes. Use a dedicated hostname or root
+  path.
+
+Hybrid local launcher: remote DB unreachable
+--------------------------------------------
+
+`scripts/windows/run_hybrid_app_local.bat` checks database connectivity before
+startup. For a disposable local database it can fall back to SQLite:
+
+- Path: `tmp/okr-local-dev.sqlite3`
+- Toggle: `OKR_LOCAL_DB_FALLBACK=true|false` (**default `true` when unset**).
+  Set `OKR_LOCAL_DB_FALLBACK=false` to make a failed remote-database connection
+  stop startup instead of silently using SQLite. The launcher warns when it
+  falls back; do not mistake the fallback for a healthy PostgreSQL target.
+- Reset on launch: `OKR_LOCAL_DB_RESET=true|false` (default `false`)
+
+If fallback is disabled and the database is unreachable, startup stops with an
+error. This launcher is a local development path; SQLite is not a supported
+production database. The application always uses direct PostgreSQL when
+configured with a PostgreSQL URL; there is no HTTPS Supabase fallback path.
+
+Local launcher logs are under `tmp/local-hybrid-logs/`.
+
+Atlas does not show `Create Goal`
+---------------------------------
+
+On current SPA builds, `Manage Nodes` is available in Atlas even with no node
+selected. If `Create Goal` is missing:
+
+- Confirm you are on the current SPA hybrid stack started by
+  `scripts/windows/run_hybrid_app_local.bat` rather than a stale browser tab.
+- Fully reload the browser after pulling updates.
+- Check `tmp/local-hybrid-logs/spa-web.err.log` and the backend logs for build
+  or runtime errors.
 
 PDF export fails
+----------------
 
-- If using PDFShift: set pdfshift_api_key in secrets
-- If using Chromium mode: set `PDF_METHOD=chromium`, install Playwright, and ensure Chromium is available.
-- If backend mode is enabled, verify `backend-worker` is running and has required PDF runtime access.
-
-Runtime preflight shows configuration errors
-
-- If preflight says `PDF_METHOD=pdfshift but PDFShift API key is missing`:
-  - Add `pdfshift_api_key`
-- If preflight says `PDF_METHOD=chromium but Playwright/Chromium runtime is unavailable`:
-  - Install Playwright package and Chromium browser runtime. In the backend image, Playwright is opt-in: rebuild with `--build-arg INSTALL_BROWSER_GROUP=true` and set `OKR_CHROMIUM_EXECUTABLE_PATH`. Locally, `uv sync --group browser` (or `--group dev`, which includes it).
-- If preflight says unsupported `PDF_METHOD`:
-  - Change `PDF_METHOD` to `pdfshift` or `chromium`
-- If preflight says `OKR_BACKEND_API_URL is required for backend-owned mutations` even after changing secrets:
-  - Remove/adjust any conflicting environment variable override, then restart the app process.
-- If strict mode is enabled (`OKR_STRICT_RUNTIME_PREFLIGHT=1`), app startup will stop on critical preflight errors until fixed.
+- With `PDF_METHOD=pdfshift`, set `PDFSHIFT_API_KEY` (config key:
+  `pdfshift_api_key`) and restart the backend/worker.
+- With `PDF_METHOD=chromium`, set `PDF_METHOD=chromium`, install the Playwright
+  package, and ensure a Chromium binary is available through
+  `OKR_CHROMIUM_EXECUTABLE_PATH` (or `chromium_executable_path`).
+- Export jobs run on `backend-worker`. Confirm the worker is running and has the
+  same PDF configuration as the API.
+- If the renderer is unavailable, the UI offers HTML export. The PDF warning is
+  logged at startup and does not block the rest of the application.
 
 AI features unavailable
+-----------------------
 
-- Run provider check: `python scripts/ai_provider_health_check.py --json`
-- If using Gemini:
-  - Verify `AI_PROVIDER=gemini`
-  - Verify `GEMINI_API_KEY` is set and not placeholder-like
-- If using self-hosted/local provider:
-  - Verify `AI_PROVIDER=openai_compatible`
-  - Verify `AI_BASE_URL` and `AI_MODEL` are set
-  - Verify endpoint is reachable from app runtime
-- If backend mode is enabled:
-  - Verify `OKR_BACKEND_API_URL` is reachable from `spa-web`/`spa-bff`
-  - Verify `OKR_BACKEND_SERVICE_TOKEN` matches between `spa-bff` and `backend-api`
+- External AI is disabled unless `ALLOW_EXTERNAL_AI=true`. Confirm that policy
+  approval exists before enabling it.
+- Run the provider check:
 
-CRUD save/update/delete errors in UI
+  ```bash
+  python scripts/ai_provider_health_check.py --json
+  ```
 
-- In the standard deployment (`spa-bff` -> `backend-api`):
-  - Verify `OKR_BACKEND_API_URL` resolves from `spa-web`/`spa-bff`
-  - Verify `backend-api` is healthy (`/healthz`)
-  - Verify `OKR_BACKEND_SERVICE_TOKEN` matches between services
-  - If request signing is enabled, verify `OKR_BACKEND_SIGNING_SECRET` matches between `spa-bff` and `backend-api`
-  - Check backend logs for 403/400 details (permission or validation failures)
-- If backend is temporarily unstable, runtime remains fail-closed. Restore backend connectivity and retry; local read/mutation fallback execution is intentionally disabled.
+- For Gemini: set `AI_PROVIDER=gemini` and a valid `GEMINI_API_KEY`.
+- For an OpenAI-compatible gateway or a self-hosted model: set
+  `AI_PROVIDER=openai_compatible`, `AI_BASE_URL`, and `AI_MODEL`; `AI_API_KEY` is
+  optional for gateways that need it.
+- Confirm the endpoint is reachable from `backend-api` and `backend-worker`.
+- AI analysis is advisory and only refreshes analysis fields. It does not apply
+  or estimate KR outcome progress; progress is recorded only through check-ins
+  and intentional edits.
 
-Migrations fail
+CRUD save/update/delete errors in the UI
+----------------------------------------
 
-- Ensure the configured DB is reachable from the host/pod
-- Check that OKR_DATABASE_URL is valid and that the user has DDL permissions
-- If you see `permission denied to reassign objects`, run ownership/reassign SQL using an admin DB role; keep app runtime DSN on a least-privilege runtime role (example: `okr_app`).
-  - If your current deployment uses a different least-privilege role name, use that runtime role consistently instead of `postgres`.
+In the standard `spa-web` -> `spa-bff` -> `backend-api` topology:
 
-Workspace runtime load fails with `Multiple classes found for path "User"`
-
-- Cause: SQLModel mapper registry/class references became stale after a code hot-reload.
-- Ensure all model imports use `src.models` (no bare `models` imports).
-- Ensure relationships are lambda-resolved (`sa_relationship=relationship(lambda: ...)`) instead of relying on string class lookup.
-- Run guard tests:
-  - `python -m pytest tests/test_models_import_consistency.py tests/test_models_relationship_resolution.py tests/test_hot_reload_model_bindings.py tests/test_hot_reload_model_rebinding.py -q`
-- Restart the `spa-web` app process after a live code pull if the error loop persists.
+- Verify `OKR_BACKEND_API_URL` resolves from `spa-bff` to `backend-api`.
+- Verify `backend-api` is healthy at `/healthz`.
+- Verify `OKR_BACKEND_SERVICE_TOKEN` matches between `spa-bff` and `backend-api`.
+- If request signing is enforced, verify `OKR_BACKEND_SIGNING_SECRET` matches
+  between `spa-bff` and `backend-api`; if a key rotation is in progress, verify
+  the advertised key ID and previous-key overlap.
+- Check `backend-api` logs for 403/400 details (authorization, validation, or
+  signature failures).
+- Do not enable local fallback writes. Restore backend connectivity and retry.
 
 Login not working
+-----------------
 
-- Default admin only exists on an empty DB
-- Check password hash path; try reset via Admin Panel after login
+- The bootstrap administrator exists only when the database has no users. In
+  production it uses `OKR_BOOTSTRAP_ADMIN_PASSWORD`; in explicit development it
+  falls back to `admin` / `admin` only when no bootstrap password is configured.
+- In production the bootstrap password is mandatory and subject to the strong
+  password policy. An admin whose password was changed at bootstrap may still be
+  required to change it on first login.
+- Administrators can reset another user's password through user administration.
+  If the only administrator is locked out, use a controlled database recovery
+  procedure; do not bypass authentication in application code.
+- Confirm the login request reaches `spa-bff` and `backend-api`, and check for
+  throttling or lockout errors in the logs.
+
+Migrations fail
+---------------
+
+- Ensure the configured database is reachable from the host or pod and the
+  database URL is valid.
+- The migration role needs DDL permissions. Separate migration and runtime
+  roles when the provider supports it.
+- If you see `permission denied to reassign objects`, ask a database
+  administrator to correct object ownership. Keep the runtime application role
+  least-privileged.
+- API and worker run `init_database()` at startup, but a controlled release
+  should run `uv run alembic upgrade head` explicitly before promotion.
+- For release rollback, use the procedure in
+  [migration-rollback-runbook.md](migration-rollback-runbook.md). Do not run an
+  ad hoc downgrade against production.
+
+Workspace runtime load fails with `Multiple classes found for path "User"`
+-------------------------------------------------------------------------
+
+- Cause: SQLModel mapper registry or class references became stale after a code
+  hot-reload.
+- Ensure all model imports use `src.models` (no bare `models` imports).
+- Ensure relationships are lambda-resolved
+  (`sa_relationship=relationship(lambda: ...)`) rather than relying on string
+  class lookup.
+- Run the existing guard test:
+
+  ```bash
+  python -m pytest tests/test_models_import_consistency.py -q
+  ```
+
+- Restart the affected process after pulling code if the error loop persists.
 
 Checking logs for errors
+------------------------
 
-- Backend API logs: `docker compose -f deploy/docker/docker-compose.yml logs -f backend-api`
-- Backend worker logs: `docker compose -f deploy/docker/docker-compose.yml logs -f backend-worker`
-- Local launcher logs: check `tmp/local-hybrid-logs/`
-- Key log patterns to watch for:
-  - `WARNING` with `exc_info=True` — fallback paths that silently recovered (e.g., corrupted idempotency cache, task visibility filter failures, alignment link load failures)
-  - `ERROR` with traceback — unrecoverable failures (migration errors, DB connection failures)
-  - `exception` calls — caught exceptions with full tracebacks for debugging
-- If tasks or alignment data appear missing in the UI, check backend-api logs for `Failed to evaluate task visibility` or `Failed to load alignment links` warnings
+- Backend API:
+  `docker compose -f deploy/docker/docker-compose.yml logs -f backend-api`
+- Backend worker:
+  `docker compose -f deploy/docker/docker-compose.yml logs -f backend-worker`
+- BFF:
+  `docker compose -f deploy/docker/docker-compose.yml logs -f spa-bff`
+- Web:
+  `docker compose -f deploy/docker/docker-compose.yml logs -f spa-web`
+- Local launcher: `tmp/local-hybrid-logs/`
 
-Supabase connection errors
+Look for structured error envelopes, `WARNING` messages about fallback or
+degraded paths, `ERROR` tracebacks, and migration or database connection
+failures. Worker pruning events are logged as `worker_prune_async_jobs` and
+`worker_prune_audit_events`.
 
-- Verify OKR_DATABASE_URL uses `postgresql+psycopg://`
-- Verify host includes `supabase.com`
-- Ensure `sslmode=require` is present
-- Prefer transaction pooler `:6543` for runtime app traffic; avoid session-pooler saturation patterns for app workloads.
-- If you see `MaxClientsInSessionMode: max clients reached`, your URL is using session mode (`:5432`); switch to transaction pooler (`:6543`).
-- To enforce strict Supabase runtime URL checks at startup, set `OKR_ALLOW_NON_SUPABASE_DB=0`.
-- Use overrides only for controlled exceptions:
+Database connection errors
+--------------------------
+
+- Verify the URL starts with `postgresql+psycopg://`.
+- If using Supabase, verify the host is the transaction pooler
+  (`*.pooler.supabase.com:6543`) and `sslmode=require` is present.
+  `MaxClientsInSessionMode: max clients reached` usually means the URL is using
+  session mode (`:5432`); switch to the transaction pooler.
+- Keep supabase-specific strictness (`OKR_ALLOW_NON_SUPABASE_DB=false`) for
+  Supabase, or set it to `true` for a non-Supabase dedicated database. Use the
+  narrower override flags only for controlled exceptions:
   - `OKR_ALLOW_SUPABASE_SESSION_POOLER=1`
   - `OKR_ALLOW_SUPABASE_DIRECT_CONNECTION=1`
   - `OKR_ALLOW_SUPABASE_SUPERUSER=1`
-- Confirm DB password is URL-encoded if it contains special characters
-
-Hosting under subpath breaks assets
-
-- Ensure proxy rewrite strips the prefix
-- For SPA stack, ensure reverse-proxy base path and rewrite rules align with `spa-web` and `spa-bff` routes.
+- Confirm database passwords are URL-encoded and the runtime role is not the
+  `postgres` superuser.
 
 Timeouts on long interactions
+-----------------------------
 
-- Increase proxy_read_timeout and proxy_send_timeout to >= 3600
-
+- The example Nginx configuration sets `proxy_read_timeout` and
+  `proxy_send_timeout` to 3600 seconds. Match your reverse proxy timeouts to
+  the longest legitimate AI/PDF request and keep backend request timeouts
+  bounded.

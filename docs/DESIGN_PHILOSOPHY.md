@@ -5,7 +5,7 @@ Documentation HQ: [README](../README.md)
 This material was moved out of the top-level [README](../README.md) so that a
 new reader meets the product and the setup path first, and it is unchanged.
 
-Atlas is designed as a strategy cockpit, not a daily task board.
+Atlas is designed as a strategy cockpit, not a daily to-do board.
 
 - One workspace, one strategic narrative: Focus Initiative, Focus Map, and Inspector stay connected.
 - Outcome evidence over activity volume: KR progress must tie to measurable KPI movement.

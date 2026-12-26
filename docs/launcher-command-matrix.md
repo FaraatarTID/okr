@@ -2,17 +2,16 @@
 
 Documentation HQ: [README](../README.md)
 
-Status: `DESIGN HANDOFF` for P0-04.
+Status: `CURRENT` (P0-04 historical handoff — see the architecture status ledger).
 
 This matrix maps supported operator journeys to one documented replacement
 command. Wrappers remain supported while their user-facing journeys are still
-needed; they must delegate process selection and startup to the canonical
-runtime contracts.
+needed; they delegate process selection and startup to the canonical runtime
+contracts.
 
 | Journey | Preferred command | Compatibility wrapper | Canonical processes | Stop/recovery |
 |---|---|---|---|---|
-| Self-hosted Docker Compose stack | `just start` | `scripts/windows/run_hybrid_app.bat` | `backend_app.run_api`, `backend_app.worker`, `spa-bff`, `spa-web` | `just stop`; inspect `just health` |
-| Read-only Docker wrapper status | `just health` | `scripts/windows/run_hybrid_app.bat --status` | Compose service state only; does not build, start, or open a browser | No mutation |
+| Self-hosted Docker Compose stack | `just start` | `scripts/windows/run_hybrid_app.bat` | `backend_app.run_api`, `backend_app.worker`, `spa-bff`, `spa-web` | `just stop`; `just health` displays Compose state |
 | Local multi-process development | `scripts/windows/run_hybrid_app_local.bat` | Launcher UI local mode | `backend_app.run_api`, `backend_app.worker`, package dev scripts | `scripts/windows/stop_hybrid_app_local.bat` |
 | Operator UI for Docker/local selection | `scripts/windows/run_okr_ui.bat` | `scripts/okr-launcher-ui.ps1` | Delegates to the Docker or local journey above | Use the UI Stop action or the journey-specific stop command |
 | API-only development | `python -m backend_app.run_api` | None | `backend_app.run_api` | Stop the process; review API health/logs |
@@ -20,13 +19,28 @@ runtime contracts.
 
 ## Boundary rules
 
-- `just start` and `scripts/windows/run_hybrid_app.bat` own Docker Compose selection only; they do not assemble the FastAPI application.
-- `scripts/windows/run_hybrid_app.bat --status` is a read-only wrapper path for service-state inspection and must not build, start, or open a browser.
-- `scripts/windows/run_hybrid_app_local.bat` owns local process orchestration only; application construction remains in `backend_app.main`.
-- `scripts/windows/run_okr_ui.bat` and `scripts/okr-launcher-ui.ps1` own operator interaction only.
+- `just start` and `scripts/windows/run_hybrid_app.bat` own Docker Compose start
+  only; they do not assemble the FastAPI application. They start
+  `backend-api`, `backend-worker`, `spa-bff`, and `spa-web`, not the `postgres`
+  service. The configured database must already be running and reachable.
+- `scripts/windows/run_hybrid_app.bat` ignores arguments. It validates or creates
+  env/secrets files, runs the runtime config gate, starts the Compose stack with
+  `up -d --build`, and opens the browser. It is **not** a read-only status
+  command. Use `just health` (Compose state only) for inspection; use
+  `docker compose -f deploy/docker/docker-compose.yml ps` or the service logs
+  for detail.
+- `scripts/windows/run_hybrid_app_local.bat` owns local process orchestration
+  only; application construction remains in `backend_app.main`. Its
+  `OKR_LOCAL_DB_FALLBACK` defaults to `true`; set it to `false` when a failed
+  PostgreSQL connection must stop startup.
+- `scripts/windows/run_okr_ui.bat` and `scripts/okr-launcher-ui.ps1` own
+  operator interaction only.
 - The retired root `app.py` facade was never a supported server startup command.
-- Any wrapper removal requires replacement-path evidence, supported-journey confirmation, and a rollback note.
-- The disposable SaaS lifecycle commands were retired on 2026-12-20 with the fleet control-plane pruning; see [SOLO_MAINTAINER_SIMPLIFICATION.md](architecture/SOLO_MAINTAINER_SIMPLIFICATION.md).
+- Any wrapper removal requires replacement-path evidence, supported-journey
+  confirmation, and a rollback note.
+- The disposable SaaS lifecycle commands were retired on 2026-12-20 with the
+  fleet control-plane pruning; see
+  [SOLO_MAINTAINER_SIMPLIFICATION.md](architecture/SOLO_MAINTAINER_SIMPLIFICATION.md).
 
 ## Evidence
 

@@ -3,12 +3,14 @@ Documentation HQ: [README](../README.md)
 
 This document was consolidated to reduce overlap across deployment docs.
 
-Canonical references (EN):
-- Enterprise deployment playbook: [../DEPLOYMENT.md](../DEPLOYMENT.md)
+Current references (EN):
 - Runtime policy and env keys: [CONFIG_REFERENCE.md](CONFIG_REFERENCE.md)
+- Release and staging procedure: [saas/prerelease-runbook.md](saas/prerelease-runbook.md)
+- Migration and rollback: [migration-rollback-runbook.md](migration-rollback-runbook.md)
 - Incident and troubleshooting: [TROUBLESHOOTING.md](TROUBLESHOOTING.md)
 - Production operations observability and incident runbooks: [OBSERVABILITY_AND_RUNBOOKS.md](OBSERVABILITY_AND_RUNBOOKS.md)
 - Retention/backup/recovery readiness and OPS-01 execution evidence: [OPS_READINESS_AND_RECOVERY_GUIDE.md](OPS_READINESS_AND_RECOVERY_GUIDE.md)
+- Operations and deployment guide: [../DEPLOYMENT.md](../DEPLOYMENT.md)
 
 ## Runtime logging and disposability contract
 
@@ -46,9 +48,11 @@ explicit resource sizing.
 
 The PostgreSQL integration verifier selects a free localhost port when its
 preferred port is occupied and removes only its temporary `postgres` service.
-It does not remove unrelated services from the Compose project. Migration
-execution remains an explicit one-off operation (`uv run alembic upgrade head`)
-and production backup/restore evidence is maintained separately from disposable
+It does not remove unrelated services from the Compose project. Run migrations
+explicitly when the release procedure calls for them (`uv run alembic upgrade
+head`); `backend-api` and `backend-worker` also invoke `init_database()` at
+startup, so promoted images and migration state must be released together.
+Production backup/restore evidence is maintained separately from disposable
 local verification.
 
 ## Schema provenance

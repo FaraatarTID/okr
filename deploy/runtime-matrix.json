@@ -12,7 +12,7 @@
   "health": {
     "api": "/healthz",
     "bff": "/healthz",
-    "web": "/"
+    "web": "/api/healthz"
   },
-  "migration_policy": "explicit-one-off-before-release-start"
+  "migration_policy": "startup-init-and-explicit-release-upgrade"
 }

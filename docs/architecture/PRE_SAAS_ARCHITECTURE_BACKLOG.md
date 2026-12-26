@@ -10,6 +10,11 @@ Documentation HQ: [README](../../README.md)
 > direction this work led to is governed by
 > [ENTERPRISE_SAAS_ROADMAP.md](ENTERPRISE_SAAS_ROADMAP.md) and
 > [ADR-001](../ADR-001-multitenant-data-access-boundary.md).
+>
+> Some entries name commands, flags, or compatibility profiles that have since
+> been removed. The Docker wrapper read-only status path cited under P0-04 no
+> longer exists; the current launcher has no status mode. Such entries record
+> the archived state and are not current instructions.
 
 Status: ARCHIVED - COMPLETED HANDOFF  
 Scope: historical record of architecture clarity, runtime canonicalization, and complexity control  

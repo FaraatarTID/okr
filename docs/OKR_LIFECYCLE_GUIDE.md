@@ -57,7 +57,7 @@ Beyond Goal->Objective->KR hierarchy, objectives can be linked with alignment ed
 Behavior:
 - Links are directional.
 - Cycle-creating links are blocked.
-- You manage links in Objective Inspector under `Organizational Alignment`.
+- You manage links in the Inspector **Alignment** panel.
 - Creating/removing links requires mutation authorization on involved objective goals.
 
 ## 5. Scoring Modes and Rollups
@@ -72,21 +72,32 @@ KR score inputs:
 Goal rollup:
 - derived from objective progress (with objective weights).
 
-## 6. Where to Manage Lifecycle in UI
+## 6. Where Lifecycle Is Managed Now
 
-In Inspector:
-- `Lifecycle & Closing`: set state + final reflection.
-- Objective inspector: manage alignment links and scoring mode.
-- KR inspector: manage KR weight and metric fields.
+The lifecycle rules above are enforced in the domain/API. The current SPA has
+**no lifecycle-state editor** for Objectives or KRs:
+
+- Objectives and KRs created in the UI start in `DRAFT`.
+- The Inspector currently edits title, description, progress, KR start/target
+  values, deadline, and Initiative effort/estimate. It does not expose
+  lifecycle state, final reflection, Objective score mode, or KR weight.
+- Activation or other transitions require the supported API/administrative
+  path until a lifecycle editor exists. Do not use direct database edits.
+
+The Inspector **Alignment** panel does support creating and removing
+Objective-to-Objective and cross-hierarchy alignment links, subject to the
+mutation authorization described above.
 
 ## 7. Final Reflection Guidance
 
-Use `Final Reflection` on Objective/KR for:
+The domain supports `Final Reflection` on Objective/KR for:
 - outcome summary,
 - key blockers,
 - decisions for next cycle.
 
-This keeps end-of-cycle reasoning auditable for future planning.
+This keeps end-of-cycle reasoning auditable for future planning. The current
+SPA does not expose an editor for this field; record it through the supported
+API path until one exists.
 
 ## 8. Lifecycle State to Ceremony Mapping
 

@@ -204,6 +204,8 @@ Required runtime values include:
 OKR_DEPLOYMENT_PROFILE=single_tenant_saas
 OKR_SAAS_MODE=true
 OKR_DATA_ACCESS_MODE=database
+# Dedicated private PostgreSQL, not Supabase:
+OKR_ALLOW_NON_SUPABASE_DB=true
 OKR_ENVIRONMENT_ID=okr-prerelease
 OKR_CUSTOMER_ID=synthetic-prerelease
 OKR_BACKUP_PROVIDER=deferred

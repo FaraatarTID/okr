@@ -1,9 +1,10 @@
 Documentation HQ: [README](../../README.md)
 
+Lifecycle: Future roadmap | Owner: Product Architecture | Last reviewed: 2026-12-26
+
 # Enterprise SaaS Roadmap
 
-Status: ACTIVE
-Gate: execution gated by [ADR-002](../ADR-002-pilot-validation-gates-engineering.md) pending completed pilot evidence; this roadmap records intent, not authorized work
+Status: FUTURE INTENT — execution is gated by [ADR-002](../ADR-002-pilot-validation-gates-engineering.md) pending a completed pilot evidence record; this roadmap is not an authorized work plan
 Decision: single-tenant enterprise SaaS first
 Source design: [Single-Tenant Enterprise SaaS Design](../superpowers/specs/2026-09-01-single-tenant-saas-design.md)
 Historical prerequisite: [Pre-SaaS Architecture Simplification Backlog](PRE_SAAS_ARCHITECTURE_BACKLOG.md)
@@ -11,10 +12,18 @@ Current work and acceptance: [Remaining Engineering Plan](../REMAINING_ENGINEERI
 
 ## Product direction
 
-Preserve the working on-premise OKR application and add managed SaaS operations around it. Each enterprise receives a dedicated application environment and dedicated database. A separate control plane manages customer environment inventory and lifecycle metadata; it does not proxy ordinary customer-domain traffic.
+The long-term direction remains a single-tenant enterprise SaaS offering around
+the existing OKR application: each enterprise gets a dedicated application
+environment and dedicated database. The previous control-plane, fleet
+provisioning, and lifecycle automation work was retired on 2026-12-20 and is
+recoverable at tag `archive/enterprise-saas-baseline`, as recorded in
+[SOLO_MAINTAINER_SIMPLIFICATION.md](SOLO_MAINTAINER_SIMPLIFICATION.md). The
+current supported deployment is manual per-organization operation; the diagram
+below describes intended future architecture, not a running control plane.
 
 ```text
-Control plane -> provision, upgrade, monitor, suspend, retire
+Proposed control plane (not present in the current build)
+  -> provision, upgrade, monitor, suspend, retire
 
 Customer environment A: spa-web -> spa-bff -> backend-api -> database
                                              -> backend-worker -> queue/storage
@@ -23,7 +32,10 @@ Customer environment B: spa-web -> spa-bff -> backend-api -> database
                                              -> backend-worker -> queue/storage
 ```
 
-The current on-premise deployment remains supported and must not depend on the control plane. [ADR-001](../ADR-001-multitenant-data-access-boundary.md) rejects shared-database SaaS and PostgreSQL RLS as a customer-isolation model. They are outside the supported product scope.
+The current self-hosted/dedicated deployment remains supported and does not
+depend on a control plane. [ADR-001](../ADR-001-multitenant-data-access-boundary.md)
+rejects shared-database SaaS and PostgreSQL RLS as a customer-isolation model.
+They are outside the supported product scope.
 
 ## Non-negotiable principles
 
@@ -46,15 +58,38 @@ The current on-premise deployment remains supported and must not depend on the c
 
 Calendar time never promotes a phase. Missing evidence is work, not permission to skip the gate.
 
-## Current implementation status (2026-09-23)
+## Current implementation status (2026-12-26)
 
-The repository contains parts of the dedicated-environment foundation, including the environment contract, lifecycle metadata, and isolated provisioning guardrails. Local evidence for those parts does not close the remaining implementation or production gates. The [Remaining Engineering Plan](../REMAINING_ENGINEERING_PLAN.md) is authoritative for their current status, order, and acceptance tests.
+The repository retains the active identity and deployment-configuration
+surfaces (`src/saas/identity_binding.py`, `identity_contract.py`, and
+`environment_config.py`) plus the Phase 1 evidence checker. Most of the
+previously built dedicated-environment automation — environment contract,
+lifecycle metadata, isolated provisioning, backup/restore operations, operator
+CLIs, control-plane API, and fleet workflows — was retired on 2026-12-20 and is
+recoverable at tag `archive/enterprise-saas-baseline`. Local tests for retired
+components are not evidence that those capabilities still exist. The
+[Remaining Engineering Plan](../REMAINING_ENGINEERING_PLAN.md) is authoritative
+for currently open engineering work and its status.
 
-Execution is also gated by [ADR-002](../ADR-002-pilot-validation-gates-engineering.md) pending a completed pilot evidence record. The five open external decisions are tracked in [EXTERNAL_DECISIONS.md](../EXTERNAL_DECISIONS.md). No deliverable below is authorized work merely because it appears in this roadmap.
+Execution is gated by [ADR-002](../ADR-002-pilot-validation-gates-engineering.md)
+pending a completed pilot evidence record. The open external decisions are
+tracked in [EXTERNAL_DECISIONS.md](../EXTERNAL_DECISIONS.md). No deliverable
+below is authorized work merely because it appears in this roadmap.
 
-- Repository work remains in release and recovery integrity (A), documentation and governance (B), frontend quality and performance (C), and enterprise identity and session security (D). The Phase 2 identity flow, including OIDC login, is not yet implemented. Read-path parity and the current P0 items also remain in the register.
-- Provider-backed backup and restore, measured RPO/RTO, a live paired rollback rehearsal, a named platform/operations owner, and explicit real-data approval require evidence or decisions outside this repository (E).
-- Real customer data onboarding remains blocked until those external gates and the applicable implementation gates are completed and recorded.
+- Current repository work is governed by the Remaining Engineering Plan and the
+  BAU/pilot boundary; it is not an enterprise fleet build-out.
+- The Phase 2 identity flow, including OIDC login, is not implemented end to
+  end. An OIDC token verifier module exists, but login is not wired through it.
+- The retained Phase 1 promotion gate (`just saas-evidence`) is still expected to
+  fail closed until external evidence is supplied; provisioning remains manual.
+- Provider-backed backup and restore, measured RPO/RTO, a live paired rollback
+  rehearsal, a named platform/operations owner, and explicit real-data approval
+  require evidence or decisions outside this repository (E).
+- Real customer data onboarding remains blocked until those external gates and
+  the applicable implementation gates are completed and recorded.
+
+The phases below are future target-state checklists, not claims of current
+implementation or an active backlog.
 
 ## Phase 0: SaaS environment foundation
 
@@ -140,7 +175,12 @@ Exit criteria:
 
 ## Control-plane boundary
 
-The control plane owns customer and environment identity, desired/current version, health, backup state, lifecycle actions, and operator audit events. It must not own or proxy customer OKR records. Customer traffic is routed to the customer environment after authentication and environment resolution.
+If a control plane is resumed, it would own customer and environment identity,
+desired/current version, health, backup state, lifecycle actions, and operator
+audit events. It must not own or proxy customer OKR records. Customer traffic is
+routed to the customer environment after authentication and environment
+resolution. The prior control-plane inventory/API implementation is retired; no
+control-plane API is present in the current build.
 
 Provisioning must be idempotent. Repeating a failed action must converge on one environment rather than create duplicate application runtimes or databases.
 
@@ -156,25 +196,35 @@ On-premise deployments continue to use the existing supported deployment profile
 - Cross-customer analytics.
 - Removing the BFF without a new ADR and security-parity evidence.
 
-## Immediate execution sequence
+## Resumption sequence (only after ADR-002 permits work)
 
-1. Approve this roadmap and the linked single-tenant design.
-2. Define the customer-environment manifest and lifecycle contract. The 2026-09-20 contract implementation was retired on 2026-12-20; it remains recoverable at tag `archive/enterprise-saas-baseline` and is recorded in [SOLO_MAINTAINER_SIMPLIFICATION.md](SOLO_MAINTAINER_SIMPLIFICATION.md).
-3. Build one repeatable isolated environment from the existing artifacts.
-4. Add versioned deployment, health-gated promotion, and application rollback.
-5. Execute the [Hamravesh/Darkube provider evidence handoff](../saas/provider-evidence-handoff.md), add provider-backed backup/restore, and document measured RPO/RTO before onboarding real data.
-6. Add control-plane lifecycle automation only after one environment works manually and repeatably.
+1. Satisfy the pilot gate in [ADR-002](../ADR-002-pilot-validation-gates-engineering.md)
+   and record a completed pilot evidence record.
+2. Revisit the five open external decisions in
+   [EXTERNAL_DECISIONS.md](../EXTERNAL_DECISIONS.md); approve a provider, an
+   accountable platform/operations owner, and explicit real-data terms.
+3. Establish provider-backed backup/restore and measure RPO/RTO in an isolated
+   restore, using the provider-supported path and current release artifacts.
+4. Rebuild any needed environment contract and lifecycle automation from the
+   retired baseline at tag `archive/enterprise-saas-baseline`, only after a
+   manual isolated environment works repeatably.
+5. Keep the current self-hosted/dedicated deployment working without a control
+   plane throughout.
 
-## Task 7 - Phase 1 entry-gate evidence and handoff (2026-09-14)
+The current release mechanics (immutable artifacts, promotion workflow, and
+previous-release rollback) already exist independently of SaaS fleet automation.
+See [DEPLOYMENT.md](../../DEPLOYMENT.md).
 
-**Status: REPOSITORY EVIDENCE ASSEMBLED; PRODUCTION PROMOTION PENDING EXTERNAL VERIFICATION**
+## Phase 1 entry-gate evidence (historical, 2026-09-14)
 
-The Task 1-6 implementation evidence is consolidated in [Phase 1 entry evidence](../saas/phase-1-entry-evidence.md). The approved first SaaS model remains single-tenant enterprise SaaS: one dedicated application environment and database per customer.
+**Historical status (2026-09-14): repository evidence assembled; production promotion pending external verification. Current status (2026-12-26): blocked, with most automation retired.**
+
+The 2026-09-14 phase-entry evidence (then labelled Task 1-6) is in [Phase 1 entry evidence](../saas/phase-1-entry-evidence.md). The approved first SaaS model remains single-tenant enterprise SaaS: one dedicated application environment and database per customer.
 
 Entry-gate disposition:
 
-- Environment contract, profile validation, isolated provisioning, release/rollback contracts, backup/restore contracts, and metadata-only control-plane inventory are implemented and locally tested.
-- The repository contains a signed, reviewable evidence package, but it is not by itself proof of a live provider drill or a production deployment.
+- At the time, the environment contract, profile validation, isolated provisioning, release/rollback contracts, backup/restore contracts, and metadata-only control-plane inventory were implemented and locally tested. On 2026-12-20, the fleet/provisioning, environment-contract, backup/restore, operator CLI, and control-plane library/API surfaces were retired; only `src/saas/environment_config.py`, `identity_binding.py`, `identity_contract.py`, and the Phase 1 evidence checker remain. The recovery point is tag `archive/enterprise-saas-baseline`.
+- The repository contains an evidence template, not proof of a live provider drill or a production deployment.
 - Operations must verify the Hamravesh/Darkube backup/restore identifiers, artifact provenance, rollback rehearsal, checksum/integrity results, retention, measured RPO/RTO, and accountable ownership before promotion.
 - Real-data onboarding remains prohibited until that external verification is recorded and `just saas-evidence` passes with the configured attestation secret.
 - Shared-database tenancy, tenant identifiers for customer isolation, tenant-isolation RLS, and a cross-customer schema remain rejected under ADR-001.
@@ -183,9 +233,10 @@ Required owners before production entry:
 
 - Product/architecture owner: repository owner, for gate acceptance and scope decisions.
 - Platform/operations owner: **UNASSIGNED**; must be named before provider integration and production onboarding.
-- Customer-environment operator: must be named for each lifecycle and recovery action.
+- Named customer-environment operator for lifecycle and recovery actions; prior operator-token automation is retired.
 
-The pre-SaaS baseline remains supported and may continue product implementation without tenant/RLS or real-data scope.
+The current self-hosted/dedicated baseline remains supported without tenant/RLS
+or real-data scope.
 
 The executable promotion gate is `just saas-evidence`. It must pass against
 `../saas/phase-1-entry-evidence.md` before Phase 1 promotion; the current
@@ -213,7 +264,13 @@ production gate. The disposable pre-SaaS environment remains unchanged and
 may continue without customer-data backup claims until the SaaS transition is
 approved.
 
-Lifecycle commands use authenticated operator credentials, not arbitrary
-operator-name arguments. The token is supplied through `OKR_OPERATOR_TOKEN`
-and resolved against the credential file passed to the command or configured
-through `OKR_OPERATOR_CREDENTIAL_FILE`.
+The retained Phase 1 gate is still `just saas-evidence`. It runs
+`scripts/check_saas_phase1_evidence.py` against
+`docs/saas/phase-1-entry-evidence.md`; the current evidence is incomplete and
+must fail closed. The `promote-production.yml` workflow still invokes the gate.
+The prior operator-credential lifecycle CLI and `OKR_OPERATOR_TOKEN` /
+`OKR_OPERATOR_CREDENTIAL_FILE` surfaces were retired with the control-plane
+automation; current production promotion uses protected GitHub workflow secrets.
+The canonical deployment vocabulary is `on_premise`, `single_tenant_saas`, and
+external `control_plane`; `self_hosted` and `saas` are compatibility aliases
+only at explicitly tested legacy boundaries.

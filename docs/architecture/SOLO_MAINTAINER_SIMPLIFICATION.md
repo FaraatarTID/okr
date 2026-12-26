@@ -2,9 +2,11 @@
 
 Documentation HQ: [README](../../README.md)
 
+Lifecycle: Historical execution record | Owner: Engineering | Last reviewed: 2026-12-26
+
 Status: executed 2026-12-20 — see [Execution record](#execution-record) and [follow-up cleanup](#follow-up-cleanup-retire-the-remaining-saas-ghost-layer-2026-12-20).
 
-Follow-up (2026-12-26): further fleet, evidence, automation, and broad refactoring work is frozen by [ADR-002](../ADR-002-pilot-validation-gates-engineering.md) pending a completed pilot evidence record. This document remains the record of what was executed on 2026-12-20.
+Follow-up (2026-12-26): further fleet, evidence, automation, and broad refactoring work is frozen by [ADR-002](../ADR-002-pilot-validation-gates-engineering.md) pending a completed pilot evidence record. This document remains the record of what was executed on 2026-12-20. The directives below are preserved as the plan that was executed, not as current instructions; several files they name were deleted or archived. Phase 4 was not executed and is frozen with the rest of the broad-refactoring work.
 
 ## Engineering Directive: Solo-Maintainer Overhead Reduction
 

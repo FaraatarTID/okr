@@ -2,7 +2,9 @@
 
 Documentation HQ: [README](../README.md)
 
-Status: `IN-PROGRESS` for P0-03 (repository controls verified; provider evidence open).
+Status: `ACCEPTED` for the repository topology; provider-backed deployment,
+rollback, and measurement evidence remains open (P0-03 operational closure). The
+implementation controls and their known limits are described below.
 
 ## Context
 

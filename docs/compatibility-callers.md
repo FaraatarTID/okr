@@ -122,7 +122,7 @@ Not done, on purpose: no module was moved in this pass.
 
 ## Launcher surfaces
 
-The supported journey mapping is recorded in [launcher-command-matrix.md](launcher-command-matrix.md). The preferred Docker command is `just start`; the Windows wrappers under `scripts/windows/` remain compatibility entrypoints for operator and local-development workflows. The launcher contract suite passed 2 tests, covering the wrapper command and process-shutdown contracts. `scripts/windows/run_hybrid_app.bat --status` also completed successfully against the live Compose target, showing backend API and Postgres healthy with worker, BFF, and web running, without mutating services.
+The supported journey mapping is recorded in [launcher-command-matrix.md](launcher-command-matrix.md). The preferred Docker command is `just start`; the Windows wrappers under `scripts/windows/` remain compatibility entrypoints for operator and local-development workflows. The launcher contract suite passed 2 tests, covering the wrapper command and process-shutdown contracts. `scripts/windows/run_hybrid_app.bat` ignores arguments: it validates or creates env/secrets files, runs the runtime config gate, starts the Compose stack with `up -d --build`, and opens the browser. It is not a read-only status command; use `just health` for Compose state.
 
 | Surface | References found | Current interpretation | Required follow-up |
 |---|---|---|---|
@@ -136,7 +136,7 @@ The supported journey mapping is recorded in [launcher-command-matrix.md](launch
 - No production startup reference to root `app.py` was found in the searched runtime paths.
 - The import-boundary guard scans root production modules plus `src`, `backend_app`, and `scripts`; it passed with no production import of root `app.py`.
 - `app.py` was deleted after all test imports were migrated to canonical service contracts.
-- Launcher surfaces are user-facing and test-referenced; their canonical copies live under `scripts/windows/`. The former root duplicates were removed after the replacement-path evidence was established. The Docker wrapper has a read-only status path for low-risk operational checks.
+- Launcher surfaces are user-facing and test-referenced; their canonical copies live under `scripts/windows/`. The former root duplicates were removed after the replacement-path evidence was established. The Docker wrapper has no read-only status mode; it always goes through the config gate and starts the Compose stack.
 - This is a text-reference sweep. It does not prove dynamic imports, subprocess construction, or external operator usage.
 
 ## Next actions

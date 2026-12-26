@@ -30,14 +30,16 @@ historical or compatibility material as current operational guidance.
 | CI gate semantics and enforcement surfaces | Operational | `docs/architecture/ARCHITECTURE.md` (what each gate actually checks), `docs/REMAINING_ENGINEERING_PLAN.md` (item-level evidence) |
 | Documentation lifecycle implementation and history | Historical | `docs/documentation-lifecycle-control.md` |
 | Pre-SaaS architecture status ledger (separate `P0-00`…`P0-06` namespace) | Historical | `docs/architecture-status.md`; its long retro notes moved to `docs/archive/architecture-status-detail-2026-12-08.md` |
-| Detail moved out of the remaining engineering plan | Historical | `docs/archive/engineering-plan-detail-2026-12-08.md` — completed-work narrative quoted from the plan's Sequencing table before it was split out; the plan stays canonical for what is open |
+| Detail moved out of the remaining engineering plan | Historical | `docs/archive/engineering-plan-detail-2026-12-08.md` — completed-work narrative quoted from the plan's Sequencing table before it was split out |
+| Previous remaining engineering register (2026-12-26 snapshot) | Historical | `docs/archive/remaining-engineering-plan-historical-2026-12-26.md` — detailed workstreams and closed findings before the plan was shortened under ADR-002; not current instructions |
 | Phase 0 multi-tenant backlog (superseded by ADR-001) | Historical | `docs/architecture/ARCHITECTURE_BACKLOG.md` |
 | Pre-SaaS architecture simplification backlog | Historical | `docs/architecture/PRE_SAAS_ARCHITECTURE_BACKLOG.md` |
 | Completed twelve-factor and single-tenant SaaS plans and progress records | Historical | `docs/superpowers/plans/2026-09-02-twelve-factor-compliance-plan.md`, `docs/superpowers/plans/2026-09-02-twelve-factor-hardening-plan.md`, `docs/superpowers/plans/2026-09-01-single-tenant-saas-plan.md`. Their task-level SDD records (briefs, reviews, diffs, progress logs) live under a local `.superpowers/sdd/` directory that is deliberately untracked — process evidence, not source. Paths cited as `.superpowers/sdd/...` elsewhere in these docs name those local records; the decisions they supported are recorded in the plan itself. |
 | Enterprise SaaS strategy | Canonical | `docs/architecture/ENTERPRISE_SAAS_ROADMAP.md` |
 | OKR vocabulary and writing standard | Canonical | `docs/GLOSSARY.md` — moved out of the README so that setup leads |
 | Product design philosophy and the BAU boundary | Canonical | `docs/DESIGN_PHILOSOPHY.md` — moved out of the README for the same reason |
-| Enterprise deployment | Operational | `DEPLOYMENT.md` |
+| Deployment and operations | Operational | `DEPLOYMENT.md` — supported model, services, configuration, migration/release, and recovery boundaries; detailed configuration is in `docs/CONFIG_REFERENCE.md` |
+| Historical runtime entrypoint contract (P0-02) | Historical | `docs/runtime-entrypoint-contract.md` — process contract history; current runtime is in `docs/architecture/ARCHITECTURE.md` and `DEPLOYMENT.md` |
 | Runtime configuration | Operational | `docs/CONFIG_REFERENCE.md` |
 | Incident troubleshooting | Operational | `docs/TROUBLESHOOTING.md` |
 | Observability and incident response | Operational | `docs/OBSERVABILITY_AND_RUNBOOKS.md` |

@@ -2,330 +2,253 @@
 
 Documentation HQ: [README](../../README.md)
 
+Lifecycle: Operational | Owner: Architecture | Last reviewed: 2026-12-26
+
 Maintainer file ownership and change map: [CODEBASE_MAP.md](CODEBASE_MAP.md)
 
-## System Overview
-
-This repository is an OKR platform with a SPA-first runtime (`spa-web` + `spa-bff` + backend services).
-
-Runtime topology:
-
-- `spa-web` (Next.js) provides primary UX.
-- `spa-bff` provides browser-facing API boundary, auth/session mediation, and allowlisted proxying.
-- `backend-api` (FastAPI control plane) and `backend-worker` (async execution plane) own mutations, reads, and heavy/background work.
-
-- Primary UI entrypoint: `spa-web/`
-- Browser/API boundary: `spa-bff/`
-- Shared domain/data operations: shared runtime modules under `src/`
-- Extracted domain modules:
-  - `src/domain/authorization.py` (ownership/RBAC predicates + authorizers)
-  - `src/domain/analytics.py` (hot-path analytics/reporting queries)
-- Persistence: Alembic migrations in `alembic/`
-- External integrations: `src/services/ai_service.py`, `src/services/pdf_service.py`
-- Shared business helpers: `src/utils/deadline_utils.py`
-- Backend services:
-  - `backend_app/main.py`, `backend_app/worker.py`, `backend_app/jobs.py`
-
-## Runtime Topology
-
-Primary data/control flow:
-
-1. UI and session:
-
-- Browser -> `spa-web` -> `spa-bff`.
-- `spa-web` handles rendering/state and role-aware UX.
-- `spa-bff` enforces boundary policy before forwarding to backend services.
-
-2. Synchronous domain mutations:
-
-- `spa-bff` -> `backend-api` mutation endpoints -> CRUD (`src/crud.py`) -> Supabase PostgreSQL.
-- Default behavior (all environments): fail closed with explicit user-facing error when backend transport fails.
-- Scope (frontend write paths): Goal/Objective/KeyResult/Task CRUD, timer start/stop, user/cycle/team admin mutations, Learning Loop mutations (check-ins/experiments/retrospectives/weekly plans/outcomes), alignment mutations, and work-log deletes.
-
-3. Synchronous read/query paths:
-
-- `spa-bff` -> `backend-api` read endpoints -> CRUD (`src/crud.py`) -> Supabase PostgreSQL.
-- Atlas snapshot/runtime reads and leadership read paths are backend-served.
-- The Check-In ritual read uses the consolidated `ritual.snapshot` kind, served by the five-sub-query database path (key results, weekly plan, retrospectives, work logs, experiments). The `fn_ritual_snapshot` SQL function is not used by the app.
-
-4. Async heavy workflows:
-
-- Frontend -> `backend-api` (`/v1/jobs`) with `OKR_BACKEND_SERVICE_TOKEN`.
-- `backend-api` enqueues durable jobs in `async_job`.
-- `backend-worker` claims and executes jobs (`ai.generate_json`, `pdf.weekly`).
-- Frontend polls job status and renders result.
-
-5. Timer routing:
-
-- Timer service -> `backend-api` (`/v1/timer/start|stop`).
-- Runtime behavior is fail-closed if backend is unavailable (no local fallback execution).
-
-6. PDF rendering:
-
-- Supported binary renderers:
-  - `PDFShift` (`PDF_METHOD=pdfshift`, requires API key)
-  - `Chromium` via Playwright (`PDF_METHOD=chromium`)
-- If PDF binary rendering is unavailable, UI falls back to HTML export.
-
-## Security and Isolation Boundaries
-
-- DB boundary:
-  - Each customer deployment has its own application environment and dedicated Supabase PostgreSQL database.
-  - Customer isolation is provided by the deployment and database boundary; shared-database multi-tenancy is not a supported product model.
-  - Connection policy expects transaction pooler endpoint (`:6543`).
-  - Runtime DSN should use a least-privilege app user (not `postgres`) except explicit break-glass overrides.
-  - Postgres engine defaults to `NullPool` in app runtimes to align with Supabase PgBouncer transaction pooling.
-- Data-access mode:
-  - Only `OKR_DATA_ACCESS_MODE=database` (direct SQLAlchemy/psycopg over Postgres through the pooler on `:6543`) exists; any other value stops startup with a preflight error.
-  - The `supabase_api` (HTTPS/REST) mode, its transport layer (concurrency semaphore, circuit breaker) and the TCP-to-HTTPS read fallback were removed on 2026-09-30. Reads and mutations run on the database path and fail closed; never add silent fallbacks.
-- Service boundary:
-  - `backend-api` authenticates service calls using `OKR_BACKEND_SERVICE_TOKEN`.
-  - Optional cryptographic request signing (`OKR_BACKEND_SIGNING_SECRET`) enforces signed/replay-protected internal calls.
-  - Key rotation: when `OKR_BACKEND_SIGNING_KEY_ID` is advertised, callers must send `x-okr-key-id`; unknown IDs are rejected. During rotation, `OKR_BACKEND_SIGNING_SECRET_PREVIOUS` keeps old-secret signatures valid (overlap window). See runbook in `DEPLOYMENT.md`; tests in `tests/test_signing_key_rotation.py`.
-  - IP-based rate limiting protects API endpoints. When `spa-bff` proxies requests with a valid service token, the backend keys per-user rate limiting on the application-private `x-okr-client-ip` header instead of the proxy IP. `x-forwarded-for` and `x-real-ip` are deliberately not read, because both repository Nginx examples append to the former and a caller can prepend to that chain. See [client-ip-trust-adr.md](../client-ip-trust-adr.md).
-- Network boundary:
-  - Public ingress should expose only reverse proxy/app paths.
-  - `backend-api` should remain private (loopback/internal bind in compose by default).
-- Data egress boundary:
-  - AI calls are policy-gated by `ALLOW_EXTERNAL_AI`.
-  - `AI_PROVIDER=openai_compatible` supports internal/self-hosted gateways.
-- Observability boundary:
-  - All backend services use structured Python logging (`logging.getLogger(__name__)`).
-  - Error handlers use `logger.exception()` to include tracebacks in logs.
-  - Fail-open fallback paths log at `warning` level with `exc_info=True` for debugging.
-  - Audit events are persisted to `AuditEvent` table with correlation/request IDs.
-
-## Module Boundaries
-
-1. UI boundary
-
-- Owns SPA rendering and session state orchestration.
-- Calls CRUD/service functions; does not own database transactions.
-
-2. Domain boundary (`crud.py` facade + `src/domain/*` + `deadline_utils.py`)
-
-- Owns business rules for:
-  - CRUD and hierarchy traversal
-  - authorization checks (owner/manager/admin)
-  - check-ins, reports, leadership metrics, timer semantics
-  - deadline health/status logic
-  - alignment edges (objective↔objective) and cross-hierarchy links (objective↔goal, objective↔KR)
-- Keeps rules testable without UI runtime.
-
-3. Persistence boundary (`database.py`, `models.py`, migrations)
-
-- Owns connection lifecycle, schema, constraints, and indexes.
-- Guarantees FK integrity, check constraints, and migration-driven schema updates.
-- Manages `LifecycleState` transitions and persistence.
-
-4. Integration boundary (`services/*` + `backend_app/*`)
-
-- Owns AI analysis and PDF/report output.
-- Should not contain core authorization logic.
-- Backend API/worker isolate heavy operations from frontend request cycles.
-
-## Critical Request/Data Flows
-
-1. Objective / KR / Task creation
-
-- UI dialog submits to `create_goal` / `create_objective` / `create_key_result` / `create_task`.
-- CRUD validates actor permissions using ancestor goal ownership.
-- DB commit persists node on Supabase PostgreSQL.
-- "+" button in Focus Map creates the direct child type (Goal→Objective, Objective→KR, KR→Task).
-- "Create Goal" button in Focus Map creates a top-level Goal.
-
-1a. Lifecycle State Transitions
-
-- UI Inspector submits state change.
-- `src/domain/lifecycle.py` validates the transition (e.g., DRAFT -> ACTIVE).
-- `crud.py` applies the change and triggers a cascade (Objective state -> child KRs).
-
-1b. Hierarchy navigation flow (Atlas mode)
-
-- SPA routes dispatch to Atlas workspace views.
-- Top command bar handles quick jump and role-aware scope controls.
-- Focus selection and timer commitment are consolidated inside `Focus Map` to avoid duplicated surfaces.
-- Workspace uses two surfaces:
-  - `Focus Map`: first-glance clickable treemap + urgency legend + ranked focus candidates
-  - `Inspector`: deep edit/read context for selected node
-
-## Atlas UX Architecture (v2)
-
-Interaction model is intentionally split into control-plane and work-plane:
-
-1. Control-plane: Focus Map Commit Loop
-
-- Focus selection and sprint control happen in one place (`Focus Map`).
-- Primary timer commitment happens in `Commit Spotlight`.
-- Focused task state is sticky across tab changes.
-- Human-first prompts and status chips provide instant context without metric overload.
-
-2. Work-plane: Progressive disclosure
-
-- `Focus Map` is the first-glance visual overview for focus choice.
-- `Focus Map` encodes urgency with explicit visual semantics while presenting a simplified human label (`Needs care` / `On track` / `Complete`).
-- Treemap urgency is intentionally grouped into a coherent `Needs care` tone to avoid visual overload.
-- Map key semantics are split for clarity:
-  - tile fill colors represent status (`Needs care` / `On track` / `Complete`)
-  - outline/ring states represent navigation context (`Focused task` / `Selected node` / `Path context`)
-- `Focus Map` defaults to full scope lens and supports branch lens for local drill-in.
-- `Inspector` is optimized for depth (details and edits).
-
-3. State contracts
-
-- Selected node reference is the single source of truth for current node context.
-- Focus task reference is the explicit focus target for timer operations.
-- A map click must update the selected reference; navigation path and `Inspector` are derived from that shared selection.
-- `Focus Map` and `Inspector` mutate only these shared selection keys.
-
-4. Permission contract
-
-- Timer mutations remain ownership-gated (`owner_id == actor_id`) at UI + CRUD boundaries.
-
-5. Attention classification contract
-
-- A node is `Needs attention` when incomplete and either:
-  - marked overdue/risk by deadline/status evaluation, or
-  - below progress threshold (40%).
-
-2. Check-in flow
-
-- UI weekly check-in submits `create_check_in`.
-- CRUD creates `check_in`, updates KR value/progress, commits transaction.
-- `get_krs_needing_checkin` identifies stale/missing KR updates for the selected cycle.
-- The Check-In page loads its data via the consolidated `ritual.snapshot` read kind (five sub-queries on the database path), reducing latency versus per-section queries.
-
-3. Progress and scoring flow
-
-- Task progress is auto-computed: `total_time_spent / estimated_minutes * 100` (can exceed 100%).
-- KR progress is set via check-ins or AI Sync.
-- Goal/Objective progress is a computed rollup from child KRs — not user-set.
-- Deadline health is computed via `get_deadline_status` (supports both ORM objects and dict payloads).
-- Leadership rollups aggregate task progress, deadline status, check-in freshness, confidence, and risk.
-
-4. Permission / sharing flow
-
-- Mutating actions call `_authorize_goal_mutation`.
-- Owner, manager-of-owner, and admin paths are enforced before changes are committed.
-- Read-sensitive node retrieval can be actor-scoped via `get_node(..., actor_username=...)`.
-- AI node analysis (`analyze_node`) uses actor-scoped read path and includes alignment context (edges + cross-hierarchy links) in the prompt.
-  - SaaS DB access uses direct Postgres through the transaction pooler. Alpha/self-hosted compatibility deployments may use the centralized HTTPS mode resolver for reads, but that path is excluded from customer production deployments.
-
-5. Alignment flow
-
-- `AlignmentEdge`: directed links between objectives (SUPPORTS/CONTRIBUTES types).
-- `ObjectiveAlignmentLink`: cross-hierarchy links between an objective and a Goal (parent) or Key Result (child).
-- Alignment context (`alignments.context` read query) returns parents, children, all objectives, edges, available goals, available KRs, and existing cross-hierarchy links.
-- Dropdown filtering excludes already-linked entities (via FK hierarchy and alignment links).
-- Cycle detection prevents circular alignment dependencies.
-
-6. Async job flow
-
-- `run_job_and_wait` (`src/services/job_service.py`) executes AI/PDF jobs in-process; queued jobs submitted through `POST /v1/jobs` are claimed by `backend-worker`.
-- Job lifecycle: `pending -> running -> succeeded|failed|cancelled`.
-- Worker writes result/error payloads into `async_job`.
-- Frontend reads job state and surfaces final output.
-- Job submission is guarded by per-user/per-team quotas and idempotency keys in backend API.
-- In PostgreSQL runtimes, worker claim path uses `FOR UPDATE SKIP LOCKED` semantics to reduce queue-head contention across concurrent workers.
-- Worker resiliency guardrails include capped attempts, terminal handling for non-retryable payload failures, and bounded error-text persistence.
-- Dead-letter visibility: exhausted FAILED jobs are listed by `GET /v1/jobs/dead` (admin) and retryable via `POST /v1/jobs/{id}/retry`; `/healthz` reports a `dead_jobs` count.
-
-## Invariants and Guardrails
-
-### OKR Methodology Rules
-- Goals and Objectives are time-bounded by the OKR cycle, NOT by individual deadlines.
-- Only Key Results have measurable progress (measured through check-in sessions).
-- Only Tasks have deadlines.
-- Progress on Goals/Objectives is a computed rollup from child KRs — it is not user-set.
-- Task progress is auto-computed from `total_time_spent / estimated_minutes * 100` (can exceed 100%).
-- AI analysis provides advisory insights; KR progress is entered exclusively by users via check-in sessions.
-
-### Technical Guardrails
-
-- Goal ownership is anchored on `goal.owner_id`.
-- Mutations require `actor_username` for goal-scoped entities.
-- DB constraints enforce non-negative progress and durations, and single open work log per task. Task progress can exceed 100% (auto-computed from time tracking).
-- Cycles are per-owner: partial unique index `ux_cycle_owner_active` enforces at most one active cycle per `owner_manager_id` (admin-owned cycles act as global cycles visible to everyone). Managers see only their own + admin-owned cycles; members resolve to their manager's active cycle, falling back to an active global cycle. Managers cannot mutate admin-owned cycles (activate/deactivate/delete/ownership changes are admin-only).
-- Hot-path query budgets are tested in `tests/test_performance_hotpaths.py` to prevent N+1 regressions.
-- The Atlas hierarchy read is set-based across goals, objectives, key results,
-  and tasks; do not introduce lazy ORM traversal without a query-count test.
-- Ritual mode consumes experiments from the consolidated snapshot instead of
-  issuing one follow-up request per key result.
-- The Atlas snapshot starts immediately without an artificial 200 ms delay and
-  excludes raw AI analysis from non-inspector views to limit payload size.
-- These code-level safeguards do not replace browser waterfall and backend
-  tracing; the remaining performance gate is measured end-to-end latency.
-- Runtime preflight defaults to strict (`OKR_STRICT_RUNTIME_PREFLIGHT=true`) for fail-fast misconfiguration detection.
-- Runtime preflight validates backend production wiring (API URL/token/signing secret/distributed security backend) when backend mode is enabled.
-- Supported secure-runtime PDF engines: `pdfshift`, `chromium`.
-
-## Current Performance-Critical Paths
-
-- `get_leadership_metrics`
-- `get_krs_needing_checkin`
-- `get_hours_by_goal`
-
-These paths now have explicit query-count budgets and a reproducible benchmark script.
-
-## Control-plane runtime boundary
-
-The former operator-only `/control-plane/environments` and
-`/control-plane/v1/rollouts/{rollout_id}` routes, their process-local inventory,
-and the fleet control-plane modules were retired on 2026-12-20. The backend
-exposes no control-plane API; all retired code remains recoverable at tag
-`archive/enterprise-saas-baseline`. See
-[SOLO_MAINTAINER_SIMPLIFICATION.md](SOLO_MAINTAINER_SIMPLIFICATION.md).
-
-## Contract Governance
-
-- The backend OpenAPI schema (51 paths, OpenAPI 3.1) is exported to `spa-web/src/lib/api/openapi.json` via `scripts/export_openapi.py`.
-- CI runs an OpenAPI drift gate (`scripts/check_openapi_drift.py`): any backend schema change without regenerated frontend types fails the build.
-- TypeScript types are generated from the artifact via `just generate-api`, which refreshes both `spa-web/src/lib/api/generated/schema.d.ts` and `spa-bff/src/generated/backend-schema.d.ts`; adopt them incrementally (see `spa-web/src/lib/api/backend-schema.ts` for the pattern).
-- Mutation-route coverage is enforced by `tests/test_backend_mutation_auth_matrix.py`: every backend mutation route must appear in both the test matrix and the BFF allowlist.
-
-## Contributor Decision Guide
-
-**Choosing a data path:**
-1. Use CRUD/SQLAlchemy through the transaction pooler; this is the only data path (`OKR_DATA_ACCESS_MODE=database`).
-2. Mutations and reads run on that path and fail closed; never add silent fallbacks.
-
-**Adding a read kind (checklist):**
-1. Implement the handler in the matching module under `backend_app/read_queries/`, wire it in `backend_app/read_query_helpers.py` (`_HANDLERS`), and keep scope validation via `_validate_read_scope`.
-2. Register the kind in the allowed-kinds list and README's kinds enumeration.
-3. Add tests covering scope rejection + payload mapping.
-4. Regenerate all API artifacts: `just generate-api`.
-
-**Adding a mutation route (checklist):**
-1. Add handler + route in `backend_app/routers/*_routes.py` behind `require_service_access`.
-2. Add the route to `spa-bff/src/allowlist.ts` (path template + regex).
-3. Add it to the matrix in `tests/test_backend_mutation_auth_matrix.py` — CI fails if either allowlist or matrix misses it.
-4. Add negative tests (non-owner/member denial paths).
-5. Regenerate OpenAPI types with `just generate-api`.
-
-## Current Architectural Limits
-
-- Backend API availability is a hard runtime dependency for frontend reads/writes.
-- Direct DB restore is disabled by default and blocked in production; enable only for controlled non-production operations via `OKR_ENABLE_DIRECT_DB_RESTORE=true`.
-- Backend-assisted Kubernetes manifests are available in `deploy/k8s/` for `okr-backend-api` and `okr-backend-worker`.
-
-## Forward-Looking Work
-
-Active production-readiness work is tracked in
-[ARCHITECTURE_BACKLOG.md](ARCHITECTURE_BACKLOG.md). Shared-database
-multi-tenancy and RLS-based tenant isolation are permanently out of scope;
-customer isolation is provided by dedicated deployments and databases.
-Superseded status and worklog records are preserved in
-[docs/archive/architecture-2026-08-31/](../archive/architecture-2026-08-31/).
-Process definition: [docs/ARCHITECTURE_DELIVERY_SYSTEM.md](../ARCHITECTURE_DELIVERY_SYSTEM.md).
-
-One naming trap follows from that decision. CI runs a job named
-`postgrest-exposure-gate`, which executes `scripts/check_rls_enabled.py`. Despite
-the wording in both names, it is not tenant-isolation enforcement and it does not
-reintroduce shared-database RLS. It asserts that every table in the `public`
-schema has row level security enabled, so that Supabase's generated PostgREST API
-cannot reach a table through the anon key. That is deny-by-default exposure
-hardening for a single-tenant deployment, and it is unrelated to keeping one
-customer's rows away from another's, which
-[ADR-001](../ADR-001-multitenant-data-access-boundary.md) rejects as an isolation
-model. The job id is also the GitHub status-check name, so a branch-protection
-rule that still references the former `rls-gate` id must be updated.
+## System overview
+
+This repository is a single-organization OKR platform with a browser-facing SPA,
+a BFF boundary, an internal backend API, and an asynchronous worker:
+
+- `spa-web` (Next.js) provides the primary user experience.
+- `spa-bff` is the browser-facing boundary for session handling, route
+  allowlisting, request signing, CSRF/origin checks, and proxying.
+- `backend-api` (FastAPI) owns authenticated reads, mutations, timer, and job
+  control.
+- `backend-worker` executes durable async jobs (AI generation and PDF
+  rendering).
+- `src/` contains the shared domain, persistence, service, and reporting code.
+- PostgreSQL is the database; Alembic migrations live under `alembic/`.
+- External integrations are AI providers and PDF renderers, both optional and
+  configuration-driven.
+
+The supported deployment model is one organization per dedicated application
+environment and dedicated PostgreSQL database. Shared-database multi-tenancy
+and PostgreSQL row-level security (RLS) as a tenant-isolation model are
+rejected by [ADR-001](../ADR-001-multitenant-data-access-boundary.md).
+
+## Runtime topology
+
+```text
+Browser
+  -> TLS edge
+     -> spa-web (3000)
+     -> spa-bff (3001)  [session, allowlist, signing, mediation]
+          -> backend-api (private)  -> PostgreSQL (private)
+               |                   -> AI provider (optional, outbound)
+               v
+          async_job queue (PostgreSQL)
+               ^
+          backend-worker (private) -> PostgreSQL
+                                   -> AI/PDF provider (optional, outbound)
+```
+
+1. **UI and session**: the browser talks to `spa-web` and `spa-bff`. The BFF
+   establishes a DB-registered session and fails closed on unknown or revoked
+   sessions; it forwards only allowlisted API paths. `OKR_BACKEND_API_URL` is
+   private/non-loopback in production.
+2. **Synchronous reads and mutations**: BFF -> backend API -> CRUD/domain
+   services -> PostgreSQL. Both reads and writes use the same direct PostgreSQL
+   path. There is no browser-to-database path, no local data fallback, and no
+   `supabase_api` HTTPS transport.
+3. **Async work**: the browser or BFF submits `/v1/jobs`; `backend-api` writes a
+   durable `async_job` record; `backend-worker` claims it. Job kinds are
+   `ai.generate_json` and `pdf.weekly`. The UI polls the job result.
+4. **Timer**: `backend-api` owns `/v1/timer/start|stop`; stopping a timer creates
+   the initiative work log and updates effort. A backend failure is shown as an
+   error, not handled by a local timer fallback.
+
+### Exposure
+
+In the bundled Compose stack:
+
+- `postgres` is internal, with host development binding on `127.0.0.1:15432`.
+- `backend-api` and `backend-worker` are private application services;
+  `backend-api` has an internal `/healthz`.
+- `spa-bff` listens internally on 3001 (`/healthz`); `spa-web` is rendered by
+  Next.js and served through the edge (`/api/healthz` is the built-in L7 check).
+- Only the web/BFF public path should be exposed through TLS. API, worker, and
+  database must not be publicly exposed.
+
+Deployment details, configuration, and release procedures are in
+[DEPLOYMENT.md](../../DEPLOYMENT.md). Do not infer a deployment platform from
+this repository; the provider is an external decision.
+
+## Data and domain model
+
+- Hierarchy: **Cycle -> Goal -> Objective -> Key Result -> Initiative**.
+- A **Goal** is strategic narrative and belongs to a cycle.
+- An **Objective** is an outcome commitment under a Goal. Objectives and Key
+  Results have lifecycle states `DRAFT`, `ACTIVE`, `GRADING`, and `ARCHIVED`.
+  Activation requires at least one Key Result and state changes cascade to child
+  Key Results; `DRAFT` items are excluded from rollups.
+- A **Key Result** has a numeric baseline (`start_value`), current value
+  (`current_value`), target (`target_value`), unit, and metric type. Its score
+  derives from measured progress, not Initiative status or effort.
+- An **Initiative** is execution work attached to a Key Result. It has
+  `status`, estimate, deadline, work logs, and `effort_ratio` (time spent versus
+  estimate, allowed above 100). Effort and Initiative status never feed KR,
+  Objective, or Goal outcome scores.
+- `TASK` remains an **internal compatibility identifier** in legacy API paths,
+  payload fields, and some helper names; the product concept and UI label are
+  **Initiative**. New code and docs use Initiative.
+- Cross-objective alignment links are represented separately and are written
+  through authorized mutation paths.
+
+### Cycle invariants
+
+- At most one active cycle exists per owner, enforced by the partial unique
+  index `ux_cycle_owner_active` on `cycle(owner_manager_id) WHERE is_active`.
+- Admin-owned or ownerless cycles act as global cycles visible to managers and
+  members; a manager's own cycles are visible to that manager. Managers can only
+  select cycles they own or that are global/public within their role rules;
+  members resolve to the active manager/admin cycle for their scope.
+- Administrators can inspect every visible cycle.
+- Assigning an owner or activating a cycle does not move existing Goals between
+  cycles. Verify Goal `cycle_id` explicitly when changing periods.
+- Deactivating the last active cycle is guarded; cycle deletion is rejected when
+  Goals still reference it.
+
+## Application architecture
+
+### API composition
+
+- `backend_app/main.py` is the application assembly and compatibility facade. It
+  delegates runtime helpers, scope resolution, mutation handlers, and routers.
+- HTTP routes are defined in `backend_app/routers/*_routes.py` (AI, analytics,
+  check-in, cycle, experiment, node, operations, platform, team, and user
+  mutation routes) and registered during application bootstrap. Add a new
+  endpoint in a router, not only in `main.py`.
+- Request/response schemas live in `backend_app/schema_models/`.
+- Shared persistence and business logic lives in `src/`; `src/crud.py` exposes a
+  facade over helper modules, and domain rules live under `src/domain/`.
+- `backend_app/job_runner.py` dispatches `ai.generate_json` and `pdf.weekly`;
+  `backend_app/worker.py` owns worker lifecycle and job status transitions.
+
+### UI architecture
+
+- `spa-web/src/app/(shell)/` holds the route group that renders the shared shell
+  once and keeps it mounted across navigation. Mode is derived from the
+  pathname (with deep-link support).
+- Sidebar destinations are Atlas Workspace, Dashboard, Weekly Report, Daily
+  Report, Check-In, Retrobox, Timeline, and Admin (or Cycles for managers).
+- Atlas contains the Initiative Timer, Cycle/Owner/lens controls (Owner Filter
+  and inactive-cycle inspection are admin-only), the Focus Map (Map and Outline
+  views, search, Focus path), and AI Assist. The map legend uses Early, Moving,
+  Strong, and Complete progress labels.
+- Inspector exposes only the editable fields listed in
+  [USER_GUIDE.md](../USER_GUIDE.md): title/description, KR progress and start/
+  target, Initiative effort ratio/deadline/estimated minutes, and Objective
+  alignment links. Lifecycle state, score mode, weight, assignee, and parent
+  reassignment are not currently editable in the SPA.
+- Dashboard shows cycle execution metrics, risk drill-down, owner load, and
+  manager/admin Leadership Insights (Team Coach and Strategy Pulse).
+- Check-In is a three-step flow (Review, Check-Ins, Plan); Retrobox stores
+  retrospectives; Daily/Weekly Reports summarize work logs and support PDF/HTML
+  export; Timeline is a cycle-scoped Initiative Gantt.
+- Admin tabs are Cycles, Users, Teams, Backup, Audit, and AI/PDF Health.
+  Managers see only the Cycles panel.
+
+### Authentication and service boundary
+
+- Browser login is mediated by `spa-bff`, which holds a session and issues
+  cookies. Sessions are registered in the database and checked fail-closed;
+  unknown/revoked session ids are not treated as active. Password-change
+  enforcement returns `403 PASSWORD_CHANGE_REQUIRED` until the user changes a
+  forced password.
+- The BFF sends backend service authentication: a service token
+  (`OKR_BACKEND_SERVICE_TOKEN`) and request-signing HMAC headers using
+  `OKR_BACKEND_SIGNING_SECRET` and key-id rotation support. Production requires
+  distinct, sufficiently strong secrets, secure cookies, and a private backend
+  URL. Signing rotation is documented in [BFF_RELEASE_RUNBOOK.md](../BFF_RELEASE_RUNBOOK.md)
+  and [DEPLOYMENT.md](../../DEPLOYMENT.md).
+- CORS/origin, CSRF, rate limits, and route allowlisting are enforced at the
+  BFF boundary; the backend API is not intended for direct browser access.
+- OIDC token verification exists as a contract module
+  (`spa-bff/src/oidc-token-verifier.ts`), but OIDC login is not wired
+  end-to-end. Do not describe enterprise SSO as complete.
+- AI actions are actor-scoped and cannot bypass read permissions. AI never
+  auto-applies KR progress. Details: [AI_FEATURES_GUIDE.md](../AI_FEATURES_GUIDE.md).
+
+## Data-access and security boundaries
+
+- **Database**: direct PostgreSQL only (`OKR_DATA_ACCESS_MODE=database`; any
+  other value stops startup). The old `supabase_api` HTTPS mode is removed.
+- **Provider neutrality**: a deployment may use a bundled PostgreSQL, Supabase
+  Postgres, or another provider. When the strict Supabase provider flag is used
+  (`OKR_ALLOW_NON_SUPABASE_DB=false`), `src/database.py` requires a Supabase
+  pooler host and transaction-port 6543 unless explicitly overridden for session
+  pooler or direct connection. Bare-process defaults differ from Compose; see
+  [CONFIG_REFERENCE.md](../CONFIG_REFERENCE.md) for the exact flag behavior.
+- **Pooling**: PostgreSQL engines default to `OKR_DB_USE_NULL_POOL=1` and
+  prepared-statement compatibility settings suited to transaction poolers.
+  Self-hosted/other providers can opt into an application pool with
+  `OKR_DB_USE_NULL_POOL=0` and the documented sizing variables.
+- **Roles**: runtime uses a least-privilege database user, not the migration
+  superuser; migrations are owned by Alembic.
+- **Tenant isolation**: the dedicated application environment and its dedicated
+  database are the isolation boundary. Application code must not imply
+  row-level tenant filtering is the isolation mechanism. The CI job
+  `postgrest-exposure-gate` (running `scripts/check_rls_enabled.py`) verifies
+  that tables in `public` have RLS enabled so Supabase's generated PostgREST API
+  cannot expose them through an anon key. That is deny-by-default exposure
+  hardening for a single-tenant database, not shared-database tenant isolation,
+  and it does not reintroduce multi-tenancy rejected by ADR-001. Its GitHub
+  status-check name must be preserved when branch protection references it.
+- **Local SQLite**: accepted only for local development/alpha tooling; it is not
+  a supported production database. The local Windows launcher's
+  `OKR_LOCAL_DB_FALLBACK` defaults to true when unset and silently switches to
+  SQLite on connection failure; set it to false when that behavior is unwanted.
+
+## Runtime operations and observability
+
+- Backend processes emit structured logs with request/correlation identifiers;
+  responses carry `X-Request-ID` and `X-Correlation-ID`. BFF propagates request
+  identifiers to the backend. The internal backend `/healthz` and BFF `/healthz`
+  are the process liveness endpoints; Compose L7 health checks use the document
+  and SPA health paths.
+- The API exposes an in-process Prometheus metrics snapshot and optional
+  protection counters. No bundled Prometheus/Grafana dashboards are included;
+  production must provide the dashboards/alerts listed in
+  [OBSERVABILITY_AND_RUNBOOKS.md](../OBSERVABILITY_AND_RUNBOOKS.md).
+- Async job statuses are `PENDING`, `RUNNING`, `SUCCEEDED`, `FAILED`, and
+  `CANCELLED`. Failed jobs are counted by maintenance/pruning metrics and have a
+  dead-letter/retry recovery procedure in
+  [TROUBLESHOOTING.md](../TROUBLESHOOTING.md).
+- PDF rendering: `PDF_METHOD=pdfshift` requires a valid API key; `pdfshift` or
+  `chromium` may fail at request time. HTML export is always available as the
+  user-facing fallback. Backend startup PDF findings are warnings; the deployment
+  configuration gate still requires a valid PDF path.
+- AI provider: `gemini` or `openai_compatible`; outbound calls are blocked unless
+  `ALLOW_EXTERNAL_AI=true`. An admin can inspect configuration and run a live
+  probe in **Admin -> AI/PDF Health**.
+
+## Release and recovery boundary
+
+- Release artifacts are immutable images bound to a release manifest and commit
+  SHA. The active pipeline is GHCR build/signature verification, prerelease
+  evidence, and `promote-production.yml`; rollback selects a previous verified
+  release rather than rebuilding.
+- Provider-backed backup/restore, isolated restore, measured RPO/RTO, a live
+  rollback rehearsal, and named owners remain gated external evidence. See
+  [migration-rollback-runbook.md](../migration-rollback-runbook.md) and
+  [OPS_READINESS_AND_RECOVERY_GUIDE.md](../OPS_READINESS_AND_RECOVERY_GUIDE.md).
+- ADR-002 freezes non-critical engineering until a completed pilot evidence
+  record exists. Architecture descriptions here are current implementation
+  facts, not authorization to start frozen work.
+- Direct production database restore is disabled in the runtime (always `403`);
+  provider restore is the production recovery path.
+
+## Change guardrails
+
+When changing the API contract, run the generation pipeline and checks documented
+in the [justfile](../../justfile) and [CODEBASE_MAP.md](CODEBASE_MAP.md). When
+changing auth, CORS, allowlisting, route signing, or migrations, update the
+corresponding runbook and BFF/auth contract tests in the same change. Keep this
+document factual: if a UI path, lifecycle control, or deployment mode is not
+wired, say so rather than describing an intended future state as current.
+
+Historical architecture material is archived under [ARCHITECTURE_BACKLOG.md](ARCHITECTURE_BACKLOG.md)
+and [PRE_SAAS_ARCHITECTURE_BACKLOG.md](PRE_SAAS_ARCHITECTURE_BACKLOG.md) and is
+not an execution plan.

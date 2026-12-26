@@ -3,9 +3,9 @@
 Documentation HQ: [README](../../README.md)
 
 **Target:** disposable `okr-pre-release` namespace/project on Hamravesh
-Darkube  
-**Source:** protected GitHub `pre-release` branch  
-**Status:** manual pre-release rehearsal only  
+Darkube
+**Source:** protected GitHub `pre-release` branch
+**Status:** manual pre-release rehearsal only
 **Data policy:** synthetic data only
 
 This runbook operates the four-app pre-release described in
@@ -41,10 +41,12 @@ mutable-tag lookup. Keep the previous complete manifest available so the API,
 worker, BFF, and web can be rolled back as a compatible set.
 
 Runtime secrets and configuration are injected by Darkube. They are not copied
-into images or source, and migrations are run as a separate release operation,
-not implicitly as an application boot side effect. The local Compose
-`--build` workflow is for development only and is not evidence of an immutable
-staging or production release.
+into images or source. Run the migration once from the API terminal as shown
+below; because `backend-api` and `backend-worker` also invoke `init_database()`
+at startup, validate that the promoted image set and approved migration state
+match before exposing traffic. The local Compose `--build` workflow is for
+development only and is not evidence of an immutable staging or production
+release.
 
 ## Horizontal scaling procedure
 
@@ -110,10 +112,13 @@ Set the documented SaaS profile values in Darkube configuration:
 OKR_DEPLOYMENT_PROFILE=single_tenant_saas
 OKR_SAAS_MODE=true
 OKR_DATA_ACCESS_MODE=database
+# Dedicated private PostgreSQL, not Supabase:
+OKR_ALLOW_NON_SUPABASE_DB=true
 OKR_ENVIRONMENT_ID=okr-prerelease
 OKR_CUSTOMER_ID=synthetic-prerelease
 OKR_BACKUP_PROVIDER=deferred
 OKR_BACKUP_SCHEDULE=deferred
+OKR_BACKEND_API_URL=http://backend-api:8100
 OKR_BACKEND_ENFORCE_TOKEN=true
 OKR_BACKEND_ENFORCE_REQUEST_SIGNING=true
 OKR_ALLOW_LOCAL_MUTATION_FALLBACK=false
@@ -156,13 +161,15 @@ Record PASS/FAIL and the observation time for every item:
   a provider confirmation gate.
 
 When live URLs are available, the existing repository probes may be used. Run
-them from a controlled operator workstation and do not include passwords in
-shell history or CI logs:
+them from a controlled operator workstation. Do not put passwords in shell
+history or CI logs; set the password in the process environment and pass the
+environment variable name to the probe:
 
 ```sh
 python scripts/verify_deploy_readiness.py --help
+# Set SLO_PROBE_PASSWORD in the operator environment, not on the command line.
 python scripts/slo_probe.py --base-url https://<pre-release-web-or-bff-url> \
-  --username <synthetic-user> --password <synthetic-password>
+  --username <synthetic-user> --password-env SLO_PROBE_PASSWORD
 ```
 
 The angle-bracket values are operator placeholders, not literal deployment
