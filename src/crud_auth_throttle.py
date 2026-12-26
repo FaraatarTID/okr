@@ -1,16 +1,14 @@
-"""Login throttle state machine and transient-failure classification.
-
-Split out of `src.crud_auth_helpers`, which remains the public entry point and
-re-exports every name below so existing callers and monkeypatch targets keep working.
-"""
+"""Login throttle state machine and transient-failure classification."""
 
 from __future__ import annotations
 
 from datetime import timedelta
-from typing import Optional
+from typing import Any, Optional
 
 from sqlalchemy import or_
+from sqlmodel import select
 
+from src.models import AuthThrottleState
 from src.utils.time_utils import ensure_utc
 
 
@@ -31,30 +29,25 @@ def normalize_client_ip_from_crud(*, client_ip: Optional[str]) -> Optional[str]:
 
 def get_auth_throttle_states_from_crud(
     *,
-    crud_module,
     session,
     normalized_username: str,
     normalized_ip: Optional[str],
 ):
-    clauses = []
+    clauses: list[Any] = []
     if normalized_username:
         clauses.append(
-            (crud_module.AuthThrottleState.scope == "user")
-            & (crud_module.AuthThrottleState.identifier == normalized_username)
+            (AuthThrottleState.scope == "user")
+            & (AuthThrottleState.identifier == normalized_username)
         )
     if normalized_ip:
         clauses.append(
-            (crud_module.AuthThrottleState.scope == "ip")
-            & (crud_module.AuthThrottleState.identifier == normalized_ip)
+            (AuthThrottleState.scope == "ip")
+            & (AuthThrottleState.identifier == normalized_ip)
         )
     if not clauses:
         return None, None
 
-    states = list(
-        session.exec(
-            crud_module.select(crud_module.AuthThrottleState).where(or_(*clauses))
-        ).all()
-    )
+    states = list(session.exec(select(AuthThrottleState).where(or_(*clauses))).all())
     user_state = None
     ip_state = None
     for state in states:
@@ -68,12 +61,11 @@ def get_auth_throttle_states_from_crud(
 
 def new_auth_throttle_state_from_crud(
     *,
-    crud_module,
     scope: str,
     identifier: str,
     now,
 ):
-    return crud_module.AuthThrottleState(
+    return AuthThrottleState(
         scope=scope,
         identifier=identifier,
         failed_attempts=0,
@@ -81,7 +73,7 @@ def new_auth_throttle_state_from_crud(
     )
 
 
-def remaining_lockout_seconds_from_crud(*, crud_module, state, now) -> int:
+def remaining_lockout_seconds_from_crud(*, state, now) -> int:
     if not state or not state.locked_until:
         return 0
     locked_until = ensure_utc(state.locked_until)
@@ -95,12 +87,11 @@ def remaining_lockout_seconds_from_crud(*, crud_module, state, now) -> int:
 
 def prepare_throttle_state_for_check_from_crud(
     *,
-    crud_module,
     state,
     now,
     window_seconds: int,
 ) -> int:
-    remaining = crud_module._remaining_lockout_seconds(state, now)
+    remaining = remaining_lockout_seconds_from_crud(state=state, now=now)
     if remaining > 0:
         return remaining
 
@@ -125,14 +116,17 @@ def prepare_throttle_state_for_check_from_crud(
 
 def record_failed_auth_attempt_from_crud(
     *,
-    crud_module,
     state,
     now,
     window_seconds: int,
     max_attempts: int,
     lockout_seconds: int,
 ) -> int:
-    crud_module._prepare_throttle_state_for_check(state, now, window_seconds)
+    prepare_throttle_state_for_check_from_crud(
+        state=state,
+        now=now,
+        window_seconds=window_seconds,
+    )
     state.failed_attempts = int(state.failed_attempts or 0) + 1
     state.last_failed_at = now
     state.updated_at = now
@@ -140,7 +134,7 @@ def record_failed_auth_attempt_from_crud(
         state.locked_until = now + timedelta(seconds=lockout_seconds)
         state.failed_attempts = 0
         state.window_started_at = now
-    return crud_module._remaining_lockout_seconds(state, now)
+    return remaining_lockout_seconds_from_crud(state=state, now=now)
 
 
 def clear_auth_throttle_state_from_crud(*, state, now) -> bool:

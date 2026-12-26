@@ -54,17 +54,17 @@ def isolated_postgres(monkeypatch):
         connect_args={"options": f"-c search_path={schema}"},
     )
 
-    import src.crud as crud
+    import src.crud_auth_authenticate as auth_module
     import src.database as database
 
     try:
         SQLModel.metadata.create_all(engine, checkfirst=True)
         monkeypatch.setattr(database, "_engine", engine, raising=False)
-        monkeypatch.setattr(crud, "AUTH_USER_MAX_ATTEMPTS", 3, raising=True)
-        monkeypatch.setattr(crud, "AUTH_USER_WINDOW_SECONDS", 300, raising=True)
-        monkeypatch.setattr(crud, "AUTH_IP_MAX_ATTEMPTS", 100, raising=True)
-        monkeypatch.setattr(crud, "AUTH_IP_WINDOW_SECONDS", 300, raising=True)
-        monkeypatch.setattr(crud, "AUTH_LOCKOUT_SECONDS", 120, raising=True)
+        monkeypatch.setattr(auth_module, "AUTH_USER_MAX_ATTEMPTS", 3, raising=True)
+        monkeypatch.setattr(auth_module, "AUTH_USER_WINDOW_SECONDS", 300, raising=True)
+        monkeypatch.setattr(auth_module, "AUTH_IP_MAX_ATTEMPTS", 100, raising=True)
+        monkeypatch.setattr(auth_module, "AUTH_IP_WINDOW_SECONDS", 300, raising=True)
+        monkeypatch.setattr(auth_module, "AUTH_LOCKOUT_SECONDS", 120, raising=True)
         yield engine
     finally:
         engine.dispose()
@@ -75,6 +75,7 @@ def isolated_postgres(monkeypatch):
 
 def test_parallel_wrong_passwords_converge_on_one_user_lockout(isolated_postgres):
     import src.crud as crud
+    import src.crud_auth_authenticate as auth_module
 
     username = f"pg-auth-{uuid.uuid4().hex[:12]}"
     crud.create_user(username, _PASSWORD)
@@ -93,9 +94,12 @@ def test_parallel_wrong_passwords_converge_on_one_user_lockout(isolated_postgres
 
     codes = [result["error_code"] for result in results]
     assert all(result["success"] is False for result in results)
-    assert codes.count("AUTH_INVALID_CREDENTIALS") == crud.AUTH_USER_MAX_ATTEMPTS - 1
+    assert (
+        codes.count("AUTH_INVALID_CREDENTIALS")
+        == auth_module.AUTH_USER_MAX_ATTEMPTS - 1
+    )
     assert codes.count("AUTH_LOCKED_USER") == attempts - (
-        crud.AUTH_USER_MAX_ATTEMPTS - 1
+        auth_module.AUTH_USER_MAX_ATTEMPTS - 1
     )
 
     blocked = crud.authenticate_user_detailed(

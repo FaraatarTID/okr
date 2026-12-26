@@ -21,7 +21,7 @@ from sqlmodel import SQLModel, select
 
 @pytest.fixture()
 def login_env(monkeypatch, tmp_path):
-    import src.crud as crud
+    import src.crud_auth_authenticate as auth_module
     import src.database as database
 
     db_url = f"sqlite:///{tmp_path / 'login_ip.db'}"
@@ -39,11 +39,11 @@ def login_env(monkeypatch, tmp_path):
 
     # Isolate the IP dimension: the per-user lockout must not be what records the
     # attempt, or the test would pass for the wrong reason.
-    monkeypatch.setattr(crud, "AUTH_USER_WINDOW_SECONDS", 300, raising=True)
-    monkeypatch.setattr(crud, "AUTH_USER_MAX_ATTEMPTS", 1000, raising=True)
-    monkeypatch.setattr(crud, "AUTH_IP_WINDOW_SECONDS", 300, raising=True)
-    monkeypatch.setattr(crud, "AUTH_IP_MAX_ATTEMPTS", 3, raising=True)
-    monkeypatch.setattr(crud, "AUTH_LOCKOUT_SECONDS", 120, raising=True)
+    monkeypatch.setattr(auth_module, "AUTH_USER_WINDOW_SECONDS", 300, raising=True)
+    monkeypatch.setattr(auth_module, "AUTH_USER_MAX_ATTEMPTS", 1000, raising=True)
+    monkeypatch.setattr(auth_module, "AUTH_IP_WINDOW_SECONDS", 300, raising=True)
+    monkeypatch.setattr(auth_module, "AUTH_IP_MAX_ATTEMPTS", 3, raising=True)
+    monkeypatch.setattr(auth_module, "AUTH_LOCKOUT_SECONDS", 120, raising=True)
 
     SQLModel.metadata.create_all(engine)
     try:
@@ -307,15 +307,15 @@ def test_without_a_trusted_client_ip_no_ip_bucket_exists_and_the_account_still_l
     change the observed error codes. Asserting only that some throttle row exists would
     pass in both worlds.
     """
-    import src.crud as crud
+    import src.crud_auth_authenticate as auth_module
     from fastapi.testclient import TestClient
 
     import backend_app.main as backend_main
     from src.crud import create_user
     from tests._test_credentials import test_password
 
-    monkeypatch.setattr(crud, "AUTH_USER_MAX_ATTEMPTS", 3, raising=True)
-    monkeypatch.setattr(crud, "AUTH_IP_MAX_ATTEMPTS", 2, raising=True)
+    monkeypatch.setattr(auth_module, "AUTH_USER_MAX_ATTEMPTS", 3, raising=True)
+    monkeypatch.setattr(auth_module, "AUTH_IP_MAX_ATTEMPTS", 2, raising=True)
 
     create_user("throttle_noip", test_password("login_throttle_correct"))
 

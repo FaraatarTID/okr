@@ -8,7 +8,7 @@ from sqlmodel import SQLModel, select
 
 @pytest.fixture()
 def isolated_db(monkeypatch, tmp_path):
-    import src.crud as crud
+    import src.crud_auth_authenticate as auth_module
     import src.database as database
 
     db_path = tmp_path / "okr_auth_rate_limit.db"
@@ -22,11 +22,11 @@ def isolated_db(monkeypatch, tmp_path):
     monkeypatch.delenv("OKR_AUTH_ALLOW_THROTTLE_FAIL_OPEN", raising=False)
 
     # Deterministic, test-friendly throttle defaults.
-    monkeypatch.setattr(crud, "AUTH_USER_WINDOW_SECONDS", 300, raising=True)
-    monkeypatch.setattr(crud, "AUTH_USER_MAX_ATTEMPTS", 3, raising=True)
-    monkeypatch.setattr(crud, "AUTH_IP_WINDOW_SECONDS", 300, raising=True)
-    monkeypatch.setattr(crud, "AUTH_IP_MAX_ATTEMPTS", 20, raising=True)
-    monkeypatch.setattr(crud, "AUTH_LOCKOUT_SECONDS", 120, raising=True)
+    monkeypatch.setattr(auth_module, "AUTH_USER_WINDOW_SECONDS", 300, raising=True)
+    monkeypatch.setattr(auth_module, "AUTH_USER_MAX_ATTEMPTS", 3, raising=True)
+    monkeypatch.setattr(auth_module, "AUTH_IP_WINDOW_SECONDS", 300, raising=True)
+    monkeypatch.setattr(auth_module, "AUTH_IP_MAX_ATTEMPTS", 20, raising=True)
+    monkeypatch.setattr(auth_module, "AUTH_LOCKOUT_SECONDS", 120, raising=True)
 
     SQLModel.metadata.create_all(engine)
     try:
@@ -58,12 +58,12 @@ def test_user_lockout_applies_after_threshold(isolated_db):
 
 
 def test_ip_lockout_blocks_other_accounts_for_same_ip(isolated_db, monkeypatch):
-    import src.crud as crud
+    import src.crud_auth_authenticate as auth_module
     from src.crud import authenticate_user_detailed, create_user
 
     # Make only IP threshold easy to hit.
-    monkeypatch.setattr(crud, "AUTH_USER_MAX_ATTEMPTS", 100, raising=True)
-    monkeypatch.setattr(crud, "AUTH_IP_MAX_ATTEMPTS", 3, raising=True)
+    monkeypatch.setattr(auth_module, "AUTH_USER_MAX_ATTEMPTS", 100, raising=True)
+    monkeypatch.setattr(auth_module, "AUTH_IP_MAX_ATTEMPTS", 3, raising=True)
 
     create_user("alice", "alice-pass")
     create_user("bob", "bob-pass")
@@ -142,20 +142,22 @@ def test_successful_login_clears_user_and_ip_throttle_state(isolated_db):
 
 
 def test_lockout_expires_after_configured_duration(isolated_db, monkeypatch):
-    import src.crud as crud
+    import src.crud_auth_authenticate as auth_module
     from src.crud import authenticate_user_detailed, create_user
 
-    monkeypatch.setattr(crud, "AUTH_USER_MAX_ATTEMPTS", 2, raising=True)
-    monkeypatch.setattr(crud, "AUTH_USER_WINDOW_SECONDS", 600, raising=True)
-    monkeypatch.setattr(crud, "AUTH_IP_MAX_ATTEMPTS", 100, raising=True)
-    monkeypatch.setattr(crud, "AUTH_LOCKOUT_SECONDS", 120, raising=True)
+    monkeypatch.setattr(auth_module, "AUTH_USER_MAX_ATTEMPTS", 2, raising=True)
+    monkeypatch.setattr(auth_module, "AUTH_USER_WINDOW_SECONDS", 600, raising=True)
+    monkeypatch.setattr(auth_module, "AUTH_IP_MAX_ATTEMPTS", 100, raising=True)
+    monkeypatch.setattr(auth_module, "AUTH_LOCKOUT_SECONDS", 120, raising=True)
 
     now = {
         "value": datetime(2026, 1, 1, 12, 0, 0, tzinfo=timezone.utc).replace(
             tzinfo=None
         )
     }
-    monkeypatch.setattr(crud, "utc_now_naive", lambda: now["value"], raising=True)
+    monkeypatch.setattr(
+        auth_module, "utc_now_naive", lambda: now["value"], raising=True
+    )
 
     create_user("alice", "alice-pass")
     client_ip = "192.0.2.77"
@@ -198,7 +200,7 @@ def test_authentication_falls_back_when_throttle_table_missing(isolated_db):
 def test_authentication_falls_back_on_generic_throttle_operational_error(
     isolated_db, monkeypatch
 ):
-    import src.crud as crud
+    import src.crud_auth_authenticate as auth_module
     from src.crud import authenticate_user_detailed, create_user
 
     create_user("alice", "alice-pass")
@@ -211,7 +213,10 @@ def test_authentication_falls_back_on_generic_throttle_operational_error(
         )
 
     monkeypatch.setattr(
-        crud, "_get_auth_throttle_states", _raise_operational_error, raising=True
+        auth_module,
+        "get_auth_throttle_states_from_crud",
+        _raise_operational_error,
+        raising=True,
     )
 
     failed = authenticate_user_detailed("alice", "wrong-pass", client_ip="203.0.113.10")
@@ -228,7 +233,7 @@ def test_authentication_falls_back_on_generic_throttle_operational_error(
 def test_authentication_fails_closed_on_throttle_operational_error_in_production(
     isolated_db, monkeypatch
 ):
-    import src.crud as crud
+    import src.crud_auth_authenticate as auth_module
     from src.crud import authenticate_user_detailed, create_user
 
     create_user("alice", "alice-pass")
@@ -243,7 +248,10 @@ def test_authentication_fails_closed_on_throttle_operational_error_in_production
         )
 
     monkeypatch.setattr(
-        crud, "_get_auth_throttle_states", _raise_operational_error, raising=True
+        auth_module,
+        "get_auth_throttle_states_from_crud",
+        _raise_operational_error,
+        raising=True,
     )
 
     auth = authenticate_user_detailed("alice", "alice-pass", client_ip="203.0.113.10")
@@ -255,7 +263,7 @@ def test_authentication_fails_closed_on_throttle_operational_error_in_production
 def test_production_ignores_fail_open_override_for_auth_throttle_errors(
     isolated_db, monkeypatch
 ):
-    import src.crud as crud
+    import src.crud_auth_authenticate as auth_module
     from src.crud import authenticate_user_detailed, create_user
 
     create_user("alice", "alice-pass")
@@ -270,7 +278,10 @@ def test_production_ignores_fail_open_override_for_auth_throttle_errors(
         )
 
     monkeypatch.setattr(
-        crud, "_get_auth_throttle_states", _raise_operational_error, raising=True
+        auth_module,
+        "get_auth_throttle_states_from_crud",
+        _raise_operational_error,
+        raising=True,
     )
 
     auth = authenticate_user_detailed("alice", "alice-pass", client_ip="203.0.113.10")
@@ -310,18 +321,21 @@ def test_successful_login_query_budget_after_throttle_reset(isolated_db):
 
 
 def test_unknown_user_still_pays_bcrypt_verification(isolated_db, monkeypatch):
-    import src.crud as crud
+    import src.crud_auth_authenticate as auth_module
+    from src.crud import authenticate_user_detailed
 
     seen_hashes = []
-    real_verify_password = crud.verify_password
+    real_verify_password = auth_module.verify_password_from_crud
 
     def spy_verify_password(password, password_hash):
         seen_hashes.append(password_hash)
-        return real_verify_password(password, password_hash)
+        return real_verify_password(password=password, password_hash=password_hash)
 
-    monkeypatch.setattr(crud, "verify_password", spy_verify_password, raising=True)
+    monkeypatch.setattr(
+        auth_module, "verify_password_from_crud", spy_verify_password, raising=True
+    )
 
-    result = crud.authenticate_user_detailed(
+    result = authenticate_user_detailed(
         "user-that-does-not-exist",
         "wrong-pass",
         client_ip="203.0.113.123",

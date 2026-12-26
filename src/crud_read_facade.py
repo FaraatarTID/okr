@@ -28,13 +28,12 @@ def _crud_module():
 
 def get_all_users() -> List[User]:
     """Get all users."""
-    return read_service.get_all_users_from_crud(crud_module=_crud_module())
+    return read_service.get_all_users_from_crud()
 
 
 def get_user_by_id(user_id: int) -> Optional[User]:
     """Get a user by id."""
     return read_service.get_user_by_id_from_crud(
-        crud_module=_crud_module(),
         user_id=user_id,
     )
 
@@ -42,7 +41,6 @@ def get_user_by_id(user_id: int) -> Optional[User]:
 def get_team_members(manager_id: int) -> List[User]:
     """Get all users managed by a specific manager."""
     return read_service.get_team_members_from_crud(
-        crud_module=_crud_module(),
         manager_id=manager_id,
     )
 
@@ -148,7 +146,6 @@ def get_goal_tree(goal_id: int) -> Optional[Goal]:
 def get_user_goals_simple(user_id: str, cycle_id: Optional[int] = None) -> List[Goal]:
     """Get all goals for a user (without full tree)."""
     return read_service.get_user_goals_simple_from_crud(
-        crud_module=_crud_module(),
         user_id=user_id,
         cycle_id=cycle_id,
     )
@@ -322,12 +319,9 @@ def get_sql_id_by_external(external_id: str, model_class) -> Optional[int]:
 
 def get_all_teams() -> List[Team]:
     """Retrieve all teams."""
-    return read_service.get_all_teams_from_crud(crud_module=_crud_module())
+    return read_service.get_all_teams_from_crud()
 
 
 def get_team_by_id(team_id: int) -> Optional[Team]:
     """Retrieve a team by ID."""
-    return read_service.get_team_by_id_from_crud(
-        crud_module=_crud_module(),
-        team_id=team_id,
-    )
+    return read_service.get_team_by_id_from_crud(team_id=team_id)

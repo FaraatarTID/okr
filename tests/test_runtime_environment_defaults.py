@@ -36,13 +36,6 @@ def clean_environment(monkeypatch):
     return monkeypatch
 
 
-@pytest.fixture
-def crud_module():
-    import src.crud as crud
-
-    return crud
-
-
 def test_the_suite_declares_its_own_environment():
     # conftest sets OKR_ENV=test. Without that line every module would inherit the
     # fail-closed production default, and the suite would need real bootstrap
@@ -98,40 +91,30 @@ def test_saas_mode_overrides_a_development_label(clean_environment):
     assert is_production_runtime() is True
 
 
-def test_bootstrap_admin_password_is_required_by_default(
-    clean_environment, crud_module
-):
+def test_bootstrap_admin_password_is_required_by_default(clean_environment):
     with pytest.raises(RuntimeError, match="Bootstrap admin password|requires"):
-        resolve_bootstrap_admin_password_from_crud(crud_module=crud_module)
+        resolve_bootstrap_admin_password_from_crud()
 
 
-def test_bootstrap_admin_password_is_required_in_staging(
-    clean_environment, crud_module
-):
+def test_bootstrap_admin_password_is_required_in_staging(clean_environment):
     clean_environment.setenv("OKR_ENV", "staging")
 
     with pytest.raises(RuntimeError):
-        resolve_bootstrap_admin_password_from_crud(crud_module=crud_module)
+        resolve_bootstrap_admin_password_from_crud()
 
 
-def test_bootstrap_admin_fallback_requires_explicit_development(
-    clean_environment, crud_module
-):
+def test_bootstrap_admin_fallback_requires_explicit_development(clean_environment):
     clean_environment.setenv("OKR_ENV", "development")
 
-    assert (
-        resolve_bootstrap_admin_password_from_crud(crud_module=crud_module) == "admin"
-    )
+    assert resolve_bootstrap_admin_password_from_crud() == "admin"
 
 
-def test_the_fallback_is_refused_in_a_single_tenant_profile(
-    clean_environment, crud_module
-):
+def test_the_fallback_is_refused_in_a_single_tenant_profile(clean_environment):
     clean_environment.setenv("OKR_ENV", "development")
     clean_environment.setenv("OKR_DEPLOYMENT_PROFILE", "single_tenant_saas")
 
     with pytest.raises(RuntimeError):
-        resolve_bootstrap_admin_password_from_crud(crud_module=crud_module)
+        resolve_bootstrap_admin_password_from_crud()
 
 
 def test_password_policy_is_strict_by_default(clean_environment):
@@ -153,23 +136,21 @@ def test_password_policy_is_relaxed_only_in_explicit_development(clean_environme
     ["CHANGE_ME", "YOUR_STRONG_BOOTSTRAP_PASSWORD", "replace_me"],
 )
 def test_a_placeholder_bootstrap_password_is_refused_in_production(
-    clean_environment, crud_module, placeholder
+    clean_environment, placeholder
 ):
     # The placeholder branch runs before strength validation, so this holds for both
     # a short placeholder and one long enough to otherwise pass the policy.
     clean_environment.setenv(_BOOTSTRAP_ADMIN_PASSWORD_ENV, placeholder)
 
     with pytest.raises(RuntimeError, match="placeholder"):
-        resolve_bootstrap_admin_password_from_crud(crud_module=crud_module)
+        resolve_bootstrap_admin_password_from_crud()
 
 
-def test_a_weak_bootstrap_password_is_refused_before_hashing(
-    clean_environment, crud_module
-):
+def test_a_weak_bootstrap_password_is_refused_before_hashing(clean_environment):
     clean_environment.setenv(_BOOTSTRAP_ADMIN_PASSWORD_ENV, "weakpass")
 
     with pytest.raises(ValueError, match="at least"):
-        resolve_bootstrap_admin_password_from_crud(crud_module=crud_module)
+        resolve_bootstrap_admin_password_from_crud()
 
 
 def test_a_conflicting_environment_alias_fails_closed(clean_environment):
@@ -208,16 +189,16 @@ def test_backend_settings_apply_the_same_rule():
 
 
 def test_the_startup_error_names_the_missing_variable_and_the_escape_hatch(
-    clean_environment, crud_module
+    clean_environment,
 ):
     with pytest.raises(RuntimeError) as missing:
-        resolve_bootstrap_admin_password_from_crud(crud_module=crud_module)
+        resolve_bootstrap_admin_password_from_crud()
     assert "OKR_BOOTSTRAP_ADMIN_PASSWORD" in str(missing.value)
     assert "OKR_ENV=development" in str(missing.value)
 
     clean_environment.setenv(_BOOTSTRAP_ADMIN_PASSWORD_ENV, "CHANGE_ME")
     with pytest.raises(RuntimeError) as placeholder:
-        resolve_bootstrap_admin_password_from_crud(crud_module=crud_module)
+        resolve_bootstrap_admin_password_from_crud()
     assert "OKR_BOOTSTRAP_ADMIN_PASSWORD" in str(placeholder.value)
     assert "OKR_ENV=development" in str(placeholder.value)
 

@@ -1,7 +1,8 @@
 """Authentication entry points, including the detailed failure path.
 
-Split out of `src.crud_auth_helpers`, which remains the public entry point and
-re-exports every name below so existing callers and monkeypatch targets keep working.
+This slice depends on the password, throttle, database, audit and contract
+modules directly. `src.crud_auth_helpers` re-exports every name below so existing
+callers keep working.
 """
 
 from __future__ import annotations
@@ -10,46 +11,73 @@ from functools import lru_cache
 from typing import Any, Dict, Optional
 
 from sqlalchemy import text
+from sqlalchemy.exc import OperationalError
+from sqlmodel import select
+
+from src.audit import audit_log
+from src.crud_auth_password import (
+    auth_throttle_fail_open_allowed_from_crud,
+    hash_password_from_crud,
+    verify_password_from_crud,
+)
+from src.crud_auth_throttle import (
+    clear_auth_throttle_state_from_crud,
+    get_auth_throttle_states_from_crud,
+    is_auth_throttle_operational_error_from_crud,
+    is_auth_throttle_schema_operational_error_from_crud,
+    new_auth_throttle_state_from_crud,
+    normalize_client_ip_from_crud,
+    normalize_throttle_username_from_crud,
+    prepare_throttle_state_for_check_from_crud,
+    record_failed_auth_attempt_from_crud,
+)
+from src.database import get_session_context
+from src.domain.crud_contracts import (
+    AUTH_IP_MAX_ATTEMPTS,
+    AUTH_IP_WINDOW_SECONDS,
+    AUTH_LOCKOUT_SECONDS,
+    AUTH_USER_MAX_ATTEMPTS,
+    AUTH_USER_WINDOW_SECONDS,
+)
+from src.models import User
+from src.utils.time_utils import utc_now_naive
 
 
 @lru_cache(maxsize=1)
-def _dummy_hash(crud_module) -> str:
-    return crud_module.hash_password("unused-timing-equaliser-A1!")
+def _dummy_hash() -> str:
+    # Not a credential: a throwaway value hashed once so unknown usernames still pay
+    # a real bcrypt verification for timing parity.
+    return hash_password_from_crud(password="unused-timing-equaliser-A1!")  # noqa: S106
 
 
 def authenticate_user_from_crud(
     *,
-    crud_module,
     username: str,
     password: str,
     client_ip: Optional[str] = None,
 ):
-    return crud_module.authenticate_user_detailed(
-        username,
-        password,
+    return authenticate_user_detailed_from_crud(
+        username=username,
+        password=password,
         client_ip=client_ip,
     )["user"]
 
 
 def authenticate_user_without_throttle_from_crud(
     *,
-    crud_module,
     session,
     username: str,
     password: str,
     normalized_username: str,
     normalized_ip: Optional[str],
 ) -> Dict[str, Any]:
-    user = session.exec(
-        crud_module.select(crud_module.User).where(
-            crud_module.User.username == username
-        )
-    ).first()
-    password_ok = crud_module.verify_password(
-        password, user.password_hash if user else _dummy_hash(crud_module)
+    user = session.exec(select(User).where(User.username == username)).first()
+    password_ok = verify_password_from_crud(
+        password=password,
+        password_hash=user.password_hash if user else _dummy_hash(),
     )
     if user and user.is_active and password_ok:
-        crud_module.audit_log(
+        audit_log(
             "login",
             "user",
             actor=username,
@@ -67,7 +95,7 @@ def authenticate_user_without_throttle_from_crud(
             "lock_scope": None,
         }
 
-    crud_module.audit_log(
+    audit_log(
         "login",
         "user",
         actor=normalized_username or username,
@@ -89,16 +117,15 @@ def authenticate_user_without_throttle_from_crud(
 
 def authenticate_user_detailed_from_crud(
     *,
-    crud_module,
     username: str,
     password: str,
     client_ip: Optional[str] = None,
 ) -> Dict[str, Any]:
-    now = crud_module.utc_now_naive()
-    normalized_username = crud_module._normalize_throttle_username(username)
-    normalized_ip = crud_module._normalize_client_ip(client_ip)
+    now = utc_now_naive()
+    normalized_username = normalize_throttle_username_from_crud(username=username)
+    normalized_ip = normalize_client_ip_from_crud(client_ip=client_ip)
 
-    with crud_module.get_session_context() as session:
+    with get_session_context() as session:
         try:
             if session.get_bind().dialect.name == "postgresql":
                 for key in (
@@ -112,26 +139,26 @@ def authenticate_user_detailed_from_crud(
                             ),
                             {"k": key},
                         )
-            user_state, ip_state = crud_module._get_auth_throttle_states(
-                session,
-                normalized_username,
-                normalized_ip,
+            user_state, ip_state = get_auth_throttle_states_from_crud(
+                session=session,
+                normalized_username=normalized_username,
+                normalized_ip=normalized_ip,
             )
 
             user_lock_remaining = (
-                crud_module._prepare_throttle_state_for_check(
-                    user_state,
-                    now,
-                    crud_module.AUTH_USER_WINDOW_SECONDS,
+                prepare_throttle_state_for_check_from_crud(
+                    state=user_state,
+                    now=now,
+                    window_seconds=AUTH_USER_WINDOW_SECONDS,
                 )
                 if user_state
                 else 0
             )
             ip_lock_remaining = (
-                crud_module._prepare_throttle_state_for_check(
-                    ip_state,
-                    now,
-                    crud_module.AUTH_IP_WINDOW_SECONDS,
+                prepare_throttle_state_for_check_from_crud(
+                    state=ip_state,
+                    now=now,
+                    window_seconds=AUTH_IP_WINDOW_SECONDS,
                 )
                 if ip_state
                 else 0
@@ -150,7 +177,7 @@ def authenticate_user_detailed_from_crud(
                         "AUTH_LOCKED_USER" if lock_scope == "user" else "AUTH_LOCKED_IP"
                     )
                 )
-                crud_module.audit_log(
+                audit_log(
                     "login",
                     "user",
                     actor=normalized_username or username,
@@ -171,25 +198,24 @@ def authenticate_user_detailed_from_crud(
                     "lock_scope": lock_scope,
                 }
 
-            user = session.exec(
-                crud_module.select(crud_module.User).where(
-                    crud_module.User.username == username
-                )
-            ).first()
-            password_ok = crud_module.verify_password(
-                password, user.password_hash if user else _dummy_hash(crud_module)
+            user = session.exec(select(User).where(User.username == username)).first()
+            password_ok = verify_password_from_crud(
+                password=password,
+                password_hash=user.password_hash if user else _dummy_hash(),
             )
             if user and user.is_active and password_ok:
-                user_state_changed = crud_module._clear_auth_throttle_state(
-                    user_state, now
+                user_state_changed = clear_auth_throttle_state_from_crud(
+                    state=user_state, now=now
                 )
-                ip_state_changed = crud_module._clear_auth_throttle_state(ip_state, now)
+                ip_state_changed = clear_auth_throttle_state_from_crud(
+                    state=ip_state, now=now
+                )
                 if user_state and user_state_changed:
                     session.add(user_state)
                 if ip_state and ip_state_changed:
                     session.add(ip_state)
 
-                crud_module.audit_log(
+                audit_log(
                     "login",
                     "user",
                     actor=username,
@@ -204,36 +230,36 @@ def authenticate_user_detailed_from_crud(
                 }
 
             if normalized_username and user_state is None:
-                user_state = crud_module._new_auth_throttle_state(
-                    "user",
-                    normalized_username,
-                    now,
+                user_state = new_auth_throttle_state_from_crud(
+                    scope="user",
+                    identifier=normalized_username,
+                    now=now,
                 )
             if normalized_ip and ip_state is None:
-                ip_state = crud_module._new_auth_throttle_state(
-                    "ip",
-                    normalized_ip,
-                    now,
+                ip_state = new_auth_throttle_state_from_crud(
+                    scope="ip",
+                    identifier=normalized_ip,
+                    now=now,
                 )
 
             user_lock_remaining = (
-                crud_module._record_failed_auth_attempt(
-                    user_state,
-                    now,
-                    crud_module.AUTH_USER_WINDOW_SECONDS,
-                    crud_module.AUTH_USER_MAX_ATTEMPTS,
-                    crud_module.AUTH_LOCKOUT_SECONDS,
+                record_failed_auth_attempt_from_crud(
+                    state=user_state,
+                    now=now,
+                    window_seconds=AUTH_USER_WINDOW_SECONDS,
+                    max_attempts=AUTH_USER_MAX_ATTEMPTS,
+                    lockout_seconds=AUTH_LOCKOUT_SECONDS,
                 )
                 if user_state
                 else 0
             )
             ip_lock_remaining = (
-                crud_module._record_failed_auth_attempt(
-                    ip_state,
-                    now,
-                    crud_module.AUTH_IP_WINDOW_SECONDS,
-                    crud_module.AUTH_IP_MAX_ATTEMPTS,
-                    crud_module.AUTH_LOCKOUT_SECONDS,
+                record_failed_auth_attempt_from_crud(
+                    state=ip_state,
+                    now=now,
+                    window_seconds=AUTH_IP_WINDOW_SECONDS,
+                    max_attempts=AUTH_IP_MAX_ATTEMPTS,
+                    lockout_seconds=AUTH_LOCKOUT_SECONDS,
                 )
                 if ip_state
                 else 0
@@ -258,7 +284,7 @@ def authenticate_user_detailed_from_crud(
                         "AUTH_LOCKED_USER" if lock_scope == "user" else "AUTH_LOCKED_IP"
                     )
                 )
-                crud_module.audit_log(
+                audit_log(
                     "login",
                     "user",
                     actor=normalized_username or username,
@@ -279,7 +305,7 @@ def authenticate_user_detailed_from_crud(
                     "lock_scope": lock_scope,
                 }
 
-            crud_module.audit_log(
+            audit_log(
                 "login",
                 "user",
                 actor=normalized_username or username,
@@ -296,22 +322,22 @@ def authenticate_user_detailed_from_crud(
                 "retry_after_seconds": 0,
                 "lock_scope": None,
             }
-        except crud_module.OperationalError as exc:
+        except OperationalError as exc:
             session.rollback()
             fallback_reason = (
                 "auth_throttle_schema_error"
-                if crud_module._is_auth_throttle_schema_operational_error(exc)
+                if is_auth_throttle_schema_operational_error_from_crud(exc=exc)
                 else (
                     "auth_throttle_operational_error"
-                    if crud_module._is_auth_throttle_operational_error(exc)
+                    if is_auth_throttle_operational_error_from_crud(exc=exc)
                     else "auth_operational_error"
                 )
             )
             if (
-                crud_module._is_auth_throttle_operational_error(exc)
-                and not crud_module._auth_throttle_fail_open_allowed()
+                is_auth_throttle_operational_error_from_crud(exc=exc)
+                and not auth_throttle_fail_open_allowed_from_crud()
             ):
-                crud_module.audit_log(
+                audit_log(
                     "login",
                     "user",
                     actor=normalized_username or username,
@@ -329,7 +355,7 @@ def authenticate_user_detailed_from_crud(
                     "retry_after_seconds": 0,
                     "lock_scope": None,
                 }
-            crud_module.audit_log(
+            audit_log(
                 "login",
                 "user",
                 actor=normalized_username or username,
@@ -340,12 +366,12 @@ def authenticate_user_detailed_from_crud(
                 },
             )
             try:
-                return crud_module._authenticate_user_without_throttle(
+                return authenticate_user_without_throttle_from_crud(
                     session=session,
                     username=username,
                     password=password,
                     normalized_username=normalized_username,
                     normalized_ip=normalized_ip,
                 )
-            except crud_module.OperationalError:
+            except OperationalError:
                 raise exc

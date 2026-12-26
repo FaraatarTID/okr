@@ -55,15 +55,11 @@ def _validate_update_fields(
 
 
 def _auth_throttle_fail_open_allowed() -> bool:
-    return crud_auth_helpers.auth_throttle_fail_open_allowed_from_crud(
-        crud_module=_crud_module_context()
-    )
+    return crud_auth_helpers.auth_throttle_fail_open_allowed_from_crud()
 
 
 def _resolve_bootstrap_admin_password() -> str:
-    return crud_auth_helpers.resolve_bootstrap_admin_password_from_crud(
-        crud_module=_crud_module_context()
-    )
+    return crud_auth_helpers.resolve_bootstrap_admin_password_from_crud()
 
 
 def hash_password(password: str) -> str:
@@ -92,7 +88,6 @@ def create_user(
     if role is None:
         role = _crud_module_context().UserRole.MEMBER
     return crud_auth_helpers.create_user_from_crud(
-        crud_module=_crud_module_context(),
         username=username,
         password=password,
         role=role,
@@ -105,7 +100,4 @@ def create_user(
 
 
 def get_user_by_username(username: str) -> object:
-    return read_service.get_user_by_username_from_crud(
-        crud_module=_crud_module_context(),
-        username=username,
-    )
+    return read_service.get_user_by_username_from_crud(username=username)

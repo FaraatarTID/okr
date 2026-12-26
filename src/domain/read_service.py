@@ -50,10 +50,9 @@ def get_check_ins_from_crud(*, crud_module, kr_id: int):
 
 
 def get_user_goals_simple_from_crud(
-    *, crud_module, user_id: str, cycle_id: Optional[int] = None
+    *, user_id: str, cycle_id: Optional[int] = None
 ) -> List[Any]:
     return crud_auth_helpers.get_user_goals_simple_from_crud(
-        crud_module=crud_module,
         user_id=user_id,
         cycle_id=cycle_id,
     )
@@ -97,34 +96,30 @@ def get_active_experiments_for_kr_from_crud(
     )
 
 
-def get_user_by_username_from_crud(*, crud_module, username: str) -> Optional[User]:
+def get_user_by_username_from_crud(*, username: str) -> Optional[User]:
     return crud_auth_helpers.get_user_by_username_from_crud(
-        crud_module=crud_module,
         username=username,
     )
 
 
-def get_user_by_id_from_crud(*, crud_module, user_id: int) -> Optional[User]:
+def get_user_by_id_from_crud(*, user_id: int) -> Optional[User]:
     return crud_auth_helpers.get_user_by_id_from_crud(
-        crud_module=crud_module,
         user_id=user_id,
     )
 
 
-def get_all_users_from_crud(*, crud_module) -> List[User]:
-    return crud_auth_helpers.get_all_users_from_crud(crud_module=crud_module)
+def get_all_users_from_crud() -> List[User]:
+    return crud_auth_helpers.get_all_users_from_crud()
 
 
-def get_team_members_from_crud(*, crud_module, manager_id: int) -> List[User]:
+def get_team_members_from_crud(*, manager_id: int) -> List[User]:
     return crud_auth_helpers.get_team_members_from_crud(
-        crud_module=crud_module,
         manager_id=manager_id,
     )
 
 
-def get_user_goals_from_crud(*, crud_module, username: str, cycle_id: int):
+def get_user_goals_from_crud(*, username: str, cycle_id: int):
     return crud_auth_helpers.get_user_goals_from_crud(
-        crud_module=crud_module,
         username=username,
         cycle_id=cycle_id,
     )
@@ -298,19 +293,15 @@ def get_team_retrospectives_from_crud(
     )
 
 
-def get_all_teams_from_crud(*, crud_module) -> List[Team]:
-    return crud_team_helpers.get_all_teams_from_crud(
-        crud_module=crud_module,
-    )
+def get_all_teams_from_crud() -> List[Team]:
+    return crud_team_helpers.get_all_teams_from_crud()
 
 
 def get_team_by_id_from_crud(
     *,
-    crud_module,
     team_id: int,
 ) -> Optional[Team]:
     return crud_team_helpers.get_team_by_id_from_crud(
-        crud_module=crud_module,
         team_id=team_id,
     )
 

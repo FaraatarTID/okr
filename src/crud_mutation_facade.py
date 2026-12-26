@@ -60,7 +60,6 @@ def update_user(
     actor_username: Optional[str] = None,
 ) -> Optional[User]:
     return crud_auth_helpers.update_user_from_crud(
-        crud_module=_crud_module(),
         user_id=user_id,
         display_name=display_name,
         role=role,
@@ -78,7 +77,6 @@ def reset_user_password(
     actor_username: Optional[str] = None,
 ) -> bool:
     return crud_auth_helpers.reset_user_password_from_crud(
-        crud_module=_crud_module(),
         user_id=user_id,
         new_password=new_password,
         require_change=require_change,
@@ -88,14 +86,12 @@ def reset_user_password(
 
 def _ensure_admin_exists_once() -> bool:
     """Create the bootstrap admin once per process startup path."""
-    return crud_auth_helpers.ensure_admin_exists_once_from_crud(
-        crud_module=_crud_module(),
-    )
+    return crud_auth_helpers.ensure_admin_exists_once_from_crud()
 
 
 def ensure_admin_exists() -> bool:
     """Create a default admin user if no users exist."""
-    return crud_auth_helpers.ensure_admin_exists_from_crud(crud_module=_crud_module())
+    return crud_auth_helpers.ensure_admin_exists_from_crud()
 
 
 def create_check_in(
@@ -538,7 +534,6 @@ def delete_key_result(kr_id: int, actor_username: Optional[str] = None) -> bool:
 
 def calculate_progress(session, node_type: str, node_id: int) -> int:
     return crud_progress_helpers.calculate_progress_from_crud(
-        crud_module=_crud_module(),
         session=session,
         node_type=node_type,
         node_id=node_id,
@@ -547,14 +542,12 @@ def calculate_progress(session, node_type: str, node_id: int) -> int:
 
 def update_progress_chain(task_id: int):
     return crud_progress_helpers.update_progress_chain_from_crud(
-        crud_module=_crud_module(),
         task_id=task_id,
     )
 
 
 def recalculate_rollup_for_key_results(key_result_ids: List[int]) -> None:
     return crud_progress_helpers.recalculate_rollup_for_key_results_from_crud(
-        crud_module=_crud_module(),
         key_result_ids=key_result_ids,
     )
 
@@ -622,7 +615,6 @@ def create_team(
     actor_username: Optional[str] = None,
 ) -> Team:
     return crud_team_helpers.create_team_from_crud(
-        crud_module=_crud_module(),
         name=name,
         description=description,
         actor_username=actor_username,
@@ -635,7 +627,6 @@ def update_team(
     **updates,
 ) -> Optional[Team]:
     return crud_team_helpers.update_team_from_crud(
-        crud_module=_crud_module(),
         team_id=team_id,
         actor_username=actor_username,
         updates=updates,
@@ -644,7 +635,6 @@ def update_team(
 
 def delete_team(team_id: int, actor_username: Optional[str] = None) -> bool:
     return crud_team_helpers.delete_team_from_crud(
-        crud_module=_crud_module(),
         team_id=team_id,
         actor_username=actor_username,
     )

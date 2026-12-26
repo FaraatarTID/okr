@@ -49,16 +49,16 @@ def test_the_lifespan_repairs_a_placeholder_admin(isolated_db, monkeypatch):
         )
         session.commit()
 
-    from src import crud
+    from src import crud_auth_users
 
     captured: list[dict] = []
-    original_audit_log = crud.audit_log
+    original_audit_log = crud_auth_users.audit_log
 
     def _capture(*args, **kwargs):
         captured.append({"args": args, "kwargs": kwargs})
         return original_audit_log(*args, **kwargs)
 
-    monkeypatch.setattr(crud, "audit_log", _capture)
+    monkeypatch.setattr(crud_auth_users, "audit_log", _capture)
 
     import backend_app.main as backend_main
 
@@ -112,16 +112,16 @@ def test_the_repair_audit_event_names_the_user_and_carries_no_secret(
         )
         session.commit()
 
-    from src import crud
+    from src import crud_auth_users
 
     captured: list[dict] = []
-    original_audit_log = crud.audit_log
+    original_audit_log = crud_auth_users.audit_log
 
     def _capture(*args, **kwargs):
         captured.append({"args": args, "kwargs": kwargs})
         return original_audit_log(*args, **kwargs)
 
-    monkeypatch.setattr(crud, "audit_log", _capture)
+    monkeypatch.setattr(crud_auth_users, "audit_log", _capture)
 
     import backend_app.main as backend_main
 
