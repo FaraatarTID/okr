@@ -3,6 +3,7 @@ Documentation HQ: [README](../../README.md)
 # Enterprise SaaS Roadmap
 
 Status: ACTIVE
+Gate: execution gated by [ADR-002](../ADR-002-pilot-validation-gates-engineering.md) pending completed pilot evidence; this roadmap records intent, not authorized work
 Decision: single-tenant enterprise SaaS first
 Source design: [Single-Tenant Enterprise SaaS Design](../superpowers/specs/2026-09-01-single-tenant-saas-design.md)
 Historical prerequisite: [Pre-SaaS Architecture Simplification Backlog](PRE_SAAS_ARCHITECTURE_BACKLOG.md)
@@ -48,6 +49,8 @@ Calendar time never promotes a phase. Missing evidence is work, not permission t
 ## Current implementation status (2026-09-23)
 
 The repository contains parts of the dedicated-environment foundation, including the environment contract, lifecycle metadata, and isolated provisioning guardrails. Local evidence for those parts does not close the remaining implementation or production gates. The [Remaining Engineering Plan](../REMAINING_ENGINEERING_PLAN.md) is authoritative for their current status, order, and acceptance tests.
+
+Execution is also gated by [ADR-002](../ADR-002-pilot-validation-gates-engineering.md) pending a completed pilot evidence record. The five open external decisions are tracked in [EXTERNAL_DECISIONS.md](../EXTERNAL_DECISIONS.md). No deliverable below is authorized work merely because it appears in this roadmap.
 
 - Repository work remains in release and recovery integrity (A), documentation and governance (B), frontend quality and performance (C), and enterprise identity and session security (D). The Phase 2 identity flow, including OIDC login, is not yet implemented. Read-path parity and the current P0 items also remain in the register.
 - Provider-backed backup and restore, measured RPO/RTO, a live paired rollback rehearsal, a named platform/operations owner, and explicit real-data approval require evidence or decisions outside this repository (E).

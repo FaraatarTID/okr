@@ -189,6 +189,8 @@ Scale recommendation package (what managers should hand upward after pilot):
 3. Top blockers that require leadership or cross-team decisions.
 4. Clear recommendation: keep scope, expand to next teams, or extend pilot.
 
+Record this package in the [pilot evidence record template](templates/OKR_PILOT_EVIDENCE_RECORD_TEMPLATE.md), including the priority-decisions table. An incomplete record does not approve scaling or reopen engineering.
+
 ## 10. Dummy Manager UAT Script (Step-by-Step)
 
 1. Admin setup: create one dummy manager and 3-5 direct reports (`manager_id` linked).

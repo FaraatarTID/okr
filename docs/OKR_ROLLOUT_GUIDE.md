@@ -169,6 +169,9 @@ Use these templates to operationalize rollout decisions:
 - `docs/templates/OKR_ROLLOUT_CHARTER_TEMPLATE.md`
 - `docs/templates/OKR_ROLLOUT_READINESS_CHECKLIST.md`
 - `docs/templates/OKR_PILOT_RETRO_SURVEY_TEMPLATE.md`
+- `docs/templates/OKR_PILOT_EVIDENCE_RECORD_TEMPLATE.md`
 - `docs/templates/OKR_BAU_RELEASE_LOG_TEMPLATE.md`
+
+Complete one [pilot evidence record](templates/OKR_PILOT_EVIDENCE_RECORD_TEMPLATE.md) per pilot team and cycle and list it in the [pilot records index](pilots/README.md). Its priority-decisions table and signed decision are what gate prioritization and further engineering under [ADR-002](ADR-002-pilot-validation-gates-engineering.md).
 
 
