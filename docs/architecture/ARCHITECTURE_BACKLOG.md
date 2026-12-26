@@ -14,6 +14,11 @@ Documentation HQ: [README](../../README.md)
 > not maintained or scheduled. Only the performance problem carries forward,
 > under the current register's C1-C3 work and execution packet T13.
 
+> **Terminology note:** the product entity called `Task` in this historical
+> snapshot was renamed **Initiative**. References to `Task` below are retained
+> only because this is an archived record; current documentation and the UI use
+> Initiative.
+
 - Status: SUPERSEDED historical proposal (recorded as `ACTIVE - P0-00 performance recovery in progress` at the time)
 - Historical scope: tenant model, authorization boundary, data isolation, and migration safety
 - Historical planning horizon: 8-17 weeks at 12-16 focused hours per week

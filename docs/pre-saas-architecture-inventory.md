@@ -2,7 +2,13 @@
 
 Documentation HQ: [README](../README.md)
 
-Status: `IN-PROGRESS` for P0-00.
+Status: `HISTORICAL` snapshot (P0-00 was marked VERIFIED in the architecture
+status ledger; this first-pass inventory is not current architecture guidance).
+
+> For the current topology, ownership, and routing, use
+> [architecture/ARCHITECTURE.md](architecture/ARCHITECTURE.md) and
+> [architecture/CODEBASE_MAP.md](architecture/CODEBASE_MAP.md). The entries
+> below describe the observed pre-SaaS baseline at the time of the inventory.
 
 This is an evidence-based first-pass inventory for [PRE_SAAS_ARCHITECTURE_BACKLOG.md](architecture/PRE_SAAS_ARCHITECTURE_BACKLOG.md), based on [ARCHITECTURE_DELIVERY_SYSTEM.md](ARCHITECTURE_DELIVERY_SYSTEM.md). It records observed runtime surfaces and proposed classifications; it does not yet establish the final package or deployment boundaries.
 

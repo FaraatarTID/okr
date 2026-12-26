@@ -12,18 +12,17 @@ Boundary ownership:
   authorization rules.
 - Backend/domain changes belong in `backend_app/` or shared `src/` modules.
 
-Current phase:
-- Read-first migration probe through `spa-bff`.
-- Login and Atlas snapshot checks via Next.js API route proxy (`/api/backend/*` -> `spa-bff`).
+Current capabilities:
+- Login and Atlas snapshot checks through the Next.js route proxy (`/api/backend/*` -> `spa-bff`).
 - Focus Map hierarchy and Inspector detail rendering from snapshot contracts.
-- Deep-link query support for migration keys: `cycle`, `mode`, `sel`, `ft`, `lens`.
-- Timer start/stop mutation probes for focused task validation.
-- Inspector mutation probe for Goal/Objective/KR/Task updates via BFF (`PATCH /v1/nodes/{type}/{id}`).
-- Node CRUD mutation probes for Goal/Objective/KR/Task create + delete paths via BFF.
+- Deep-link query support for `cycle`, `mode`, `sel`, `ft`, and `lens`.
+- Initiative timer start/stop and `effort_ratio` editing in Inspector.
+- Inspector editing of supported Goal/Objective/KR/Initiative fields via BFF (`PATCH /v1/nodes/{type}/{id}`); the current SPA has no lifecycle-state editor, so newly created Objectives and KRs remain `DRAFT`.
+- Node CRUD for Goal/Objective/KR/Initiative create and delete paths via BFF.
 - Guided Check-In flow (Review -> Check-Ins -> Plan) with experiment linkage/creation.
 - Timeline mode with cycle-scoped Gantt visualization.
-- **Unified AI Analysis**: single button auto-analyzes all KRs in scope.
-- **Task progress auto-compute**: progress computed from `total_time_spent / estimated_minutes * 100`.
+- AI Analysis for KRs (batch and per-KR); results are advisory and do not update KR progress.
+- **Initiative effort ratio**: `effort_ratio` is an execution signal based on time and estimate; it never feeds KR, Objective, or Goal outcome scores.
 - **Modal Inspector/Manage Nodes**: clicking entities in Focus Map opens Inspector or Manage Nodes as popup modals.
 
 ## API client layout

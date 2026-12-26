@@ -1,6 +1,8 @@
 Documentation HQ: [README](../README.md)
 
-Lifecycle: Operational | Owner: Platform/Operations | Last reviewed: 2026-08-31
+Documentation HQ: [README](../README.md)
+
+Lifecycle: Operational | Owner: Platform/Operations | Last reviewed: 2026-12-26
 
 Configuration reference
 
@@ -92,12 +94,11 @@ Database
     - Only relevant when strict mode is enabled.
     - `1` permits `postgres*` usernames in DSN (not recommended for production).
 - Production requirements (deployment policy, mandatory):
-  - Each customer must receive a dedicated application environment and database. Shared-database multi-tenancy and RLS-based tenant isolation are not supported.
-  - Enforce strict runtime DB validation with `OKR_ALLOW_NON_SUPABASE_DB=0`.
-  - Use Supabase transaction pooler (`*.pooler.supabase.com:6543`) with `sslmode=require`.
-  - Use a dedicated least-privilege runtime DB user (example: `okr_app`, typically `okr_app.<project_ref>` in Supabase pooler DSN).
-  - Do not use `postgres` as runtime app user.
-  - Treat this as a release gate even if startup guards are temporarily relaxed.
+  - Each environment is dedicated to one customer and receives its own application deployment and database. Shared-database multi-tenancy and RLS-based tenant isolation are rejected by ADR-001.
+  - The provider is selected externally; this repository does not make Supabase the only permitted PostgreSQL provider. Provider and owner decisions remain open in `docs/EXTERNAL_DECISIONS.md`.
+  - **If Supabase is selected:** enforce strict runtime DB validation with `OKR_ALLOW_NON_SUPABASE_DB=0`, use the Supabase transaction pooler (`*.pooler.supabase.com:6543`) with `sslmode=require`, and use a dedicated least-privilege runtime DB user (for example `okr_app`; do not use `postgres` as the runtime user).
+  - **If another dedicated PostgreSQL provider is selected, including Compose's bundled PostgreSQL:** set `OKR_ALLOW_NON_SUPABASE_DB=1` explicitly. The provider-name check cannot validate that provider, so database isolation, private networking, credentials, least-privilege roles, backup, and restore must be enforced operationally. The flag does not permit a shared database across customers.
+  - Treat the selected provider's isolation and least-privilege checks as a release gate even if startup guards are temporarily relaxed.
 - Pooling controls:
   - These flags are resolved via standard runtime config precedence (env first, then TOML config).
   - `OKR_DB_USE_NULL_POOL` (default: `1`, recommended for Supabase PgBouncer transaction mode)
@@ -107,31 +108,36 @@ Database
     - `OKR_DB_POOL_TIMEOUT` (default: `30`)
     - `OKR_DB_POOL_RECYCLE` (default: `1800`)
 
-SPA server
+SPA web and BFF
 
-- Environment variables:
-  - BFF_PORT (default 3001)
-  - BFF_RATE_LIMIT_WINDOW_SECONDS (default 60), BFF_RATE_LIMIT_LOGIN_MAX (default 60, applies to `POST /session/login` and `POST /api/backend/v1/auth/login`), BFF_RATE_LIMIT_SESSION_MAX (default 600, applies to `/session/me` and `/session/logout`), BFF_RATE_LIMIT_MAX_KEYS (default 10000): a per-process flood backstop keyed by client address, answering 429 `RATE_LIMITED` with `Retry-After`. State is not shared across replicas, so with N replicas the effective ceiling is N times the configured value, and it resets on restart. The backend holds the authoritative limits (`OKR_BACKEND_RATE_LIMIT_*` and the login lockout). A zero or negative value fails startup.
-  - SPA Web runs on port 3000
+- Runtime variables:
+  - `BFF_PORT` (default 3001) and `BFF_HOST`; `spa-web` listens on port 3000 in the provided stack.
+  - `BFF_SESSION_SECRET`: required for any non-development BFF runtime, at least 32 characters, and not a placeholder or weak default. Local development may leave it unset, in which case the BFF generates a per-process random secret.
+  - `BFF_COOKIE_SECURE`: `true` in production and behind TLS; production BFF startup rejects `false`.
+  - `OKR_BACKEND_API_URL`: private backend URL used by the BFF (for example `http://backend-api:8100`). Production rejects loopback URLs for this service-to-service hop.
+  - `OKR_BACKEND_SERVICE_TOKEN` and `OKR_BACKEND_SIGNING_SECRET`: distinct strong values shared with `backend-api`. Production BFF startup requires at least 24 and 32 characters respectively and rejects placeholders.
+  - `OKR_BACKEND_SIGNING_KEY_ID` (optional): key ID sent as `x-okr-key-id`; if the backend advertises a key ID, callers must send the matching value or `previous`. See the rotation procedure in `DEPLOYMENT.md`.
+  - `BFF_PUBLIC_ORIGIN` (web process): origin the web server uses for BFF session and API requests; in Compose this defaults to `http://spa-bff:3001`.
+  - `BFF_RATE_LIMIT_WINDOW_SECONDS` (default 60), `BFF_RATE_LIMIT_LOGIN_MAX` (default 60, applies to `POST /session/login` and `POST /api/backend/v1/auth/login`), `BFF_RATE_LIMIT_SESSION_MAX` (default 600, applies to `/session/me` and `/session/logout`), `BFF_RATE_LIMIT_MAX_KEYS` (default 10000): a per-process flood backstop keyed by client address, answering 429 `RATE_LIMITED` with `Retry-After`. State is not shared across replicas, so with N replicas the effective ceiling is N times the configured value, and it resets on restart. The backend holds the authoritative limits (`OKR_BACKEND_RATE_LIMIT_*` and the login lockout). A zero or negative value fails startup.
   - CI includes quality gates in `.github/workflows/ci.yml`.
 
 PDF generation
 
-- Config keys:
-  - PDF_METHOD: `pdfshift` or `chromium`
-  - pdfshift_api_key: required only when `PDF_METHOD=pdfshift`
-  - chromium_executable_path: optional executable path when `PDF_METHOD=chromium`
-- Environment fallback:
-  - PDF_METHOD
-  - OKR_PDF_METHOD
-  - PDFSHIFT_API_KEY
-  - OKR_CHROMIUM_EXECUTABLE_PATH
-  - CHROMIUM_EXECUTABLE_PATH
+- Config-file keys (case-insensitive application config lookup):
+  - `pdf_method`: `pdfshift` or `chromium`
+  - `pdfshift_api_key`: required when `PDF_METHOD=pdfshift`
+  - `chromium_executable_path`: optional executable path when `PDF_METHOD=chromium`
+- Environment variables (take precedence over config-file values):
+  - `PDF_METHOD` (alias `OKR_PDF_METHOD`)
+  - `PDFSHIFT_API_KEY`
+  - `OKR_CHROMIUM_EXECUTABLE_PATH` (alias `CHROMIUM_EXECUTABLE_PATH`)
 - Behavior:
-  - Supported runtime modes: `pdfshift`, `chromium`
-  - `pdfshift` requires API key; `chromium` requires Playwright + Chromium runtime.
-  - The default backend image does **not** contain Playwright (it is the `browser` dependency group, and the image installs `--no-dev`), and it never contained a Chromium binary, so `chromium` cannot render from it. Build with `--build-arg INSTALL_BROWSER_GROUP=true` to add the package, and provide a browser binary through `OKR_CHROMIUM_EXECUTABLE_PATH`. Backend startup preflight reads the real method, key and Playwright availability and logs a warning (`Runtime preflight (PDF renderer): ...`) when the renderer cannot work; it does not stop boot, because the backend serves everything else without one. It checks the Playwright package, not that a browser binary exists or launches.
-  - If configured PDF renderer is unavailable/misconfigured, UI falls back to HTML export.
+  - Supported modes: `pdfshift`, `chromium`.
+  - `pdfshift` requires an API key; `chromium` requires Playwright and a Chromium runtime.
+  - The default backend image does **not** contain Playwright (it is the `browser` dependency group, and the image installs `--no-dev`), and it never contained a Chromium binary, so `chromium` cannot render from it. Build with `--build-arg INSTALL_BROWSER_GROUP=true` to add the package, and provide a browser binary through `OKR_CHROMIUM_EXECUTABLE_PATH`.
+  - Backend startup preflight reads the real method, key, and Playwright availability and logs a warning (`Runtime preflight (PDF renderer): ...`) when the renderer cannot work. PDF renderer findings do not stop backend boot, because HTML export remains possible; the config gate (`scripts/check_deploy_config.py --mode runtime`) still requires a valid PDF path by default.
+  - Backend startup preflight checks the Playwright package, not that a browser binary exists or launches.
+  - If the configured PDF renderer is unavailable or misconfigured, the UI falls back to HTML export.
 
 AI integration
 
@@ -184,8 +190,8 @@ Runtime preflight policy
   - Production requires `OKR_BOOTSTRAP_ADMIN_PASSWORD` and it must be strong (minimum 12 chars including upper/lowercase, number, symbol).
   - Production backend mode requires `OKR_BACKEND_SECURITY_STATE_BACKEND=database` for distributed nonce/rate-limit state.
   - When `spa-bff` proxies requests, the backend rate limiter keys per-user limiting on the application-private `x-okr-client-ip` header (requires a valid service token). `x-forwarded-for` and `x-real-ip` are not read. If the private header is absent the limiter falls back to the peer address, which degrades to an aggregate limit over the proxy rather than dropping the limit. See [client-ip-trust-adr.md](client-ip-trust-adr.md).
-  - In strict mode, critical preflight errors stop app startup.
-  - Provider configuration issues are surfaced as warnings/errors depending on severity.
+  - In strict mode, critical preflight errors stop app startup. PDF renderer findings are the exception: startup logs a warning and HTML export remains available.
+  - Provider configuration issues are surfaced as warnings or errors depending on severity.
 
 Backend API (recommended for scale)
 
@@ -199,12 +205,10 @@ Backend API (recommended for scale)
   - `OKR_BACKEND_SIGNING_SECRET`: Shared HMAC signing secret for signed internal requests. In production it must differ from `OKR_BACKEND_SERVICE_TOKEN`: the token is sent as a header on every request and the signing secret never is, so one value for both lets anyone who observes the header forge signatures. Backend startup, BFF startup, the runtime preflight, and `scripts/check_deploy_config.py --mode runtime` all reject equal values (for example, generate each with `openssl rand -hex 32`). Development runtimes are not restricted. The signed payload is `METHOD`, `PATH`, `query:<hex>`, `context:<hex>`, `TIMESTAMP`, `NONCE`, `BODY_DIGEST`, then `session_id:<hex|->` and `session_actor:<hex|->` when a session is asserted. The query slot covers filters and scope parameters, so rewriting one on the hop invalidates the signature; the query is canonicalised by sorting its still-encoded pairs, which makes parameter order irrelevant without making either side re-encode it. The context slot covers the forwarded headers the backend enforces on but does not otherwise bind: `x-okr-client-ip` (the key for per-client rate limiting and the login lockout) and `x-okr-idempotency-key` (retry versus new request). Every name in that slot is emitted whether or not the request carries it, so dropping a signed header invalidates the signature as well as changing one. Both blocks are hex-encoded, so no header value or query can add a slot or a line. Changing the slot list is a payload change: the BFF and the backend must ship together.
   - `OKR_BACKEND_SIGNING_SECRET_PREVIOUS` (optional): previous signing secret, accepted during a rotation overlap window; remove after retirement.
   - `OKR_BACKEND_SIGNING_KEY_ID` (optional): advertised key ID; when set, callers must send `x-okr-key-id` and unknown IDs are rejected. Rotation runbook: `DEPLOYMENT.md`.
-  - `OKR_BACKEND_DEFAULT_ACTOR`: Fallback actor for system-initiated AI requests; default: `system`.
-  - `OKR_ALLOW_LOCAL_MUTATION_FALLBACK` (required secure value: `false`): retained as deployment-policy gate; runtime executes fail-closed.
-  - `OKR_ALLOW_LOCAL_READ_FALLBACK` (required secure value: `false`): retained as deployment-policy gate; runtime executes fail-closed.
-  - `OKR_ALLOW_LOCAL_BACKEND_FALLBACK` (legacy key): keep `false`; runtime local fallback is not used.
-  - `OKR_DATA_ACCESS_MODE`: only `database` (direct PostgreSQL through the approved transaction-mode pooler and the customer's dedicated database) is accepted. Any other value, including the removed `supabase_api`, stops startup with a preflight error.
-  - `OKR_ENABLE_DIRECT_DB_RESTORE` (default: `false`): Direct DB restore is disabled by default and blocked in production.
+  - `OKR_ALLOW_LOCAL_MUTATION_FALLBACK` (required secure value: `false`): retained as a deployment-policy gate checked by the config gate; the runtime executes fail-closed.
+  - `OKR_ALLOW_LOCAL_READ_FALLBACK` (required secure value: `false`): retained as a deployment-policy gate checked by the config gate; the runtime executes fail-closed.
+  - `OKR_DATA_ACCESS_MODE`: only `database` (direct PostgreSQL access to the customer's dedicated database) is accepted. Any other value, including the removed `supabase_api`, stops startup with a preflight error.
+  - `OKR_ENABLE_DIRECT_DB_RESTORE` (default: `false`): direct restore is disabled by default in non-production and blocked always in production runtime.
 - Backend API runtime:
   - `OKR_BACKEND_HOST` (default: `127.0.0.1` in non-production, `0.0.0.0` in production; set explicitly for LAN/container access)
   - `OKR_BACKEND_PORT` (default: `8100`)
@@ -237,33 +241,25 @@ Backend API (recommended for scale)
     - Malformed/non-retryable payload failures are marked terminal (no infinite requeue).
     - Worker loop catches generic iteration errors to avoid queue poison-pill stalls.
 - Notes:
-  - With `OKR_BACKEND_API_URL` set, frontend read/write flows (node CRUD, timer, users/cycles/teams, Learning Loop writes, alignments, work-log deletes, Atlas/leadership reads) and heavy AI/PDF workflows run through backend services.
+  - With `OKR_BACKEND_API_URL` set for the BFF, frontend read/write flows (node CRUD, timer, users/cycles/teams, Learning Loop writes, alignments, work-log deletes, Atlas/leadership reads) and heavy AI/PDF workflows run through backend services. The browser reaches them through `spa-bff`, not directly.
   - `OKR_BACKEND_PROXY_MUTATIONS` and `OKR_BACKEND_PROXY_READS` were removed (the in-process Python HTTP proxy layer no longer exists); if still present in an environment file they are ignored.
   - Job submit endpoint (`POST /v1/jobs`) supports idempotency via `X-OKR-Idempotency-Key`.
   - Quota/backoff rejections return deterministic `429` payloads with `detail.error_code`, `detail.retry_after_seconds`, and `Retry-After` header.
-  - Job submit accepted/rejected events are written to DB-backed `audit_event` (with file fallback) for usage reporting and incident review.
+  - Job submit accepted/rejected events are written to DB-backed `audit_event` and structured logs for usage reporting and incident review. If the database audit sink is unavailable, the event remains in the structured stream and the failure is logged; there is no file fallback.
   - `OKR_BACKEND_SECURITY_STATE_BACKEND=database` stores request-signing nonces and backend API rate-limit counters in shared DB tables (`backend_request_nonce`, `backend_rate_limit_counter`, created by the `backend_security_state_tables` Alembic migration; the backend does not create them at runtime) so controls are consistent across replicas.
   - Database security convention: database credentials, private network boundaries, and ordinary application authorization are the primary production controls. Any existing row-level security (RLS) policies are defense-in-depth for the dedicated database, not a shared-database tenant-isolation mechanism; do not introduce tenant-discriminator/RLS architecture.
   - If proxied backend transport fails, runtime behavior is fail-closed (local read/mutation fallback execution is disabled).
-  - Direct DB restore is opt-in (`OKR_ENABLE_DIRECT_DB_RESTORE=true`) and intended for controlled non-production scenarios only.
+  - Direct DB restore is opt-in in non-production (`OKR_ENABLE_DIRECT_DB_RESTORE=true`) and is always blocked in production runtime. See `docs/OPS_READINESS_AND_RECOVERY_GUIDE.md`.
   - In the provided Docker Compose profile, backend API is bound to `127.0.0.1` by default for reduced exposure.
 
 Recommended deployment profiles
 
-- Docker Compose (local dev):
-  - PDF_METHOD=pdfshift (recommended)
-  - AI_PROVIDER=gemini (or your approved hosted gateway via `openai_compatible`)
-  - pdfshift_api_key must be present
-  - OKR_STRICT_RUNTIME_PREFLIGHT defaults to strict (recommended)
-- Self-hosted server (Docker/VM):
-  - PDF_METHOD=pdfshift or PDF_METHOD=chromium
-  - If `PDF_METHOD=pdfshift`: `pdfshift_api_key` must be present
-  - If `PDF_METHOD=chromium`: install Playwright and Chromium runtime
-  - AI_PROVIDER=openai_compatible for local/self-hosted LLM routing
-  - If openai_compatible: set AI_BASE_URL and AI_MODEL
-  - Deploy `spa-web`, `spa-bff`, `backend-api`, and `backend-worker` services together
-  - OKR_STRICT_RUNTIME_PREFLIGHT defaults to strict (recommended)
-  - Recommended for confidential internal company data.
+- Local/service stack: `spa-web`, `spa-bff`, `backend-api`, `backend-worker`, and PostgreSQL.
+- PDF: default `PDF_METHOD=pdfshift` with `PDFSHIFT_API_KEY`; or `PDF_METHOD=chromium` with Playwright and a Chromium binary. A missing PDF renderer is a startup warning and HTML fallback, but the runtime config gate still requires a valid path.
+- AI: external AI stays blocked unless `ALLOW_EXTERNAL_AI=true` and an approved provider is configured (`AI_PROVIDER=gemini` or `openai_compatible`). `AI_PROVIDER=openai_compatible` also requires `AI_BASE_URL` and `AI_MODEL`.
+- `OKR_STRICT_RUNTIME_PREFLIGHT` defaults to strict (recommended).
+- Compose's bundled PostgreSQL needs `OKR_ALLOW_NON_SUPABASE_DB=1`; a Supabase deployment uses `0` and the transaction-pooler URL.
+- Deploy all four application services together for the supported SPA stack. Keep the database and backend services private.
 
 Release governance (CI)
 
@@ -309,9 +305,10 @@ Evidence attestation
   `scripts/check_saas_phase1_evidence.py`. Both share
   `scripts/attestation_verification.py`, which holds the single definition of the
   canonical payload and of the constant-time comparison.
-  `scripts/verify_rollback_evidence.py` is **not** a consumer any more: A6c removed its
-  attestation check because rollback trust comes from Cosign keyless verification, not
-  from a shared secret (see "Release and rollback evidence producers" below).
+  `scripts/verify_rollback_evidence.py` is **not** a consumer any more: its
+  attestation check was removed because rollback trust comes from Cosign keyless
+  verification, not a shared secret (see "Release and rollback evidence producers"
+  below).
 - The two conventions differ deliberately. `scripts/check_saas_phase1_evidence.py`
   signs the attestation object itself, because it cross-checks the structured
   evidence against the attestation field by field, so signing the attestation binds
@@ -323,8 +320,8 @@ Release and rollback evidence producers
 
 - The release manifest is **deliberately unsigned and needs no secret**. Until
   2026-09-21 the pipeline signed it with `OKR_RELEASE_MANIFEST_ATTESTATION_SECRET` and
-  refused to publish when that secret was absent. A6c removed that, because it bought
-  nothing:
+  refused to publish when that secret was absent. That signature was removed because
+  it bought little:
   - The digest list the signature covered is already bound to Cosign keyless
     signatures. `.github/workflows/rollback-production.yml` verifies every
     `image@digest` against the OIDC identity of `publish-ghcr.yml` on `main`, and
@@ -344,7 +341,8 @@ Release and rollback evidence producers
 - `OKR_SAAS_ATTESTATION_SECRET` is a **different** secret and remains in use. It signs
   provider attestations — the Phase 1 evidence bundle and the recovery evidence
   contract — where the facts being attested belong to an external party rather than to
-  this repository's own build. Only that provider-facing key survives A6c.
+  this repository's own build. Only the provider-facing attestation key remains in
+  use.
 - The production rollback evidence contract is split across two workflows because its
   two halves become true at different times:
   - `.github/workflows/rollback-production.yml` validates the pre-deployment approval
@@ -352,8 +350,8 @@ Release and rollback evidence producers
     operator approval. It rejects any record that already claims an execution, because
     nothing has been deployed yet when it runs.
   - `.github/workflows/rollback-execution-verification.yml` validates the completed
-    execution (`--record`) after the Darkube deployment. Its execution outcome is
-    supplied by the operator, so the contract records what it was given rather than
+    execution (`--record`) after the provider deployment action. Its execution outcome
+    is supplied by the operator, so the contract records what it was given rather than
     proving the deployment independently — and because it is operator-supplied and
     unverifiable by construction, it is validated for shape only rather than being
     signed.
@@ -364,7 +362,7 @@ Admin bootstrap
   - username: `admin`
   - password:
     - production: `OKR_BOOTSTRAP_ADMIN_PASSWORD` (required; minimum 12 chars including upper/lowercase, number, symbol)
-    - non-production: defaults to `admin` for local/dev convenience
+    - non-production: `OKR_BOOTSTRAP_ADMIN_PASSWORD` if set; otherwise `admin` for local/dev convenience
 - The initial admin is forced to change password on first login.
 - `OKR_BOOTSTRAP_ADMIN_PASSWORD` is read from environment variables at runtime.
 

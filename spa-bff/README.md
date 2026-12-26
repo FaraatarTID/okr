@@ -18,12 +18,15 @@ Purpose:
 
 ## Environment Variables
 
+Required in every production/non-development runtime:
+- `OKR_BACKEND_SERVICE_TOKEN`
+- `OKR_BACKEND_SIGNING_SECRET` (must differ from the service token)
+- `BFF_SESSION_SECRET` (at least 32 characters in production)
+
 Required:
 - `OKR_BACKEND_API_URL` (example: `http://backend-api:8100`)
-- `OKR_BACKEND_SERVICE_TOKEN`
 
-Optional:
-- `OKR_BACKEND_SIGNING_SECRET` (recommended and expected in production)
+Other optional settings:
 - `BFF_HOST` (default: `0.0.0.0`)
 - `BFF_PORT` (default: `3001`)
 - `BFF_REQUEST_TIMEOUT_MS` (default: `20000`)
@@ -68,12 +71,14 @@ its `Content-Disposition` filename.
 
 Run from the repository root; `spa-bff` is an npm workspace of the root:
 
+The values below are local-development placeholders only; use distinct,
+generated secrets for any shared or non-development environment:
 ```bash
 npm ci
 OKR_BACKEND_API_URL=http://127.0.0.1:8100 \
-OKR_BACKEND_SERVICE_TOKEN=change-me \
-OKR_BACKEND_SIGNING_SECRET=change-me \
-BFF_SESSION_SECRET=change-me \
+OKR_BACKEND_SERVICE_TOKEN=local-dev-token \
+OKR_BACKEND_SIGNING_SECRET=local-dev-signing-secret \
+BFF_SESSION_SECRET=local-dev-session-secret \
 npm run dev --workspace spa-bff
 ```
 

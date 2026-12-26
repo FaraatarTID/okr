@@ -1,75 +1,81 @@
-# Runtime and Deployment Entrypoint Contract
+# Runtime and Entrypoint Contract (Historical P0-02 Record)
 
 Documentation HQ: [README](../README.md)
 
-Status: `IN-PROGRESS` for P0-02.
+Lifecycle: Historical reference | Owner: Platform Engineering | Last reviewed: 2026-12-26
 
-This contract turns the observed startup paths in [pre-saas-architecture-inventory.md](pre-saas-architecture-inventory.md) into the working runtime baseline for the pre-SaaS architecture. It documents commands and responsibilities; it does not yet replace the existing launchers or prove every profile.
+Status: historical P0-02 contract record. Current runtime guidance lives in
+[architecture/ARCHITECTURE.md](architecture/ARCHITECTURE.md),
+[DEPLOYMENT.md](../DEPLOYMENT.md), and
+[deploy/runtime-matrix.json](../deploy/runtime-matrix.json). The existence of
+this file does not mean P0-02 is verified or that older evidence still applies.
 
-## Supported process contract
+## Process contract
 
-| Process | Container entrypoint | Local entrypoint | Responsibility | Readiness expectation |
-|---|---|---|---|---|
-| Backend API | `python -m backend_app.run_api` | `python -m backend_app.run_api` | Serve the canonical FastAPI application | API health endpoint reports ready dependencies |
-| Backend worker | `python -m backend_app.worker` | `python -m backend_app.worker` | Execute background work independently of HTTP serving | Worker remains alive and reports operational status through its supported mechanism |
-| SPA BFF | `node dist/src/server.js` | `npm run dev` in `spa-bff` | Mediate browser-facing requests and session or route concerns | BFF health endpoint accepts local and deployed probes |
-| SPA web | `next start` after build | `next dev` for development | Serve the browser application | Web process is reachable and points to the configured BFF/API endpoint |
+| Process | Container entrypoint | Local entrypoint | Responsibility |
+|---|---|---|---|
+| Backend API | `python -m backend_app.run_api` | `python -m backend_app.run_api` | Canonical FastAPI application |
+| Backend worker | `python -m backend_app.worker` | `python -m backend_app.worker` | Durable job execution independently of HTTP serving |
+| SPA BFF | `node dist/src/server.js` | `npm run dev` in `spa-bff` | Browser-facing session and route mediation |
+| SPA web | Next.js production server | `next dev` | Browser application |
 
-## Container baseline
+The API and worker are separate processes even when they share an image.
+The BFF and web remain separate deployables; the boundary decision and controls
+are recorded in [bff-boundary-adr.md](bff-boundary-adr.md).
 
-The baseline self-hosted topology is the four application processes defined by [docker-compose.yml](../deploy/docker/docker-compose.yml):
+The Compose stack is `postgres`, `spa-web`, `spa-bff`, `backend-api`, and
+`backend-worker`. Public exposure belongs at the web/BFF edge only. Health
+endpoints are `/healthz` for API and BFF and `/api/healthz` for the SPA health
+route; `/` is the SPA entry page, not a machine-health endpoint.
 
-```text
-spa-web --> spa-bff --> backend-api --> database
-                            |
-                            +--> backend-worker --> database / external services
-```
+## Current operator paths
 
-The API and worker are separate processes even when they share the same image and Python package. The BFF and web client remain separate deployables until the P0-03 boundary decision is complete.
-
-## Operator paths
-
-| Use case | Primary path | Contract status |
+| Use case | Primary path | Notes |
 |---|---|---|
-| Self-hosted application start | `just start` or `scripts/windows/run_hybrid_app.bat` | Supported candidate; resolves the self-hosted `database` profile unless an explicit compatibility override is selected |
-| Local development | `scripts/windows/run_hybrid_app_local.bat` or the launcher UI local mode | Supported candidate; starts the same Python module entrypoints |
-| API-only operation | `python -m backend_app.run_api` | Canonical process contract |
-| Worker-only operation | `python -m backend_app.worker` | Canonical process contract |
-| Release deployment | `.github/workflows/docker-deploy.yml` with Compose | Supported candidate; readiness evidence required |
-| Kubernetes operation | `deploy/k8s/` manifests | Secondary surface pending runtime-matrix reconciliation |
+| Self-hosted Compose startup | `just start` | Validates configuration and runs `docker compose ... up -d --build`; not a read-only status command. Starts only `backend-api`, `backend-worker`, `spa-bff`, and `spa-web`; the configured database must already be reachable |
+| Compose status (no mutation) | `just health` | Compose container state only, not end-to-end evidence |
+| Local development without Docker | `scripts/windows/run_hybrid_app_local.bat` | Uses local processes; `OKR_LOCAL_DB_FALLBACK` defaults to true when unset and can silently choose local SQLite |
+| API-only | `python -m backend_app.run_api` | Canonical process entrypoint |
+| Worker-only | `python -m backend_app.worker` | Canonical process entrypoint |
+| Kubernetes | `deploy/k8s/` | Partial legacy manifests; no complete SPA/BFF deployment |
 
-Operator wrappers may remain for usability, but they should delegate to these process contracts rather than create alternate application startup behavior.
+`scripts/windows/run_hybrid_app.bat` has no argument parser or status mode; it
+validates/creates environment inputs and runs the Compose start flow. The
+supported data-access mode is `database` only. There is no `supabase_api`
+compatibility override and no backend/read fallback in the supported runtime.
+The local launcher's `OKR_LOCAL_DB_FALLBACK=true` behaviour above is a
+development-only choice of a local SQLite database when PostgreSQL is
+unreachable; it is not a supported deployment backend and must not be enabled
+for shared or production use.
 
-## Configuration rules
+## Current configuration and migration rules
 
-- Every supported deployment declares one explicit runtime profile and one explicit data backend.
-- SaaS or release operation must fail closed when required database, secret, or external-service configuration is absent.
-- Local development may provide a documented development backend, but fallback behavior must be visible in launcher output and must not be treated as production readiness.
-- API, worker, BFF, and web processes receive configuration through their documented environment contract, not through implicit working-directory assumptions.
-- Health and readiness probes must distinguish process liveness from dependency readiness.
-- A profile change must be represented in deployment evidence and the rollback record.
+- Every supported deployment uses direct PostgreSQL and declares its profile
+  explicitly. SaaS/release operation must fail closed when required database,
+  secret, or external-service configuration is absent.
+- Provider gating is governed by `OKR_ALLOW_NON_SUPABASE_DB`; see the
+  [CONFIG_REFERENCE.md](CONFIG_REFERENCE.md). It is not a multi-tenancy control.
+- API/worker/BFF/web receive configuration through the documented environment
+  contract, not working-directory assumptions.
+- Health and readiness checks must distinguish process liveness from dependency
+  readiness.
+- New deployment definitions use the Python module entrypoints. The retired
+  root `app.py` facade is outside the canonical chain.
+- API and worker call `init_database()` at startup, but the release procedure
+  still includes an explicit `alembic upgrade head` step before release. See
+  [migration-rollback-runbook.md](migration-rollback-runbook.md) for the
+  current procedure and the release/image rules.
 
-## Canonicalization rules
+## Historical evidence and limits
 
-1. New deployment definitions use the Python module entrypoints for the API and worker.
-2. New operator scripts call the documented Compose or local process contract instead of importing `app.py`.
-3. The retired root `app.py` facade is outside the canonical server startup chain.
-4. Any alternate entrypoint requires an explicit status, owner, supported environment, and retirement or reconciliation plan.
+Older P0-02 checks included a runtime-matrix run, a disposable Compose
+readiness probe, and a disposable PostgreSQL migration run. Some of those runs
+predate the removal of `supabase_api` (2026-09-30) and the migration-head
+changes; they are not current release evidence. The bare claim that those
+checks "canonicalized" startup does not override what the current code and
+release gates actually do.
 
-## Evidence still required
-
-- Runtime matrix check passed: `python scripts/check_deploy_runtime_matrix.py` exited 0.
-- Bounded readiness gate passed against Compose: all five services were running; backend and BFF health returned `ok`; SPA root returned healthy HTML.
-- Live backend health payload confirmed `configured_mode=supabase_api`, `data_access_mode=supabase_api`, and `dead_jobs=0` for the captured compatibility Compose baseline (historical: the `supabase_api` mode was removed on 2026-09-30).
-- SaaS target is explicitly `OKR_DEPLOYMENT_PROFILE=single_tenant_saas` with `OKR_DATA_ACCESS_MODE=database`. The earlier alpha/on-premise `supabase_api` compatibility mode was removed on 2026-09-30; `database` is now the only mode.
-- Disposable SaaS review configuration passed `python scripts/check_deploy_config.py --mode runtime` with `OKR_DEPLOYMENT_PROFILE=single_tenant_saas` and `OKR_DATA_ACCESS_MODE=database`; the local Compose URL produced only the expected non-pooler warning.
-- An isolated disposable Postgres database ran the SaaS `database` profile migrations through `drop_global_cycle_index`; the temporary API returned HTTP 200 with `data_access_mode=database`, `configured_mode=database`, and `dead_jobs=0`. The temporary database was removed after the probe.
-- Record the effective Compose profile and data backend for each remaining supported environment.
-- Capture a readiness check for API, worker, BFF, and web processes.
-- Document rollback commands and the last-known-good image or release in P0-06.
-- Mark P0-02 `VERIFIED` only after the runtime matrix, profile enforcement, and readiness checks pass against the explicit SaaS `database` target, not only the historical compatibility `supabase_api` baseline (mode removed on 2026-09-30).
-
-## Handoff
-
-P0-03 can now evaluate the BFF as a boundary against a defined process topology. P0-06 can use this contract as the baseline for rollback rehearsal and evidence capture.
-
+This record must not be used to claim production readiness, a successful
+rollback rehearsal, or provider-backed recovery. Those remain governed by
+ADR-002, the [release go/no-go checklist](saas/release-go-no-go-checklist.md),
+and [EXTERNAL_DECISIONS.md](EXTERNAL_DECISIONS.md).

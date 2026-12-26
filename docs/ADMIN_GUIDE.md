@@ -2,279 +2,310 @@
 
 Documentation HQ: [README](../README.md)
 
-This guide is aligned with current behavior in the codebase (`backend_app/`, `spa-bff/`, `spa-web/`, `src/`).
+Lifecycle: Operational | Owner: Product Operations | Last reviewed: 2026-12-26
 
-For strategic-change vs BAU policy enforcement, use `docs/OKR_BAU_BOUNDARY_GUIDE.md`.
+This guide describes current administrator behavior in `spa-web/`, `spa-bff/`,
+`backend_app/`, and `src/`. It deliberately separates what the current SPA
+exposes from domain/API rules that the UI does not yet expose.
 
-## Introduction (Why This Is a Governance Control, Not Extra Bureaucracy)
+## Purpose and vocabulary
 
-Conventional management and OKR governance must run in parallel, with different evidence models:
-- Conventional management proves operational reliability (delivery cadence, SLA compliance, deadline discipline).
-- OKR governance proves strategic change (KPI baseline movement caused by deliberate interventions).
+The application runs two lanes that must not be mixed:
 
-If these evidence models are mixed, governance quality collapses:
-1. Operational throughput is reported as strategy.
-2. Leadership cannot distinguish maintenance from transformation.
-3. Investment and coaching decisions are made on noisy data.
+- **Business as usual (BAU)**: recurring operational work and commitments that
+  would happen without the OKR cycle. BAU may have deadlines and owners, but it
+  is not OKR outcome evidence.
+- **Strategic change (OKRs)**: deliberate work checked against measured movement
+  of a Key Result from a baseline toward a target.
 
-Admin core duty:
-1. Protect both lanes.
-2. Enforce classification discipline.
-3. Reject unclassified or misclassified evidence.
-4. Keep BAU governance external to app check-in fields.
+The administrator's job is to protect both lanes: keep access and cycle
+configuration correct, reject activity-only evidence presented as strategy, and
+keep BAU governance in the operational systems where it belongs. The detailed
+policy is in [OKR_BAU_BOUNDARY_GUIDE.md](OKR_BAU_BOUNDARY_GUIDE.md). BAU data
+entry is not required in KR check-in fields.
 
-## 1. RBAC and Mutation Rules
+## 1. Roles and data boundaries
 
-User roles:
+| Role | Read scope | Write/delete scope |
+|---|---|---|
+| `admin` | Full organization | Organization administration and all nodes |
+| `manager` | Own nodes, direct-report nodes, and same-team nodes | Own nodes and direct-report nodes (manager-of-owner) |
+| `member` | Own nodes | Own nodes |
 
-- `admin`: full organization visibility, user/cycle administration, broad edit rights.
-- `manager`: visibility and mutation scope for direct-report hierarchies, plus weekly team monitoring, coaching, and check-in discipline.
-- `member`: own-scope execution and updates.
+- A **direct report** has `owner.manager_id == manager.id`.
+- **Same-team** means a shared `team_id`; it grants read visibility, not edit
+  permission.
+- Account status and role come from the backend session. Users with
+  `must_change_password` are restricted to `/v1/auth/me` and
+  `/v1/auth/change-password`; every other authenticated route returns `403`
+  with `PASSWORD_CHANGE_REQUIRED`.
+- The browser talks to `spa-bff`; the BFF calls `backend-api`. There is no
+  browser-to-database path and no local read/write fallback when the backend is
+  unavailable.
+- AI node analysis is actor-scoped, but it never grants permission to read or
+  mutate out-of-scope nodes. Alignment and node edits still require normal
+  authorization.
 
-Direct-report vs same-team (important distinction):
+## 2. Supported runtime for administrators
 
-- `direct-report`: the node owner directly reports to the manager (`owner.manager_id == manager.id`).
-- `same-team`: the node owner shares `team_id` with the manager but may report to another manager.
-- Why this split exists: team-level situational awareness needs broader visibility, but write authority should stay with accountable line management.
-- Current manager policy:
-  - `READ`: own + direct-report + same-team.
-  - `UPDATE/DELETE`: own + direct-report only (`manager-of-owner`).
+- **One organization per deployment** with its own application environment and
+  dedicated PostgreSQL database. Shared-database multi-tenancy and PostgreSQL
+  row-level security are rejected by
+  [ADR-001](ADR-001-multitenant-data-access-boundary.md).
+- Only direct PostgreSQL access (`OKR_DATA_ACCESS_MODE=database`) is supported.
+  The old `supabase_api` HTTPS mode has been removed. A Supabase-hosted database
+  is one possible provider, not a requirement.
+- `spa-web` and `spa-bff` are the public entry through the TLS edge;
+  `backend-api`, `backend-worker`, and PostgreSQL remain private. `backend-api`
+  and `backend-worker` apply Alembic migrations at startup; a controlled
+  release should also run `alembic upgrade head` explicitly.
+- AI and PDF report work runs through asynchronous jobs in `backend-worker`.
+  Other node mutations, check-ins, timer, admin, and alignment actions route
+  through the BFF to the API.
+- `just health` shows Compose state only, not HTTP health. Use service
+  `/healthz` probes and logs for diagnostics.
 
-Mutation guardrail:
+Deployment setup and secrets are in [DEPLOYMENT.md](../DEPLOYMENT.md) and
+[CONFIG_REFERENCE.md](CONFIG_REFERENCE.md). Do not duplicate secrets into this
+guide.
 
-- Goal-scoped write operations pass authorization checks (`_authorize_goal_mutation`).
-- Objective alignment writes (`create_alignment` / `delete_alignment`) are authorized before commit.
-- AI/Inspector node retrieval can use actor-scoped read checks (`get_node(..., actor_username=...)`) to enforce `READ` permissions.
+## 3. Admin control surfaces
 
-## 2. Admin Control Surfaces
+Open **Admin** in the sidebar. The admin view is titled **Platform Controls**
+and has six tabs:
 
-Primary admin surfaces in UI:
+| Tab | Current capability |
+|---|---|
+| **Cycles** | Create cycles, assign an owner (manager or admin), activate/deactivate, and delete |
+| **Users** | Create users with role, optional manager, optional team, password, and first-login password-change flag; activate/deactivate; reset passwords |
+| **Teams** | Create, update, and delete teams |
+| **Backup** | **Download Backup JSON** helper export and guarded restore |
+| **Audit** | Refresh and view aggregate audit counts and recent events |
+| **AI/PDF Health** | **Check Config Only** and **Run Live Probe** for the configured AI provider and PDF runtime |
 
-- `Admin Panel` dialog: user administration, resets, cycle management tasks, and `AI Health` checks.
-- `Atlas Workspace`: role-aware scope selection (`All Users` for admin), Focus Map, Inspector.
-- `Strategic Dashboard`: aggregate team metrics and risk surfacing.
+Managers see a **Cycles** panel for cycles they own (create and manage only
+owned cycles; admin-owned/global cycles are visible read-only), not the full
+admin tabs. Members are redirected away from the admin route.
 
-### Atlas as Admin Cockpit
+Important admin boundaries:
 
-Inside Focus Map sidebar (admin scope), you can run:
+- A cycle's active flag does not reassign existing Goals. Verify a Goal's
+  `cycle_id` and cycle owner when changing periods.
+- The **Backup** tab's JSON export is a data helper, not a provider backup.
+  Restore is always blocked in production (`403`) and also requires
+  `OKR_ENABLE_DIRECT_DB_RESTORE=true` outside production. Production recovery
+  must use the provider backup/restore path in
+  [OPS_READINESS_AND_RECOVERY_GUIDE.md](OPS_READINESS_AND_RECOVERY_GUIDE.md).
+- AI/PDF health is diagnostic. AI is optional and provider-driven; PDF export
+  requires a configured PDF path, while HTML export works without it.
 
-- `AI Progress Sync`
-- `Preview mode (no writes)`
-- `Apply AI overall score to KR progress`
-- `Max KR progress delta`
-- `Allow progress decreases`
-- `Undo Last AI Progress Apply` (time-limited)
+### AI in the Atlas workspace
 
-Use this cockpit for controlled sync and correction, not blind bulk updates.
+- **AI Assist -> AI Analysis** analyzes in-scope Key Results whose analysis is
+  missing or stale, stores `ai_analysis`, and reports analyzed/cached/failed
+  counts. It does **not** estimate, apply, preview, or undo KR progress. There
+  is no AI Progress Sync, apply-progress, max-delta, allow-decreases, or undo
+  control in the current SPA.
+- **Suggest Next Initiative** submits a shortlist of scoped initiatives to an
+  AI job and selects the suggested initiative. It does not create or complete
+  work, write a log, or change outcome scores.
+- **AI Team Coach** and **Strategy Pulse** are manager/admin leadership insights
+  on the Dashboard. They are advisory and do not mutate nodes.
+- KR progress is always entered by people through check-ins or explicit edits.
+  AI never becomes a second progress source.
 
-### Runtime Architecture for Admin Operators
+## 4. Lifecycle and score rules
 
-Current recommended deployment topology:
+The domain defines `DRAFT`, `ACTIVE`, `GRADING`, and `ARCHIVED` for Objectives
+and Key Results. Objective activation requires at least one KR; Objective state
+changes cascade to child KRs; `DRAFT` nodes are excluded from rollups. KR score
+derives from `start_value`, `current_value`, `target_value`, and `metric_type`;
+Objective scoring can be unweighted or weighted and rolls up into the Goal.
 
-- `spa-web` + `spa-bff` (SPA frontend)
-- `backend-api` (internal mutation + timer + job control plane)
-- `backend-worker` (async execution for AI/PDF jobs)
-- shared Supabase PostgreSQL database
+Current UI limitation: the SPA Inspector exposes title, description, and the
+fields listed in the user guide, but does **not** expose lifecycle-state,
+`score_mode`, weight, or assignee editors. Newly created Objectives and KRs
+receive the domain default `DRAFT`. If a KR is missing from the check-in queue
+or a rollup remains zero, check its state and activation through the supported
+API/administrative path rather than assuming the check-in is missing. Do not
+edit the database directly.
 
-Key wiring:
+## 5. Weekly operating routine
 
-- `OKR_BACKEND_API_URL` from `spa-web`/`spa-bff` -> `backend-api`
-- `OKR_BACKEND_SERVICE_TOKEN` must match across caller and backend API
-- backend API should remain private/internal, not internet-exposed
+1. Confirm active cycles, cycle owners, team membership, and user roles. Check
+   that manager-owned Goals have the intended `cycle_id`.
+2. Open **Dashboard** for the selected cycle. Review execution completion,
+   risk pressure, trend deltas, owner load, top focus areas, and risk
+   drill-down. The Dashboard follows the resolved cycle and role scope.
+3. Use Atlas **Cycle** and **Owner Filter** (admin) and the Focus/Health/Owner
+   lens to locate correction points.
+4. Check-in governance: ask managers to ensure direct reports complete
+   **Check-In** (`Review -> Check-Ins -> Plan`) and that comments explain
+   uncertain or special-cause results.
+5. Use **AI Assist -> AI Analysis** only when analyses are stale; it refreshes
+   advisory analysis and does not change outcomes.
+6. For manager/admin leadership signals, open the Dashboard **Leadership
+   Insights** panel, refresh metrics, and generate Team Coach or Strategy Pulse
+   only when needed.
+7. Review **Retrobox** and the **Weekly Report** as coaching inputs. Treat
+   activity and effort as execution context, not as KR progress.
+8. Review the BAU release log outside the app and escalate repeated
+   contamination or weak KRs.
 
-Technical behavior (current):
+### Dummy-account team-monitoring check
 
-- Frontend read and write paths route through `spa-bff` to `backend-api`.
-- If backend is unavailable, runtime is fail-closed (local read/mutation fallback execution is disabled).
-- AI/PDF heavy operations are executed asynchronously by `backend-worker` through `async_job`.
-- In backend-assisted mode, admin backup restore is intentionally disabled; use backend maintenance/runbook procedures.
+Use synthetic accounts only, never real customer data:
 
-## 3. Lifecycle and Rollup Rules You Must Enforce
+1. Create a dummy manager, 3–5 direct reports, and a team; link each report's
+   `manager_id` and optional `team_id`.
+2. Create a dummy cycle owned by the manager and ensure Goals -> Objectives ->
+   Key Results -> Initiatives exist in that cycle. Ensure the Objectives/KRs are
+   `ACTIVE` through the supported activation path.
+3. Confirm the manager sees direct-report and same-team nodes but receives a
+   permission error for an unrelated node.
+4. Confirm a direct-report KR edit succeeds and an unrelated KR edit fails.
+5. Confirm the manager can run actor-scoped AI analysis on an authorized KR and
+   that an unauthorized node id fails.
+6. Have each report submit a KR check-in in **Check-In -> Check-Ins**, including
+   variation classification, then have the manager verify the result.
+7. Export a Weekly Report as the closure artifact.
 
-For Objectives and KRs:
+## 6. Check-in, retrospective, and report governance
 
-- States: `DRAFT`, `ACTIVE`, `GRADING`, `ARCHIVED`.
-- Objective activation requires at least one KR.
-- Objective state changes cascade to child KRs.
-- `DRAFT` items are excluded from score rollups.
+- **Check-In** has three steps: Review, Check-Ins, and Plan. Step 2 records KR
+  metric values, confidence, comments, variation type, and experiment links.
+  Step 3 saves up to three weekly priorities (priority 1 required).
+- **Retrobox** stores and displays retrospectives (content and optional
+  sentiment). It is not a KR update route; a retrospective can be added there
+  or in Check-In Step 1.
+- **Daily Report** covers today; **Weekly Report** covers the last 7 days. Both
+  are based on initiative work logs and can be exported as PDF or HTML. PDF
+  needs a working PDF configuration; HTML always remains available.
+- **Generate AI Summary** in either report runs an `ai.generate_json` job and
+  shows the current view's summary. The summary is not saved to the report and
+  is not included in the exported PDF/HTML; generate it again after a reload.
+- Work logs can be deleted from the Inspector's initiative work history. There
+  is no in-place work-log text edit; delete and re-log is the supported
+  correction path.
 
-Scoring model:
-
-- KR score derives from `start_value`, `current_value`, `target_value`, `metric_type`.
-- Objective score mode can be `UNWEIGHTED` or `WEIGHTED`.
-- Goal rollup uses objective progress/weights.
-
-## 4. Weekly Operating Routine (Admin)
-
-1. Confirm each manager's correct active owned cycle, any intended admin-owned global fallback, and user assignments.
-2. Confirm manager-owned Goals have the intended `cycle_id`; cycle activation changes active flags and does not migrate existing Goals.
-3. Open Strategic Dashboard and review:
-   - `Data Hygiene`
-   - `Avg Confidence`
-   - `At-Risk KRs`
-   - `Overdue Initiatives`
-   - `At Risk Initiatives`
-4. Review `At-Risk Key Results` and `Overdue Initiatives` lists.
-5. Use Atlas scope + branch lens to identify exact correction points.
-6. Run `AI Progress Sync` only when analysis refresh is needed, preferably in preview first.
-7. In `Leadership Insights -> Strategy Pulse`, review burnout/gap signals and drive manager coaching or workload rebalance actions.
-
-### Dummy Manager Team-Monitoring Runbook (Step-by-Step)
-
-Use this when validating manager-role behavior in sandbox/UAT with dummy accounts.
-
-For the full manager operating model (visibility, privilege matrix, report timing, and UAT script), use:
-
-- [Manager Playbook](MANAGER_PLAYBOOK.md)
-
-Setup prerequisites (admin):
-
-1. Create a dummy manager user with role `manager` and an assigned `team_id`.
-2. Create 3-5 dummy members and set each `manager_id` to that dummy manager.
-3. Ensure the dummy manager has an active owned cycle (or an active admin-owned global fallback) and each dummy member has at least one Goal -> Objective -> KR in the intended cycle.
-4. Move Objectives/KRs from `DRAFT` to `ACTIVE` so they are visible in monitoring rollups.
-
-Weekly monitoring procedure (dummy manager):
-
-1. Baseline (start of week): open `Leadership Insights -> Execution`, filter to the manager's team, record `Data Hygiene`, `Avg Confidence`, `At-Risk KRs`, `Overdue Initiatives`, `At Risk Initiatives`.
-2. Mid-week control: review `At-Risk Key Results` and `Overdue Initiatives`; open affected nodes in Atlas (`Branch` lens) and correct ownership, deadlines, or KR metric fields where required.
-3. Check-In governance (end of week): verify every direct report completes `Weekly Check-In` (Step 2 KR check-ins + Step 3 weekly plan). Treat `RetroBox` as review-only evidence, not an update flow.
-4. Strategic risk pass: open `Strategy Pulse`, review burnout + ghost-goal gaps, then generate AI forecast and mitigation actions.
-5. Coaching and escalation: convert high-risk items into explicit team actions (owner + due date + expected metric effect); escalate systemic blockers to admin.
-6. Evidence closure: export `Weekly Report` and keep one shareable summary artifact for the weekly manager review.
-
-Role boundaries for dummy managers:
-
-1. Allowed scope: direct-report hierarchy and assigned team context.
-2. Not allowed: cross-team/global edits reserved for `admin`.
-3. Task assignment is validated: assigning a task to a user on a different team is rejected with an error.
-
-Definition of done (for manager monitoring quality):
-
-1. Check-In completion rate for direct reports is 100% weekly.
-2. No ACTIVE KR remains without fresh check-in beyond policy threshold.
-3. Every high-risk KR has a named owner, mitigation action, and follow-up date.
-
-## 5. Check-In, Retro, and Reporting Governance
-
-Process distinction:
-
-- `Weekly Check-In` is the KR update workflow (check-ins + weekly plan).
-- `Retrospective` text is captured in Check-In step 1.
-- `RetroBox` is for viewing saved retrospectives (personal/team), not KR check-ins.
-
-Report timing:
-
-- `Daily Report`: today window.
-- `Weekly Report`: last 7 days window.
-- Both are work-log based and exportable (PDF via `pdfshift` or `chromium`, with HTML fallback).
-
-## 6. OKR vs BAU Governance (Admin Enforcement)
-
-This is a policy-critical control: BAU work must not be counted as OKR progress.
+## 7. Enforcing the OKR/BAU boundary
 
 Admin enforcement model:
-1. Require managers to run weekly BAU release review.
-2. Review BAU decision logs monthly:
-   - `docs/templates/OKR_BAU_RELEASE_LOG_TEMPLATE.md`
-3. Require BAU assignments (owner + deadline) to be tracked in an operational system reference (`Odoo`/ticketing/project tool/paper log), not inside OKR evidence.
-4. Escalate teams with repeated BAU contamination patterns.
-5. Require KR rewrites when objectives are activity/throughput-only.
-6. Enforce explicit two-lane separation in external weekly artifacts: `Strategic lane` and `Operational lane`.
-7. Reject unclassified items until classification is complete.
 
-Audit signals to review:
-- BAU contamination rate:
-  - `BAU-classified initiatives linked to KRs / total KR-linked initiatives`
-- Strategic change ratio:
-  - `KR initiatives with explicit hypothesis / total KR initiatives`
-- BAU release cycle time:
-  - time from candidate flag to manager decision
-- External tracking completeness:
-  - `% BAU assignments with external system reference and deadline`
-- Classification hygiene rate:
-  - `% external weekly items explicitly classified into Strategic or Operational lane`
+1. Require managers to run the weekly BAU release review.
+2. Review the BAU decision log monthly using
+   [templates/OKR_BAU_RELEASE_LOG_TEMPLATE.md](templates/OKR_BAU_RELEASE_LOG_TEMPLATE.md).
+3. Keep BAU assignments (owner, deadline, operational reference) in an
+   operational system, not in KR check-in evidence.
+4. Require KR rewrites when Objectives are activity or throughput lists without
+   a measurable baseline-to-target outcome.
+5. Enforce explicit **Strategic lane** and **Operational lane** sections in
+   external weekly artifacts; reject unclassified items until classified.
 
-Policy reference:
-- `docs/OKR_BAU_BOUNDARY_GUIDE.md`
+Reviewable signals (when you maintain such an external log): the share of
+KR-linked initiatives classified as BAU, the share with an explicit hypothesis,
+time from BAU candidate to decision, the share of BAU assignments with an
+external reference and deadline, and classification completeness. These are
+governance metrics, not application outcome scores; the app does not compute
+BAU classification fields.
 
-## 7. Incident Playbooks
+## 8. Incident playbooks
 
-### A) KR looks stale or inconsistent
+### KR looks stale or inconsistent
 
-1. Open KR in Inspector; verify `start/current/target` values and metric type.
-2. Confirm recent check-ins exist (Weekly Check-In step 2).
-3. If needed, update KR manually, then re-open dashboard to verify rollup.
+1. Open the KR in the Inspector and verify `start/current/target` and metric
+   type. The current editor exposes progress and start/target; use the KR
+   check-in flow to record a new current value.
+2. Confirm recent check-ins and whether the KR is `ACTIVE`.
+3. Re-open the Dashboard after the correction to verify rollups.
 
-### B) Wrong hierarchy or assignment
+### Wrong hierarchy or assignment
 
-1. Open Task in Inspector.
-2. Correct assignee/schedule fields.
-3. If parent linkage is wrong, move/recreate under correct KR using Atlas actions.
+1. Open the Initiative in the Inspector and verify its parent KR and title.
+2. The current Inspector can correct title/description, effort ratio, deadline,
+   and estimated minutes. It does not expose assignee or parent reassignment;
+   use the supported API path or recreate under the correct KR when authorized.
+3. Do not silently reassign ownership as a substitute for a permission fix.
+   Review the manager/team link in **Admin -> Users**.
 
-### C) Team risk spike (many overdue/at-risk initiatives)
+### Team risk spike
 
-1. Use dashboard lists to isolate owners and areas.
-2. Use branch lens in Atlas to focus one objective tree at a time.
-3. Ask managers to complete Weekly Check-In and raise confidence-quality comments.
+1. Use Dashboard risk drill-down and owner load to isolate the cycle's risk.
+2. Use Atlas Owner Filter (admin) and Health lens to identify affected nodes.
+3. Ask managers to complete Check-In and improve confidence/special-cause
+   explanations.
+4. Convert high-risk items into named actions with an owner and due date;
+   escalate cross-team blockers to an admin.
 
-## 8. Known Limits (Important)
+## 9. Known limits
 
-Current UI does not provide:
+The current SPA does **not** provide:
 
-- a dedicated `Global Sync Status` or `Refresh All` page,
-- a work-log pencil-edit workflow (delete/re-log is the available correction path),
-- KR updates from RetroBox (RetroBox is view-only).
+- a dedicated Global Sync Status or Refresh All page;
+- lifecycle-state, score-mode, weight, or assignee editing on the Inspector;
+- in-place work-log editing (delete/re-log instead);
+- a separate team/member filter on the Dashboard (use cycle and role scope);
+- a persisted or exported AI report summary;
+- an achievement-portfolio PDF export control or an AI Progress Sync control.
 
-Current timeline note:
+The Dashboard is not a deep field editor. Use it to find risk, then navigate to
+Atlas or Check-In. The app does not guarantee external-provider uptime; AI/PDF
+features remain optional, and provider failures must be reported as failures,
+not replaced with fabricated results.
 
-- Project Timeline is now strictly cycle-bounded (`active_cycle_id`) and role-filtered for visibility (member/manager/admin scopes).
+## 10. Quick audit checklist
 
-## 9. Quick Audit Checklist
+1. RBAC roles, active accounts, manager links, and team assignment are correct.
+2. Exactly the intended cycle is active and each Goal has the intended cycle.
+3. Objectives/KRs intended for execution are `ACTIVE`; `DRAFT` items are
+   intentionally excluded from rollups.
+4. Managers and direct reports are completing Check-In and variation
+   classifications.
+5. Dashboard risk and leadership signals are reviewed and acted on.
+6. AI analyses are refreshed only as needed and never treated as progress.
+7. Provider backup/restore and restore-drill evidence exist before real data.
+8. BAU release logs are reviewed and contamination trends are controlled.
 
-1. RBAC correctness (admin/manager/member scopes).
-2. Active cycle correctness and overlap sanity.
-3. DRAFT items moved to ACTIVE when execution starts.
-4. Weekly Check-In adoption for KR check-ins.
-5. Dashboard risk trends reviewed and acted on.
-6. AI sync used with preview-first discipline.
-7. BAU release logs are reviewed and contamination trend is controlled.
+## 11. Admin cadence
 
-## 10. Admin Tool Process and Timing Matrix
+The application does not enforce fixed weekdays. The cadence below is a
+recommended operating rhythm.
 
-Timing note:
+| Tool | Primary owner | Use | Recommended timing |
+|---|---|---|---|
+| Admin -> Cycles | Admin | Create/activate periods, assign owners, verify Goal `cycle_id` | Quarter setup/close |
+| Admin -> Users/Teams | Admin | Onboarding, offboarding, role/link corrections, password resets | Ad hoc and access reviews |
+| Admin -> Backup | Admin | Helper JSON export; guarded restore only outside production | Before risky non-production changes |
+| Admin -> Audit | Admin | Review aggregate audit activity and recent events | Weekly or incident follow-up |
+| Admin -> AI/PDF Health | Admin | Check configuration and run a live probe | After configuration changes |
+| Dashboard + Leadership Insights | Admin/Manager | Review execution risk, team coach, strategy pulse | Weekly and on risk spikes |
+| Atlas Inspector / AI Assist | Admin/Manager | Correct fields, refresh stale KR analysis | When detected |
+| Check-In | Admin/Manager (governance), all users (entry) | Review, KR check-ins, weekly plan | Weekly |
+| Retrobox | All users; managers review | Reflection and coaching evidence | After Check-In |
+| Daily/Weekly Report | All users; managers review | Work-log summaries and closure artifacts | End of day/week |
+| Timeline | Admin/Manager | Validate initiative schedule pressure | Planning and triage |
 
-- Cadence below is recommended governance rhythm. The application does not enforce fixed weekdays.
+## 12. Secrets, preflight, and password policy
 
-| Tool / Feature                           | Primary Owner   | Process                                                                                                                     | Recommended Timing                                     | Frequency                   | Expected Output                                             |
-| ---------------------------------------- | --------------- | --------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------ | --------------------------- | ----------------------------------------------------------- |
-| Admin Panel                              | Admin           | Manage users, reset passwords, perform admin controls.                                                                      | Onboarding/offboarding and incident response windows.  | Ad hoc.                     | Access hygiene and operational continuity.                  |
-| Manage Cycles                            | Admin           | Create/activate/deactivate cycles, confirm each owner's active period, and verify Goal `cycle_id` assignments.              | Pre-quarter setup and quarter close transition.        | Quarterly (or when needed). | Correct cycle boundaries and active scope.                  |
-| Strategic Dashboard                      | Admin / Manager | Review KPI cards, at-risk KR list, overdue initiatives, team distribution.                                                        | Weekly governance review; mid-week on risk spikes.     | Weekly + event-driven.      | Ranked intervention plan.                                   |
-| Strategy Pulse (Leadership Insights tab) | Admin / Manager | Review burnout risk, strategy gaps, predictive outlook, and achievement portfolio artifacts to guide intervention/coaching. | After reviewing Strategic Dashboard execution metrics. | Weekly + on risk spikes.    | Proactive capacity decisions and leadership coaching plan.  |
-| Team Filter (Dashboard)                  | Admin / Manager | Isolate members/teams to identify root-cause patterns.                                                                      | During dashboard review.                               | Every review session.       | Targeted coaching and accountability.                       |
-| Atlas Inspector (Data Correction)        | Admin / Manager | Correct KR metrics, lifecycle states, assignments, and deadlines.                                                           | Right after anomaly detection.                         | Ad hoc (often weekly).      | Clean, defensible operational data.                         |
-| AI Progress Sync (Atlas)                 | Admin / Manager | Run preview, apply bounded update, verify result, use undo if needed.                                                       | After analysis refresh or before executive check-in.   | Weekly or as needed.        | Controlled organization-wide analysis/progress consistency. |
-| AI Team Coach (Dashboard)                | Admin / Manager | Generate coaching guidance from aggregate team metrics.                                                                     | After dashboard metrics review.                        | Weekly.                     | Actionable coaching priorities and quick wins.              |
-| Weekly Check-In Compliance Review          | Manager / Admin | Verify teams complete Check-In and update KR check-ins.                                                                       | End-of-week governance cycle.                          | Weekly.                     | Reliable check-in cadence and better forecast quality.      |
-| RetroBox (Team Retros)                   | Manager / Admin | Review team retrospectives and identify systemic blockers.                                                                  | Post-Check-In team review.                               | Weekly.                     | Documented improvement loop and impediment list.            |
-| Weekly Report (Team/Owner context)       | Admin / Manager | Use report outputs for evidence in reviews and escalations.                                                                 | End of week, after Check-In.                             | Weekly.                     | Shared factual summary artifacts.                           |
-| Project Timeline                         | Admin / Manager | Validate schedule pressure and deadline clustering by task.                                                                 | Sprint planning and incident triage.                   | 1-2 times per week.         | Deadline risk visibility for capacity decisions.            |
-| BAU Release Log Review                   | Admin / Manager | Classify/release BAU candidates and rewrite weak KRs into strategic-change KRs.                                             | Weekly team governance + monthly admin audit.          | Weekly + monthly.           | Reduced BAU contamination in OKR portfolio.                 |
+- Keep AI keys and database credentials in secrets/environment configuration,
+  never in the repository. Set `AI_PROVIDER` explicitly to `gemini` or
+  `openai_compatible`; verify it in **Admin -> AI/PDF Health**. External AI is
+  blocked unless `ALLOW_EXTERNAL_AI=true`.
+- PDF export requires either `PDF_METHOD=pdfshift` with a valid
+  `PDFSHIFT_API_KEY` or `PDF_METHOD=chromium` with a usable Chromium/Playwright
+  runtime. HTML export remains available without PDF rendering.
+- `OKR_STRICT_RUNTIME_PREFLIGHT` defaults to true. Critical runtime
+  misconfiguration stops backend startup; PDF-specific startup findings are
+  warnings while the deploy configuration gate still requires a valid PDF path.
+- `must_change_password` is enforced. While set, every authenticated route
+  returns `403` with `PASSWORD_CHANGE_REQUIRED` except `/v1/auth/me` and
+  `/v1/auth/change-password`. An administrator password reset therefore forces
+  rotation before the user can read or write anything else.
+- Production bootstrap passwords must meet the strong password policy and are
+  forced to change on first login. Development fallback credentials exist only
+  for an explicitly development environment with no bootstrap password.
 
-## 11. Secrets and Runtime Configuration
-
-For production stability:
-
-1. Keep AI credentials in secure environment variables or secrets files, never in repository files.
-2. Set `AI_PROVIDER` explicitly (`gemini` or `openai_compatible`) and verify via `Admin Panel -> AI Health`.
-3. If using Gemini, set `GEMINI_API_KEY`.
-4. For PDF export:
-   - `PDF_METHOD=pdfshift` with a valid PDFShift API key, or
-   - `PDF_METHOD=chromium` with Playwright/Chromium runtime available.
-5. HTML export remains available when PDF rendering is not configured.
-6. Keep one deployment mode active per environment (avoid mixed pipelines in the same runtime).
-7. Optional fail-fast mode: set `OKR_STRICT_RUNTIME_PREFLIGHT=1` to stop app startup when runtime preflight detects critical runtime misconfiguration.
-Password change flag
-
-`must_change_password` is enforced. While the flag is set, every authenticated route answers `403` with the code `PASSWORD_CHANGE_REQUIRED`, except `/v1/auth/me` (the projection that tells the client why it is blocked) and `/v1/auth/change-password` (the route that clears the flag). An administrator who resets a user's password therefore forces the rotation: the user cannot read or write anything else until they change it.
+For complete environment-variable semantics, see
+[CONFIG_REFERENCE.md](CONFIG_REFERENCE.md); for deployment and recovery, see
+[DEPLOYMENT.md](../DEPLOYMENT.md) and
+[OPS_READINESS_AND_RECOVERY_GUIDE.md](OPS_READINESS_AND_RECOVERY_GUIDE.md).

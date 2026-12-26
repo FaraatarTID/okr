@@ -2,6 +2,8 @@ Documentation HQ: [README](../../README.md)
 
 # Codebase Map
 
+Lifecycle: Operational | Owner: Architecture | Last reviewed: 2026-12-26
+
 Maintainer-focused map for the primary files and helper boundaries.
 
 ## How To Use This
@@ -14,7 +16,9 @@ Maintainer-focused map for the primary files and helper boundaries.
 
 1. `spa-web/` provides the primary Next.js UI.
 2. `spa-bff/` handles browser-facing API boundary, auth, and proxying.
-3. `backend_app/main.py` (API) -> `backend_app/jobs.py` -> `backend_app/worker.py` own mutations, reads, and async work.
+3. `backend_app/main.py` assembles the API and delegates to
+   `backend_app/routers/*_routes.py`, mutation handlers, and runtime helpers.
+   `backend_app/jobs.py` and `backend_app/worker.py` own durable async work.
 
 ## Service and Package Boundaries
 
@@ -46,8 +50,10 @@ must be documented and covered by `scripts/check_import_boundaries.py`.
 
 | File                                             | Responsibility                                       | Keep Here                                               | Move To                         | Key Dependencies                                             | Key Tests                                                                                                                                                                               |
 | ------------------------------------------------ | ---------------------------------------------------- | ------------------------------------------------------- | ------------------------------- | ------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `backend_app/main.py`                            | Internal backend API for secure mutations/jobs       | Request validation, auth gate, endpoint orchestration, observability logging   | Core CRUD rules                 | `backend_app.security.py`, `backend_app/jobs.py`, `src.crud` | backend API tests, security/rate-limit tests                                                                                                                                            |
-| `backend_app/worker.py`                          | Async job worker loop                                | Claim/run/mark job lifecycle                            | Job business semantics          | `backend_app/job_runner.py`, `backend_app/jobs.py`           | worker/job lifecycle tests                                                                                                                                                              |
+| `backend_app/main.py`, `backend_app/main_bootstrap_helpers.py` | Application assembly, router registration, and compatibility facades | Startup wiring and compatibility exports | Core CRUD rules | `backend_app.routers.*`, `backend_app.security`, `src.crud` | backend API tests, security/rate-limit tests |
+| `backend_app/routers/*_routes.py` | HTTP route definitions by domain (AI, analytics, check-in, cycle, experiment, node, operations, platform, team, user) | Request validation, auth scope resolution, response shaping | Business rules or ad-hoc persistence | `src.crud`, `backend_app.schema_models`, services | route and contract tests |
+| `backend_app/main_mutation_handlers.py` | Mutation orchestration helpers used by routers | Auth scope checks and CRUD invocation | Endpoint registry or core domain rules | `src.crud` | authorization and mutation tests |
+| `backend_app/worker.py`, `backend_app/jobs.py`, `backend_app/job_runner.py` | Async job lifecycle, claiming, retry/dead-letter state, dispatch | Job state transitions and dispatch | Browser-facing request handling | Application services and persistence | worker/job lifecycle tests |
 
 ## CRUD Helper Spine
 
@@ -85,7 +91,9 @@ must be documented and covered by `scripts/check_import_boundaries.py`.
 ### Add backend API endpoint
 
 1. Add the schema in the matching module under `backend_app/schema_models/` and re-export it from `backend_app/schemas.py`.
-2. Add endpoint in `backend_app/main.py`.
+2. Add the route to the matching `backend_app/routers/*_routes.py` module and
+   register it in `backend_app/main_bootstrap_helpers.py`. `main.py` is an
+   assembly/compatibility surface; do not add a new feature endpoint there.
 3. Reuse `src.crud` public API (do not bypass policy in ad-hoc SQL).
 4. Add API test plus failure-path coverage.
 
@@ -96,15 +104,24 @@ must be documented and covered by `scripts/check_import_boundaries.py`.
 
 ## AI Service Files
 
-- `src/services/ai_service.py` — Core AI analysis logic (`analyze_node`), prompt construction with cycle context, check-in history, experiments, parent context, and **alignment context** (edges + cross-hierarchy links). Has DB fallback (6543 → 443).
-- `src/services/ai_provider.py` — AI provider abstraction (Gemini, openai_compatible). Public aliases: `get_ai_api_key`, `get_ai_model`.
+- `src/services/ai_service.py` — Core AI analysis logic (`analyze_node`), prompt
+  construction with cycle context, check-in history, experiments, parent
+  context, and **alignment context** (edges + cross-hierarchy links). It reads
+  the deployment's direct PostgreSQL database through the shared app session;
+  there is no Supabase HTTPS or alternate-port fallback.
+- `src/services/ai_provider.py` — Provider abstraction (`gemini`,
+  `openai_compatible`) and the `ALLOW_EXTERNAL_AI` gate. Public aliases:
+  `get_ai_api_key`, `get_ai_model`.
 
 ## Alignment & Cross-Hierarchy Links
 
 - `src/models.py` — `AlignmentEdge` (objective↔objective, SUPPORTS/CONTRIBUTES) and `ObjectiveAlignmentLink` (objective↔goal/KR).
 - `src/domain/alignment.py` — Cycle detection (DFS) and neighbor discovery for alignment edges.
 - `src/crud_alignment_helpers.py` — CRUD for both alignment edges and cross-hierarchy links.
-- `backend_app/main.py` — API endpoints: `POST /v1/alignments`, `DELETE /v1/alignments/{id}`, `POST /v1/objective-alignment-links`, `DELETE /v1/objective-alignment-links/{id}`.
+- `backend_app/routers/analytics_mutation_routes.py` — API endpoints:
+  `POST /v1/alignments`, `DELETE /v1/alignments/{edge_id}`,
+  `POST /v1/objective-alignment-links`,
+  `DELETE /v1/objective-alignment-links/{link_id}`.
 - `spa-bff/src/allowlist.ts` — BFF route allowlist for alignment endpoints.
 - `spa-web/src/components/atlas-shell/InspectorAlignmentPanel.tsx` — Alignment UI with cross-hierarchy and objective-to-objective sections.
 - `spa-web/src/components/atlas-shell/useInspectorAuxData.ts` — Alignment state management and mutation handlers.

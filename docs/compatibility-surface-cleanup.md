@@ -2,7 +2,16 @@
 
 Documentation HQ: [README](../README.md)
 
-Status: `IN-PROGRESS` for P0-04.
+Status: `HISTORICAL` workstream record (the repository-side P0-04 cleanup was
+marked VERIFIED in the architecture status ledger; provider evidence remains
+separate).
+
+> This document records the cleanup workstream and its acceptance criteria. The
+> current launchers and supported commands are in
+> [launcher-command-matrix.md](launcher-command-matrix.md). The read-only Docker
+> wrapper status path mentioned in older records no longer exists:
+> `run_hybrid_app.bat` always validates configuration and starts the stack. Use
+> `just health` for Compose status.
 
 This workstream identifies root-level facades and operator wrappers that could preserve historical behavior while the canonical API, worker, BFF, and SPA topology is established. No surface is removed by this document alone.
 
@@ -15,7 +24,7 @@ This workstream identifies root-level facades and operator wrappers that could p
 | [run_hybrid_app_local.bat](../scripts/windows/run_hybrid_app_local.bat) | Local multi-process launcher | Retain for local development during transition | Map supported local journeys and remove duplicated policy |
 | [run_okr_ui.bat](../scripts/windows/run_okr_ui.bat) | Launcher UI entrypoint | Retain as an operator convenience wrapper | Confirm UI actions map one-to-one to supported commands |
 | [scripts/okr-launcher-ui.ps1](../scripts/okr-launcher-ui.ps1) | Launcher UI orchestration | Retain only as orchestration, not application composition | Trace Docker/local branches and configuration handling |
-| [justfile](../justfile) | Task and developer command surface | Canonical task documentation candidate | Reconcile `start`, checks, and runtime profiles |
+| [justfile](../justfile) | Developer command surface | Canonical command documentation candidate | Reconcile `start`, checks, and runtime profiles |
 | Root ad hoc startup commands | Historical or undocumented process paths | Deprecate when discovered | Search results plus owner confirmation |
 
 ## Cleanup rules

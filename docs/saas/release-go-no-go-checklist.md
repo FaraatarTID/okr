@@ -58,7 +58,7 @@ The default decision remains:
 | Area | Owner | Required evidence | Current status |
 |---|---|---|---|
 | Architecture and repo controls | Engineering lead | repository checks, boundary checks, topology checks | GO |
-| Single-tenant provisioning contract | Platform/ops | environment identity, database resource ID, idempotent lifecycle | GO |
+| Single-tenant environment contract | Platform/ops | environment identity, database resource ID, manually provisioned and verified environment | NO-GO until evidence is attached; provisioning/lifecycle automation was retired 2026-12-20 |
 | Provider backup integrity | Platform/ops | provider-issued backup ID, checksum verification, backup freshness | NO-GO until verified |
 | Isolated restore | Platform/ops | provider-issued restore ID, isolated target, integrity result | NO-GO until verified |
 | Rollback rehearsal | Engineering lead + platform/ops | immutable artifact pair, rollback result, measured seconds | NO-GO until rehearsed |

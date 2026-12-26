@@ -22,6 +22,25 @@ implemented, revived as deferred roadmap work, or treated as a prerequisite
 for SaaS delivery. Any future change to the supported isolation model would
 require a new architecture decision that explicitly supersedes this record.
 
+## Update note (2026-12-26)
+
+The decision above remains in force. Some implementation statements in the
+historical text below are no longer current:
+
+- The `supabase_api` HTTPS transport was removed on 2026-09-30. The only
+  supported data-access mode is `OKR_DATA_ACCESS_MODE=database` over direct
+  PostgreSQL; there is no alpha or self-hosted HTTPS fallback (see
+  [CONFIG_REFERENCE.md](CONFIG_REFERENCE.md)).
+- The fleet, provisioning, and lifecycle metadata automation was retired on
+  2026-12-20 and is recoverable at tag `archive/enterprise-saas-baseline`.
+  Dedicated single-tenant environments remain the supported architecture model,
+  but managed SaaS provisioning automation is not present in the current build.
+- [ADR-002](ADR-002-pilot-validation-gates-engineering.md) freezes non-critical
+  engineering until a completed pilot evidence record exists.
+
+Statements below about an HTTPS fallback and the compatibility path it
+provided are retained as historical rationale only.
+
 ## Decision
 
 Shared-database multi-tenant SaaS using application tenant context,
@@ -45,9 +64,9 @@ customer operating model. Dedicated deployments and databases provide the
 required isolation boundary without shared-database tenant context, RLS policy
 drift, or cross-tenant query risk.
 
-The Supabase HTTPS fallback remains available only for alpha testing and
-selected self-hosted deployments where direct database connectivity is
-unavailable. It is not a SaaS isolation strategy.
+The Supabase HTTPS fallback that was once proposed for alpha testing and
+selected self-hosted deployments was removed on 2026-09-30. It was never a
+SaaS isolation strategy and is not a supported transport.
 
 ## Consequences
 
@@ -56,7 +75,7 @@ Positive:
 - Each SaaS customer has an independent application and database boundary.
 - SaaS authorization does not depend on shared-database tenant context or RLS.
 - Provisioning, backup, recovery, and rollback can be performed per customer.
-- Alpha and self-hosted users retain the compatibility path that motivated the fallback.
+- Dedicated single-tenant compatibility remains available without shared-database tenancy (the earlier HTTPS compatibility transport was removed on 2026-09-30).
 
 Tradeoffs:
 
@@ -70,7 +89,7 @@ Tradeoffs:
 - Customer databases are not shared across SaaS environments.
 - Per-application authorization, actor binding, session revocation, and audit logging remain mandatory.
 - Provisioning, health checks, backup/recovery, and rollback operate per customer environment.
-- HTTPS fallback remains disabled by SaaS configuration policy.
+- No alternative data-access transport is supported; the former HTTPS fallback was removed on 2026-09-30.
 
 ## Historical controls retained for traceability
 
