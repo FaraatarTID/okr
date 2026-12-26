@@ -48,6 +48,8 @@ historical or compatibility material as current operational guidance.
 | Completed implementation record | Historical | `docs/PLAN_PER_MANAGER_ACTIVE_CYCLES.md` |
 | Previous reliability strategy | Historical | `docs/archive/ENTERPRISE_RELIABILITY_ROADMAP_2026-08-31.md` |
 | Reusable rollout artifacts | Template | `docs/templates/` |
+| Pilot evidence records and the engineering gate | Canonical | `docs/pilots/README.md`, `docs/templates/OKR_PILOT_EVIDENCE_RECORD_TEMPLATE.md` |
+| External decisions for provider, recovery, ownership, and real data | Canonical | `docs/EXTERNAL_DECISIONS.md` |
 
 Compatibility redirects remain only while their links have practical
 value. Obsolete alpha or superseded guidance should be removed or moved out of

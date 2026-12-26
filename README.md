@@ -1,628 +1,121 @@
 # OKR Tracker
 
-An enterprise-ready OKR strategy and execution platform that keeps strategic change work separate from day-to-day operations.
+**Atlas** is a strategy and execution workspace for running Objectives and Key
+Results (OKRs) while keeping strategic change work separate from business-as-usual
+(BAU) operations.
 
-This README is the fast starting point. It shows what this product is, what it is not, and where to start.
+It is designed for teams and enterprises that need measurable outcome tracking,
+auditable review cycles, and an isolated deployment per customer. The same
+repository runs locally for development, on-premise for a single team, or as a
+single-tenant managed deployment.
 
-## Product scope
-
-Atlas is an enterprise-oriented OKR platform foundation, not only a personal
-tracking utility. The first SaaS operating model is single-tenant: each
-enterprise receives an isolated application environment and dedicated
-database. The repository can still be run locally or on-premise for individual
-teams, but its architecture, security controls, and deployment contracts are
-designed to support managed enterprise environments.
-
-Suggested GitHub repository description: `Enterprise OKR strategy and
-execution platform with isolated deployment support.`
-
-`Atlas` means the main in-app workspace (Focus Initiative, Focus Map, and Inspector) after login.
-
-An **Initiative** is deliberate change work attached to a Key Result. Each
-initiative carries an effort measure, `effort_ratio` (time spent versus
-estimate); it may exceed 100. Effort and initiative status are execution
-signals only: they never feed KR, Objective, or Goal outcome scores. Outcome
-progress comes exclusively from measured KR metric values and check-ins.
-
-## Where to go next
-
-- New to OKR vocabulary: [Glossary and writing standard](docs/GLOSSARY.md).
-- Why the product is shaped this way: [Design philosophy and the BAU boundary](docs/DESIGN_PHILOSOPHY.md).
-- Want to run it: [Quickstart (Local Development)](#quickstart-local-development---spa-first).
-- Want the current open work: [Remaining Engineering Plan](docs/REMAINING_ENGINEERING_PLAN.md).
-
-## Quick Orientation (60 Seconds)
-
-1. This app is for strategic OKR work only.
-2. BAU execution stays in your existing operational tools.
-3. A completed BAU item or initiative is never KR progress by itself.
-4. KR progress must show measurable KPI movement.
-
-## Non-Negotiable Rules
-
-1. Do not store BAU work inside this app.
-2. Do not use initiative count, status, or effort as KR progress evidence.
-3. Do not report KR progress without a measurable metric delta.
-4. Do track BAU in your existing operations system (ERP, ticketing, board, or notes).
-
-## Choose Your Path (30 Seconds)
-
-- I need policy clarity first: read `Read First: Fundamental Concern` and `OKR vs BAU Quick Test`.
-- I am a member/manager/admin: go to `Start Here` then open one guide under `By Role`.
-- I want to run the app locally: jump to `Quickstart (Local Development)`.
-- I need production deployment: jump to `Quickstart (Self-Hosted Docker Compose)`, then [DEPLOYMENT.md](DEPLOYMENT.md).
-- I am a non-technical reviewer: read `Read First`, `OKR vs BAU Quick Test`, and `First 5 Minutes in Atlas`, then stop.
-
-Read in this order if you are new:
-1. `Read First: Fundamental Concern`
-2. [Glossary and writing standard](docs/GLOSSARY.md)
-3. [Design philosophy and the BAU boundary](docs/DESIGN_PHILOSOPHY.md)
-4. `Product Scope in Plain Language`
-5. `Start Here`
-6. `Quickstart` (if you want to run the app)
-
-## Read First: Fundamental Concern
-
-This product exists to solve a management failure that is easy to miss:
-- Teams can look busy while strategic performance does not improve.
-- Routine operational work (BAU) can be mistaken for OKR progress.
-- Leadership then makes decisions on activity volume instead of outcome change.
-
-Core operating model:
-- BAU (Business as Usual): keeps current operations stable and reliable.
-- OKR (Objectives and Key Results): changes system performance and moves KPI baselines.
-
-Non-negotiable boundary:
-- BAU completion is not KR progress evidence.
-- KR progress evidence must show measurable KPI baseline movement.
-- BAU must be tracked outside this app (for example in an operations board, ticket system, ERP workflow, or meeting notes).
-
-What every reviewer should verify:
-1. Strategic lane and operational lane are separated in weekly governance outputs.
-2. Throughput/activity-only KRs are rewritten into true change KRs.
-3. BAU candidates are released or converted, not silently kept under strategic KRs.
-4. Risk and coaching decisions use outcome deltas, not activity or initiative volume.
-
-Boundary policy reference: [docs/OKR_BAU_BOUNDARY_GUIDE.md](docs/OKR_BAU_BOUNDARY_GUIDE.md)
-
-## Product Scope
-
-What this app is:
-- An OKR workspace for strategy, key results, check-ins, and measurable outcome tracking.
-
-What this app is not:
-- A BAU work manager.
-- A BAU deadline tracker.
-- A replacement for ERP, ticketing, project board, or daily operations planning tools.
-
-Hard rule:
-- Do not enter BAU work as KR evidence in this app.
-- If BAU work is important, track it in operational systems and discuss it in weekly operations check-ins.
-
-## OKR vs BAU Quick Test (30 Seconds)
-
-Use this rule before entering any update:
-- If the work keeps current operations running, it is BAU and stays outside this app.
-- If the work is intended to shift a KPI baseline, it is OKR work and belongs in this app.
-
-Examples:
-- BAU: "Close daily support tickets within SLA."
-- OKR Objective: "Deliver faster customer support resolution this quarter."
-- KR: "Reduce average ticket resolution time from 36h to 12h by end of quarter."
-
-### Separation Decision Table
-
-| Question | BAU (Operational) | OKR (Strategic) |
-| --- | --- | --- |
-| Primary purpose | Keep current service running | Change performance baseline |
-| Where to track | ERP, ticketing, project board, meeting notes | Atlas (Objective/KR workflow) |
-| Acceptable evidence | Completion, SLA adherence, throughput | Measurable before/after outcome delta |
-| Should be entered as KR evidence in app? | No | Yes |
-| If metric delta is missing | Keep outside app | Define metric first, then track |
-
-### When You Are Unsure
-
-1. Ask: "What exact metric will move?"
-2. If you cannot name baseline and target, treat it as BAU.
-3. Do not add BAU tags/placeholders in this app; keep BAU in operational systems.
-
-### Common Classification Mistakes
-
-| Statement | Correct classification | Correct handling |
-| --- | --- | --- |
-| "Close 100 support tickets this week." | BAU | Track in ticketing/operations tools, not KR evidence fields. |
-| "Hold weekly sync meetings." | BAU | Keep in manager routines or project plan outside app. |
-| "Update dashboard every day." | BAU | Track as operational hygiene, not strategic progress. |
-| "Cut ticket resolution time from 36h to 12h." | OKR | Track as KR with explicit baseline, target, and evidence updates. |
-
-## First 5 Minutes in Atlas
-
-Use this flow to understand the product in one short pass:
-1. Sign in and open Atlas.
-2. Pick your cycle (manager/admin) or continue in the manager-assigned cycle (member).
-3. Open one Objective/KR in Focus Map, then switch lens (`Focus`, `Health`, `Owner`) to review priorities.
-4. Start one Initiative timer, set an estimated time, then stop it with a short summary. Initiative `effort_ratio` tracks time spent versus estimate (it may exceed 100) and never changes KR, Objective, or Goal outcome scores. Review views show effort beside KR outcome delta.
-5. Click "AI Analysis" below the Focus Map to auto-analyze all KRs and view results in their Inspector modals.
+> **Project status (2026-12-26):** Non-critical engineering is paused by
+> [ADR-002](docs/ADR-002-pilot-validation-gates-engineering.md) pending a
+> completed pilot evidence record. The five external decisions that gate
+> production operations and real customer data are open in the
+> [External Decision Sign-Off Register](docs/EXTERNAL_DECISIONS.md). No completed
+> pilot record exists yet: [Pilot Evidence Records](docs/pilots/README.md).
 
 ## Start Here
 
-Pick exactly one path below first. Ignore the rest on first read.
+- **Understand the product and the BAU boundary:** [Design philosophy](docs/DESIGN_PHILOSOPHY.md), [Glossary](docs/GLOSSARY.md), [OKR/BAU boundary guide](docs/OKR_BAU_BOUNDARY_GUIDE.md).
+- **Run it locally in one command path:** [Quickstart: disposable local stack](#quickstart-disposable-local-stack).
+- **Run it without Docker:** [Quickstart: local processes](#quickstart-local-processes).
+- **Deploy it yourself:** [Quickstart: self-hosted Docker Compose](#quickstart-self-hosted-docker-compose) and [DEPLOYMENT.md](DEPLOYMENT.md).
+- **See what is currently open:** [Remaining Engineering Plan](docs/REMAINING_ENGINEERING_PLAN.md) and [ADR-002](docs/ADR-002-pilot-validation-gates-engineering.md).
+- **Browse every guide:** [Documentation HQ](#documentation-hq).
 
-If you want a zero-decision start:
-1. Go to `By Role`.
-2. Open one guide only.
-3. Use `By Goal` and `Documentation HQ` later.
-4. If you are a non-technical reviewer, you can stop after your role guide.
+## What This Product Is
 
-### English-First Paths
+Atlas is an enterprise-oriented OKR platform, not a personal task tracker. A
+typical team uses it for:
 
-- Member: [docs/USER_GUIDE.md](docs/USER_GUIDE.md)
-- Manager: [docs/MANAGER_PLAYBOOK.md](docs/MANAGER_PLAYBOOK.md)
-- Admin/Operator: [docs/ADMIN_GUIDE.md](docs/ADMIN_GUIDE.md)
-- OKR transformation lead: [docs/OKR_ROLLOUT_GUIDE.md](docs/OKR_ROLLOUT_GUIDE.md)
-- OKR/BAU boundary owner: [docs/OKR_BAU_BOUNDARY_GUIDE.md](docs/OKR_BAU_BOUNDARY_GUIDE.md)
+- defining Objectives and measurable Key Results for a cycle;
+- tracking baseline, current, target, and deadline for each Key Result;
+- running weekly check-ins, reviews, and retrospectives;
+- reviewing strategy health, owner accountability, and execution risk;
+- capturing deliberate change work as Initiatives tied to Key Results.
 
-### By Goal
+The first SaaS operating model is **single-tenant**: each enterprise receives an
+isolated application environment and a dedicated database. Shared-database
+multi-tenancy and PostgreSQL row-level security are explicitly rejected by
+[ADR-001](docs/ADR-001-multitenant-data-access-boundary.md).
 
-| Goal | Read First (EN) | Then Read (EN) |
+### What It Is Not
+
+- A BAU work manager, deadline tracker, or project board replacement.
+- A place to store routine operational tasks.
+- A reporting tool where activity volume substitutes for outcome evidence.
+- A system that uses Initiative count, status, or effort as Key Result progress.
+
+### Why OKR and BAU Stay Separate
+
+Teams can look busy while strategic performance does not improve. That happens
+when routine operations (BAU) are mistaken for OKR progress and leadership makes
+decisions from activity volume instead of outcome change.
+
+The non-negotiable rule is simple:
+
+- **BAU** keeps current operations running; track it in your existing ERP,
+  ticketing, project board, or operations notes.
+- **OKR** changes a performance baseline; track it in Atlas with measurable
+  before/after movement.
+- **Completion of a BAU task or Initiative is never, by itself, Key Result
+  progress.** Progress evidence requires a measurable KPI delta.
+
+Use this quick test before entering an update:
+
+> If the work keeps current operations running, it is BAU.
+> If the work is intended to shift a KPI baseline, it is OKR work.
+
+| Example | Classification | Where it belongs |
 | --- | --- | --- |
-| Run locally and explore product behavior | [docs/USER_GUIDE.md](docs/USER_GUIDE.md) | [docs/MANAGER_PLAYBOOK.md](docs/MANAGER_PLAYBOOK.md) |
-| First production deployment | [DEPLOYMENT.md](DEPLOYMENT.md) | [docs/CONFIG_REFERENCE.md](docs/CONFIG_REFERENCE.md) |
-| Configure runtime safely | [docs/CONFIG_REFERENCE.md](docs/CONFIG_REFERENCE.md) | [docs/DOCKER_COMPOSE.md](docs/DOCKER_COMPOSE.md) |
-| Operate incident/day-2 | [docs/TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md) | [DEPLOYMENT.md](DEPLOYMENT.md) |
-| Roll out OKRs across departments | [docs/OKR_ROLLOUT_GUIDE.md](docs/OKR_ROLLOUT_GUIDE.md) | [docs/templates/OKR_ROLLOUT_READINESS_CHECKLIST.md](docs/templates/OKR_ROLLOUT_READINESS_CHECKLIST.md) |
-| Prevent BAU contamination in OKRs | [docs/OKR_BAU_BOUNDARY_GUIDE.md](docs/OKR_BAU_BOUNDARY_GUIDE.md) | [docs/templates/OKR_BAU_RELEASE_LOG_TEMPLATE.md](docs/templates/OKR_BAU_RELEASE_LOG_TEMPLATE.md) |
-
-### By Role
-
-| Role | Primary Guide (EN) |
-| --- | --- |
-| Member | [docs/USER_GUIDE.md](docs/USER_GUIDE.md) |
-| Manager | [docs/MANAGER_PLAYBOOK.md](docs/MANAGER_PLAYBOOK.md) |
-| Admin/Operator | [docs/ADMIN_GUIDE.md](docs/ADMIN_GUIDE.md) |
-| OKR transformation lead | [docs/OKR_ROLLOUT_GUIDE.md](docs/OKR_ROLLOUT_GUIDE.md) |
-| OKR/BAU boundary owner | [docs/OKR_BAU_BOUNDARY_GUIDE.md](docs/OKR_BAU_BOUNDARY_GUIDE.md) |
-| AI/policy reviewer | [docs/AI_FEATURES_GUIDE.md](docs/AI_FEATURES_GUIDE.md) |
-
-## Documentation HQ
-
-Use this index to find the current source of truth. First-time product readers
-can start with [Start Here](#start-here).
-
-### 1. Orientation
-
-- [Working Guide](docs/WORKING_GUIDE.md) — project posture, workstreams, and local environment.
-- [Glossary and writing standard](docs/GLOSSARY.md) — OKR vocabulary and how to write goals, objectives, and key results.
-- [Design philosophy](docs/DESIGN_PHILOSOPHY.md) — why Atlas is a strategy cockpit, and the BAU boundary.
-
-### 2. Open Engineering Work
-
-- [Remaining Engineering Plan](docs/REMAINING_ENGINEERING_PLAN.md) — **authoritative** register of open work, its order, dependencies, and acceptance tests.
-- [Remaining Engineering Execution Plan](docs/superpowers/plans/2026-09-23-remaining-engineering-execution.md) — Superpowers task packets, parallel work boundaries, and integration gates.
-
-### 3. Architecture
-
-- [Architecture](docs/architecture/ARCHITECTURE.md) — how the system fits together.
-- [Codebase Map](docs/architecture/CODEBASE_MAP.md) — where code lives and ownership boundaries.
-
-### 4. Targeted References
-
-- [BFF Security Review](docs/bff-security-review.md)
-- [External Identity Binding (D8)](docs/identity-binding.md)
-- [BFF Boundary ADR](docs/bff-boundary-adr.md)
-- [Client IP Trust ADR](docs/client-ip-trust-adr.md)
-- [Configuration Reference](docs/CONFIG_REFERENCE.md)
-- [Deployment Guide](DEPLOYMENT.md)
-
-### 5. History (Read Only When Needed)
-
-- [Architecture status ledger](docs/architecture-status.md) — historical `P0-00`…`P0-06` namespace; current status is in the engineering plan.
-- [Architecture backlog](docs/architecture/ARCHITECTURE_BACKLOG.md) — superseded as a work plan by [ADR-001](docs/ADR-001-multitenant-data-access-boundary.md); relevant open performance work is carried into the authoritative engineering plan.
-- [Pre-SaaS architecture backlog](docs/architecture/PRE_SAAS_ARCHITECTURE_BACKLOG.md) — archived completion record.
-- [Earlier architecture cycle archive](docs/archive/architecture-2026-08-31/README.md) — prior backlog, status ledger, and worklog.
-- [Engineering plan detail records](docs/archive/engineering-plan-detail-2026-12-08.md) — the long "what landed" essays moved out of the plan's Sequencing table, kept verbatim.
-- [Architecture ledger retro notes](docs/archive/architecture-status-detail-2026-12-08.md) — the long retro notes moved out of the architecture status ledger, kept verbatim.
-- [Completed plan records](docs/superpowers/plans/) — implementation history, not current work instructions. Task-level SDD records (briefs, reviews, diffs, progress logs) are agent working state kept in a local `.superpowers/` directory and deliberately not tracked: they are process evidence, not source, and the decisions that mattered from them are recorded in [`docs/REMAINING_ENGINEERING_PLAN.md`](docs/REMAINING_ENGINEERING_PLAN.md) and the architecture records.
-
-### 6. Documentation Policy
-
-- [Documentation Lifecycle](docs/DOCUMENTATION_LIFECYCLE.md) — policy and current document registry.
-- [Documentation Lifecycle Control](docs/documentation-lifecycle-control.md) — historical record of the policy implementation.
-
-## Deployment Intent
-
-- Primary production design: `backend-api` + `backend-worker` + `spa-bff` + `spa-web`.
-- Streamlit runtime is retired from active deployment and launch paths.
-- Runtime behavior is backend-segregated: `spa-bff` is the only client of `backend-api`; frontend reads/writes and heavy jobs are backend-owned (fail-closed on backend transport failure). There is no in-process Python HTTP client or embedded backend launcher.
-- Corporate deployments (AWS/ECS/Kubernetes/VM) should follow [DEPLOYMENT.md](DEPLOYMENT.md).
-
-## Workspace tooling
-
-This repository uses workspace manifests to make its service boundaries explicit:
-
-- Python dependencies are declared in the root `pyproject.toml` and resolved with `uv`.
-- JavaScript services are declared as npm workspaces in the root `package.json`.
-- The root `package-lock.json` is the single JavaScript lockfile for both workspaces; `spa-bff/` and `spa-web/` have no lockfile of their own.
-
-From the repository root, use `uv sync --group dev` for Python tooling and `npm ci` for both JavaScript workspaces. `backend_app/requirements.txt` is now treated as a generated compatibility export (created from `pyproject.toml`/`uv.lock`) for legacy installation surfaces only.
-### Package inventory and ownership
-
-| Manifest | Owner | Purpose | Canonical command |
-|---|---|---|---|
-| `pyproject.toml` + `uv.lock` (root) | Python backend (`backend_app/` + shared `src/`) | Authoritative Python dependencies and dev tooling | `uv sync --group dev`, `uv run pytest -q` |
-| `backend_app/requirements.txt` | Generated compatibility export | Legacy pip installs only; do not edit by hand | `uv run python scripts/export_requirements.py` |
-| `package.json` + `package-lock.json` (root) | npm workspaces `spa-bff`, `spa-web` | Canonical JS install/test/build entrypoint | `npm ci`, `npm test`, `npm run build` |
-| `spa-web/package.json` | Next.js SPA (`spa-web/`); workspace member of the root lockfile | Presentation, browser state, generated API client | `npm --prefix spa-web run dev`, `npm --prefix spa-web test --silent` |
-| `spa-bff/package.json` | Browser-facing BFF (`spa-bff/`); workspace member of the root lockfile | Session mediation, allowlisted proxy, signing | `npm --prefix spa-bff run dev`, `npm --prefix spa-bff test` |
-| `alembic.ini` + `alembic/` | Persistence (`src/models.py`, `src/database.py`) | Schema migrations for provisioned databases | `uv run alembic upgrade head` |
-
-Decision: keep npm workspaces (root `package.json` lists `spa-bff` and
-`spa-web`) with isolated service manifests per sub-application. Root-level
-`npm ci`/`npm test` are the canonical monorepo operations; run a service's
-scripts with `npm --prefix <service> run ...` or
-`npm run ... --workspace <service>`, which use the root install. Do not run
-`npm install` inside a service directory: it would create a second lockfile that
-CI and Docker do not install from. No pnpm migration is planned.
-
-Generated artifacts (`pytest-results*.xml`, `coverage/`, `.next/`, `dist/`,
-`*.tsbuildinfo`, `.cache/`, Python caches, local `.env` files, `tmp/`,
-`logs/`) are git-ignored and CI fails if they are tracked
-(`scripts/check_generated_artifacts.py`, wired into `just contracts` and CI).
-### Cross-platform task runner
-
-The root `justfile` is the canonical cross-platform developer command surface.
-Install [just](https://github.com/casey/just), then run commands from the
-repository root:
-
-```bash
-just install
-just test
-just typecheck
-just build
-just check
-```
-
-### Release Promotion Path
-
-Use this order for every pre-release and production release:
-
-1. **CI build and test:** GitHub Actions builds the application, runs the test suite, checks API artifacts, and produces the release image.
-2. **Staging deployment:** Deploy the exact commit-SHA images published to private GHCR to the Darkube staging environment.
-3. **Staging evidence gate:** Run health, migration-state, authentication, BFF, and smoke checks. Do not promote an image that fails any required check.
-4. **Production approval:** Require an explicit release approval after staging evidence is available.
-5. **Production deployment:** Promote the same image tag to production; rebuilding between staging and production is not allowed.
-6. **Rollback readiness:** Keep the previous known-good image tag and use the documented image-based rollback procedure if production verification fails.
-7. **Signature verification:** Run the GitHub Actions GHCR signature verification workflow against the release manifest and require it to pass before production promotion.
-8. **Production promotion:** Run the production promotion workflow with the exact manifest and staging verification run IDs, obtain the protected production approval, and deploy the resulting digest-pinned promotion record through Darkube.
-
-Environment responsibilities:
-
-- `CI`: build and test only.
-- `Staging`: deploy candidates and collect release evidence.
-- `Production`: deploy only an approved image already validated in staging.
-
-#### Build -> release -> run contract
-
-The release unit is an immutable, commit-addressable artifact set. CI builds
-the web, BFF, backend API, and worker artifacts from one commit, using the
-repository lockfiles and the workflow's pinned build inputs. Each image is
-published to private GHCR with its commit-SHA identity, and the release
-manifest records the image digests, source commit, signatures, and required
-staging evidence.
-
-Release promotion moves that manifest, not source code or a newly rebuilt
-image. Staging and production must run the same digest-pinned image references;
-production is blocked if the manifest, signature, or staging evidence does not
-match. A rollback selects the previous known-good manifest and redeploys its
-paired API, worker, BFF, and web digests.
-
-Run-time configuration and secrets are injected by the target environment and
-are never baked into an image. Migrations are an explicit release operation,
-separate from application startup. Health checks verify the running release,
-and the release record is retained with the deployment evidence.
-
-The local development command `docker compose up -d --build` is intentionally
-not a production release procedure: it creates local images and may rebuild
-from the working tree. A staging or production run must pull the approved
-release digests and start without rebuilding.
-
-#### Horizontal concurrency and scaling
-
-Horizontal concurrency is a first-class deployment lever and is adjusted per
-service rather than by scaling the entire stack uniformly:
-
-- `backend-api`: add HTTP replicas or process workers for independent request
-  concurrency; keep each replica stateless and behind the service ingress.
-- `backend-worker`: add worker replicas for queue throughput; job claiming is
-  database-coordinated so multiple consumers do not process the same job.
-- `spa-bff`: add replicas for browser-facing session and request handling; its
-  session configuration must remain compatible across replicas.
-- `spa-web`: add replicas when static/document serving is the bottleneck.
-- `postgres`: remains a backing service; app replica counts do not imply
-  database scaling and database capacity must be assessed separately.
-
-For ordinary Docker Compose operations, use explicit service scaling; do not
-assume a `deploy.replicas` value is applied by `docker compose up`:
-
-```sh
-docker compose -f deploy/docker/docker-compose.yml up -d \
-  --scale backend-api=2 \
-  --scale backend-worker=2 \
-  --scale spa-bff=2 \
-  --scale spa-web=2
-```
-
-For Kubernetes, set the corresponding Deployment replica counts or use
-`kubectl scale deployment`. After changing concurrency, record service health,
-queue depth, database connection usage, and latency in the deployment
-evidence. Provider-specific ingress and restart behavior remains a required
-external verification step.
-
-For deployment configuration, hardening, and operational procedures, see
-[DEPLOYMENT.md](DEPLOYMENT.md) and
-[docs/DEPLOYMENT_OPERATIONS_GUIDE.md](docs/DEPLOYMENT_OPERATIONS_GUIDE.md).
-For the factor-by-factor SaaS operations evidence ledger, see
-[docs/saas/twelve-factor-evidence.md](docs/saas/twelve-factor-evidence.md).
-For the explicit provider evidence runbook (Darkube + Hamravesh), use
-[docs/saas/provider-evidence-checklist.md](docs/saas/provider-evidence-checklist.md).
-For the GHCR image contract and Darkube registry setup, see
-[deploy/ghcr/README.md](deploy/ghcr/README.md).
-For production database backup and restore onboarding, see
-[docs/saas/hamravesh-backup-onboarding.md](docs/saas/hamravesh-backup-onboarding.md).
-
-### Darkube Configuration Checklist
-
-Configure Darkube once for the private pre-release or production target:
-
-1. Create an isolated Darkube project or namespace for the environment.
-2. Add a private GHCR registry connection using a read-only package credential.
-3. Create four image-based applications: `web`, `bff`, `api`, and `worker`.
-4. Configure all applications with the same commit SHA:
-   - Web: `ghcr.io/<owner>/<repository>/web:<commit-sha>` on port `3000`.
-   - BFF: `ghcr.io/<owner>/<repository>/bff:<commit-sha>` on port `3001`.
-   - API: `ghcr.io/<owner>/<repository>/backend:<commit-sha>` on port `8100`.
-   - Worker: `ghcr.io/<owner>/<repository>/backend:<commit-sha>` with no HTTP port.
-5. Set the API and worker commands to `python -m backend_app.run_api` and
-   `python -m backend_app.worker`; keep the web and BFF image defaults.
-6. Set application secrets in Darkube, including the private database URL,
-   service token, signing secret, session secret, and bootstrap password.
-7. Keep the API, worker, and database private; expose only the web and, when
-   required by browser routing, the BFF through HTTPS.
-
-Do not configure Darkube to clone the private GitHub repository or rebuild the
-image. Deploy only commit-SHA images published by GitHub Actions. Validate the
-staging deployment before promoting the same image tag to production.
-
-### Production Database Recovery Prerequisite
-
-Production customer-data onboarding is currently blocked pending the first
-real Hamravesh backup and restore rehearsal. The repository contains the
-provider-neutral contracts and evidence validator, but no provider-backed
-recovery operation has been executed yet.
-
-When the provider account is available:
-
-1. Select the Hamravesh managed PostgreSQL database and configure its backup
-   schedule, retention, encryption, and off-site policy.
-2. Create an isolated, private restore target; never restore over production.
-3. Execute a real restore and record only sanitized provider IDs, statuses,
-   checksums, timestamps, measured RPO/RTO, and the accountable operator.
-4. Run `scripts/verify_recovery_evidence.py` against the sanitized evidence.
-5. Store the verified recovery evidence with the release and environment
-   records before introducing persistent customer data.
-
-The disposable pre-release environment may continue using `deferred` backup
-settings with synthetic data only. Do not carry that setting into a customer
-environment. See [Hamravesh production backup onboarding](docs/saas/hamravesh-backup-onboarding.md)
-for the complete procedure.
-
-For the containerized local stack:
-
-```bash
-just start
-just health
-just stop
-```
-
-The cross-platform `just` commands and Docker Compose are the primary operator paths. Windows launchers remain supported under `scripts/windows/` for local compatibility.
-
-## SPA BFF
-
-This repository includes a Node.js BFF service for browser-facing API mediation:
-- Path: `spa-bff/`
-- Purpose: expose only allowlisted browser-facing routes while keeping `backend-api` private/internal.
-- Auth model: BFF attaches internal service token and request-signing headers server-side.
-
-Run locally:
-
-```bash
-npm ci
-OKR_BACKEND_API_URL=http://127.0.0.1:8100 \
-OKR_BACKEND_SERVICE_TOKEN=CHANGE_ME \
-OKR_BACKEND_SIGNING_SECRET=CHANGE_ME \
-npm run dev --workspace spa-bff
-```
-
-Docker Compose:
-
-```bash
-docker compose -f deploy/docker/docker-compose.yml up -d --build backend-api backend-worker spa-bff
-```
-
-## SPA Web
-
-A Next.js frontend is the primary UI:
-- Path: `spa-web/`
-- Uses Next.js API route proxying to BFF for `/api/backend/*` and `/api/session/*` calls.
-- Unified SPA report/dashboards/check-in/admin workflow.
-
-Run locally:
-
-```bash
-npm ci
-npm run dev --workspace spa-web
-```
-
-Docker Compose:
-
-```bash
-docker compose -f deploy/docker/docker-compose.yml up -d --build backend-api backend-worker spa-bff spa-web
-```
-
-Compose uses the local `postgres` service from `deploy/docker/docker-compose.yml` by default when `OKR_DATABASE_URL` is not provided.
-This keeps local integration aligned with production PostgreSQL behavior.
-
-Windows quick launcher (repo root):
-
-```bat
-scripts\\windows\\run_hybrid_app.bat
-```
-
-Windows local launcher (no Docker, backend API + backend worker + BFF + SPA):
-
-```bat
-scripts\\windows\\run_hybrid_app_local.bat
-```
-
-Database URL resolution precedence for the local launcher:
-`OKR_DATABASE_URL` env -> `DATABASE_URL` env -> `deploy/docker/.env`.
-
-If startup fails, review local logs under `tmp/local-hybrid-logs/`.
-
-## Quickstart (Local Development - SPA First)
-
-Run commands from repository root (`okr`).
-
-Prerequisites:
-
-- Python 3.11+
-- A reachable Postgres/Supabase database (recommended)
-- Database URL set as `OKR_DATABASE_URL` (recommended) or `DATABASE_URL` (alias)
-
-Local launcher fallback behavior:
-- `scripts/windows/run_hybrid_app_local.bat` can fall back to local SQLite at `tmp/okr-local-dev.sqlite3` only when explicitly enabled.
-- Control fallback with:
-  - `OKR_LOCAL_DB_FALLBACK=true|false` (default: `false`)
-  - `OKR_LOCAL_DB_RESET=true|false` (default: `false`, set `true` to rebuild local SQLite on launch)
-- If your network blocks Postgres ports (`5432`/`6543`), verify Supabase HTTPS access over port `443`:
-  - `python scripts/supabase_https_probe.py --url https://<project-ref>.supabase.co`
-  - Optional API key checks use `SUPABASE_SERVICE_ROLE_KEY` or `SUPABASE_ANON_KEY` (the probe script only; the app does not read them).
-- The former `supabase_api` HTTPS data-access mode was removed. `OKR_DATA_ACCESS_MODE` accepts only `database`; any other value stops startup with an error.
-
-Set database URL (required):
-
-Windows PowerShell:
-
-```powershell
-$env:OKR_DATABASE_URL="postgresql://USER:PASSWORD@HOST:5432/DBNAME"
-```
-
-macOS/Linux bash:
-
-```bash
-export OKR_DATABASE_URL="postgresql://USER:PASSWORD@HOST:5432/DBNAME"
-```
-
-Verify environment (required):
-
-Windows PowerShell:
-
-```powershell
-if (-not $env:OKR_DATABASE_URL -and -not $env:DATABASE_URL) { throw "Set OKR_DATABASE_URL or DATABASE_URL first." }
-```
-
-macOS/Linux bash:
-
-```bash
-test -n "$OKR_DATABASE_URL$DATABASE_URL" || { echo "Set OKR_DATABASE_URL or DATABASE_URL first."; exit 1; }
-```
-
-Run:
-
-Windows PowerShell:
-
-```powershell
-.\scripts\windows\run_hybrid_app_local.bat
-```
-
-macOS/Linux bash:
-
-```bash
-python -m venv .venv
-source .venv/bin/activate
-pip install -r backend_app/requirements.txt
-export OKR_DATABASE_URL='postgresql+psycopg://...'
-python -m backend_app.run_api &
-python -m backend_app.worker &
-npm ci
-npm run dev --workspace spa-bff &
-npm run dev --workspace spa-web
-```
-
-Optional provider health check:
-
-```bash
-python scripts/ai_provider_health_check.py
-```
-
-Success check (local):
-1. SPA is reachable at `http://127.0.0.1:3000`.
-2. Browser opens the login screen.
-3. After login, the Atlas workspace loads.
-
-## Quickstart (Self-Hosted Docker Compose)
-
-Prerequisites:
-
-- Docker Desktop (or Docker Engine + Docker Compose v2 plugin)
-- `deploy/docker/.env` is present and configured
-- Network access for pulling images/packages
-
-Windows PowerShell:
-
-```powershell
-Copy-Item deploy/docker/.env.example deploy/docker/.env
-python scripts/check_deploy_config.py --mode runtime --env-file deploy/docker/.env
-docker compose -f deploy/docker/docker-compose.yml up -d --build
-```
-
-macOS/Linux bash:
-
-```bash
-cp deploy/docker/.env.example deploy/docker/.env
-python scripts/check_deploy_config.py --mode runtime --env-file deploy/docker/.env
-docker compose -f deploy/docker/docker-compose.yml up -d --build
-```
-
-Then follow full production hardening in:
-
-- [DEPLOYMENT.md](DEPLOYMENT.md)
-- [docs/DEPLOYMENT_OPERATIONS_GUIDE.md](docs/DEPLOYMENT_OPERATIONS_GUIDE.md)
-
-Success check (self-hosted):
-1. `docker compose -f deploy/docker/docker-compose.yml ps` shows services running.
-2. UI is reachable at configured host/port.
-3. Login works and the Atlas workspace opens.
-
-## Security Defaults (Production)
-
-- Keep backend API private (internal only).
-- Set a strong `OKR_BACKEND_SERVICE_TOKEN`.
-- Set a strong `OKR_BACKEND_SIGNING_SECRET`.
-- Set a strong `OKR_BOOTSTRAP_ADMIN_PASSWORD`.
-- Use least-privilege DB role (not `postgres`).
-- Keep fail-open toggles disabled in production.
-- Keep `ALLOW_EXTERNAL_AI=false` unless policy-approved.
-
-See authoritative config policy in [docs/CONFIG_REFERENCE.md](docs/CONFIG_REFERENCE.md).
-
-## Developer Fast Loop
-
-### Disposable local development
-
-For the fastest safe first run, use the isolated disposable development
-workflow. It uses the existing PostgreSQL-backed stack, a dedicated Compose
-project named `okr-dev`, and a small synthetic OKR hierarchy:
+| "Close daily support tickets within SLA." | BAU | Ticketing or operations system. |
+| "Hold weekly sync meetings." | BAU | Manager routine or project plan outside the app. |
+| "Update the dashboard every day." | BAU | Operational hygiene, not strategic progress. |
+| "Reduce average ticket resolution time from 36h to 12h this quarter." | OKR | Atlas, as a Key Result with baseline, target, and measured check-ins. |
+
+See [OKR_BAU_BOUNDARY_GUIDE.md](docs/OKR_BAU_BOUNDARY_GUIDE.md) for the full
+policy.
+
+## Core Concepts
+
+- **Atlas:** the main in-app workspace after sign-in (Focus Initiative, Focus
+  Map, and Inspector).
+- **Objective and Key Result:** a qualitative strategic objective paired with
+  measurable Key Results that define baseline, current value, target, and
+  deadline.
+- **Initiative:** deliberate change work attached to a Key Result. Each
+  Initiative tracks estimated time and an `effort_ratio` (time spent versus
+  estimate), which may exceed 100. Effort and Initiative status are execution
+  signals only: they never feed Key Result, Objective, or Goal outcome scores.
+- **Outcome progress:** comes exclusively from measured Key Result values and
+  check-ins, never from activity or Initiative volume.
+
+See the [Glossary and writing standard](docs/GLOSSARY.md) for definitions and
+wording guidance.
+
+## First 5 Minutes in Atlas
+
+1. Sign in and open Atlas.
+2. Select your cycle (managers and admins) or continue in the manager-assigned
+   cycle (members).
+3. Open an Objective or Key Result in Focus Map and switch lenses (`Focus`,
+   `Health`, `Owner`) to review priorities.
+4. Start an Initiative timer, set an estimated time, then stop it with a short
+   summary. The resulting `effort_ratio` is an execution signal, not outcome
+   progress.
+5. Use the AI Analysis action below Focus Map to analyze Key Results and review
+   results in their Inspector modals.
+
+## Quickstart: Disposable Local Stack
+
+The fastest safe way to explore the product with synthetic data. It uses the
+existing PostgreSQL-backed stack under an isolated Compose project named
+`okr-dev`.
+
+Prerequisites: [just](https://github.com/casey/just), `uv`, Node.js with npm, and
+Docker with Compose.
 
 ```bash
 just install
@@ -630,53 +123,322 @@ just dev-reset
 just dev-status
 ```
 
-`dev-reset` removes only the `okr-dev` containers and volumes, starts
-PostgreSQL, applies the current schema as an explicit one-off operation, seeds
-the synthetic administrator/team/cycle/goal/objective/key-result/initiative
-hierarchy, and then starts the API, worker, BFF, and web services. The local
-web URL is `http://127.0.0.1:3000`; API and BFF health URLs are
-`http://127.0.0.1:8100/healthz` and `http://127.0.0.1:3001/healthz`.
+What starts:
 
-The default login username is `admin`. A temporary password is generated for a
-reset and printed only in the invoking terminal. To choose a stable local
-password, set `OKR_DEV_ADMIN_PASSWORD` before running `just dev-reset`.
-`just dev-seed` repairs or adds the synthetic hierarchy without deleting the
-database; `just dev-clean` removes the disposable environment completely.
+- Web UI: `http://127.0.0.1:3000`
+- BFF health: `http://127.0.0.1:3001/healthz`
+- Backend API health: `http://127.0.0.1:8100/healthz`
 
-This workflow is for local synthetic data only. It does not read production
-configuration, does not create customer data, and is not a production release,
-backup, restore, or Darkube deployment procedure.
+The default login is `admin`. `just dev-reset` generates a temporary password
+and prints it only in the invoking terminal. Set `OKR_DEV_ADMIN_PASSWORD` before
+running it to choose a stable local password.
+
+`just dev-reset` rebuilds only the `okr-dev` environment and synthetic OKR
+hierarchy. `just dev-seed` repairs or adds the synthetic hierarchy without
+deleting the database; `just dev-clean` removes the disposable environment.
+
+This workflow is for synthetic local data only. It does not read production
+configuration, create customer data, or replace a production release, backup,
+restore, or deployment procedure.
+
+## Quickstart: Local Processes
+
+Requirements: a reachable PostgreSQL database and a configured database URL.
+`OKR_DATA_ACCESS_MODE` accepts only `database`; the former `supabase_api`
+HTTPS data-access mode has been removed.
+
+Set the database URL (the `DATABASE_URL` alias is also accepted):
+
+```bash
+export OKR_DATABASE_URL="postgresql+psycopg://USER:PASSWORD@HOST:5432/DBNAME"
+```
+
+```powershell
+$env:OKR_DATABASE_URL="postgresql+psycopg://USER:PASSWORD@HOST:5432/DBNAME"
+```
+
+Install dependencies and apply migrations:
+
+```bash
+just install
+uv run alembic upgrade head
+```
+
+Then run each long-lived process in its own terminal:
+
+```bash
+uv run python -m backend_app.run_api
+uv run python -m backend_app.worker
+npm run dev --workspace spa-bff
+npm run dev --workspace spa-web
+```
+
+The BFF requires `OKR_BACKEND_API_URL` (for example
+`http://127.0.0.1:8100`), `OKR_BACKEND_SERVICE_TOKEN`, and
+`OKR_BACKEND_SIGNING_SECRET`; set `BFF_SESSION_SECRET` outside development. The
+API and BFF must share the same token and signing secret. See
+[spa-bff/README.md](spa-bff/README.md) and the
+[Configuration Reference](docs/CONFIG_REFERENCE.md) for the full environment
+contract.
+
+On Windows, `scripts/windows/run_hybrid_app_local.bat` wraps the local
+multi-process path, and `scripts/windows/run_hybrid_app.bat` wraps the Docker
+Compose stack. See the [launcher command matrix](docs/launcher-command-matrix.md)
+for all supported and retired launchers.
+
+The former `supabase_api` mode is removed; PostgreSQL is the supported path.
+For Windows launchers and legacy local startup commands, see the
+[launcher command matrix](docs/launcher-command-matrix.md). If startup fails,
+review local logs under `tmp/local-hybrid-logs/` and the
+[troubleshooting guide](docs/TROUBLESHOOTING.md).
+
+Success check: the UI at `http://127.0.0.1:3000` shows the login screen, and
+signing in opens Atlas.
+
+## Quickstart: Self-Hosted Docker Compose
+
+Prerequisites: Docker Engine or Docker Desktop with Compose v2, and the
+repository checked out.
+
+```bash
+cp deploy/docker/.env.example deploy/docker/.env
+python scripts/check_deploy_config.py --mode runtime --env-file deploy/docker/.env
+docker compose -f deploy/docker/docker-compose.yml up -d --build
+```
+
+On PowerShell, use `Copy-Item deploy/docker/.env.example deploy/docker/.env` in
+place of `cp`. Docker Compose starts the primary production-shape stack:
+
+- `postgres`
+- `backend-api`
+- `backend-worker`
+- `spa-bff`
+- `spa-web`
+
+The stack uses the local PostgreSQL service by default when
+`OKR_DATABASE_URL` is not provided. This keeps local integration aligned with
+production PostgreSQL behavior. `just start`, `just health`, and `just stop`
+wrap the Compose stack once `.env` is configured.
+
+Migrations are an explicit release operation, not an application startup side
+effect. Run them with the release procedure, for example `uv run alembic
+upgrade head` against the provisioned environment.
+
+Success check: `docker compose -f deploy/docker/docker-compose.yml ps` shows the
+services running, the UI is reachable at the configured host and port, and
+signing in opens Atlas.
+
+For deployment hardening, secrets, ingress, rollback, and recovery, read
+[DEPLOYMENT.md](DEPLOYMENT.md),
+[DEPLOYMENT_OPERATIONS_GUIDE.md](docs/DEPLOYMENT_OPERATIONS_GUIDE.md), and the
+[Configuration Reference](docs/CONFIG_REFERENCE.md).
+
+## Development and Testing
+
+`justfile` at the repository root is the canonical cross-platform command
+surface. Typical commands:
+
+```bash
+just install       # uv sync --group dev + npm ci
+just test          # pytest + JavaScript workspace tests
+just lint          # Ruff + ESLint
+just typecheck     # SPA and BFF TypeScript checks
+just build         # build both JavaScript workspaces
+just contracts     # repo contract checks
+just check         # lint + typecheck + test + contracts
+```
+
+Additional useful commands:
 
 ```bash
 pre-commit run --all-files
 python scripts/check_docs_hq_links.py
 python -m pytest -q
-```
-
-Benchmark hot paths when changing performance-sensitive code:
-
-```bash
 python scripts/perf_hotpaths.py
 ```
 
-Run Playwright SPA happy-path e2e test (login -> focus map -> start timer):
-
-Windows PowerShell:
-
-```powershell
-$env:OKR_RUN_PLAYWRIGHT_SPA_E2E="1"
-python -m pytest -q tests/test_e2e_playwright_spa_login_to_atlas.py
-```
-
-macOS/Linux bash:
+Run the Playwright SPA happy path when needed:
 
 ```bash
-export OKR_RUN_PLAYWRIGHT_SPA_E2E=1
-python -m pytest -q tests/test_e2e_playwright_spa_login_to_atlas.py
+OKR_RUN_PLAYWRIGHT_SPA_E2E=1 python -m pytest -q tests/test_e2e_playwright_spa_login_to_atlas.py
 ```
 
-Install browser runtime once if needed:
+On PowerShell, set the variable with
+`$env:OKR_RUN_PLAYWRIGHT_SPA_E2E="1"` before running pytest. Install Chromium
+once with `playwright install chromium` if needed.
 
-```bash
-playwright install chromium
-```
+Generated artifacts (`pytest-results*.xml`, `coverage/`, `.next/`, `dist/`,
+`*.tsbuildinfo`, `.cache/`, Python caches, local `.env` files, `tmp/`, and
+`logs/`) are git-ignored and CI fails if they are tracked.
+
+## Repository Layout and Tooling
+
+| Path | Purpose |
+| --- | --- |
+| `backend_app/` + `src/` | FastAPI backend, worker, domain logic, and shared Python modules |
+| `spa-bff/` | Node.js browser-facing BFF: session mediation, allowlisted proxy, request signing |
+| `spa-web/` | Next.js SPA: Atlas workspace and browser state |
+| `alembic/` + `src/models.py` | Schema migrations and persistence models |
+| `deploy/` | Docker Compose, Dockerfiles, Darkube, and GHCR deployment assets |
+| `scripts/` | Development, verification, evidence, and operational tooling |
+| `docs/` | Product guides, architecture records, plans, runbooks, and templates |
+
+Dependency and command rules:
+
+- Python dependencies are declared in the root `pyproject.toml` and resolved
+  with `uv` (`uv.lock` is the lockfile). `backend_app/requirements.txt` is a
+  generated compatibility export; do not edit it by hand.
+- JavaScript services are npm workspaces declared in the root `package.json`.
+  `package-lock.json` at the root is the single lockfile for both `spa-bff/` and
+  `spa-web/`. Do not run `npm install` inside a service directory; it creates a
+  second lockfile that CI and Docker do not use.
+- Use `npm ci` from the root for installation and
+  `npm run <script> --workspace <service>` or
+  `npm --prefix <service> run <script>` for a single service.
+
+## Deployment Intent
+
+The primary production design is `backend-api` + `backend-worker` + `spa-bff` +
+`spa-web`. Streamlit runtime is retired from active deployment and launch paths.
+Runtime behavior is backend-segregated: `spa-bff` is the only client of
+`backend-api`; frontend reads and writes and heavy jobs are backend-owned and
+fail closed on backend transport failure. There is no in-process Python HTTP
+client or embedded backend launcher.
+
+Corporate deployments on AWS, ECS, Kubernetes, or VMs should follow
+[DEPLOYMENT.md](DEPLOYMENT.md).
+
+### Release Path
+
+1. **CI build and test:** build immutable images from one commit and produce the
+   release manifest with image digests and source commit identity.
+2. **Staging deployment:** deploy those exact commit-SHA images to the staging
+   environment.
+3. **Staging evidence gate:** run health, migration-state, authentication, BFF,
+   and smoke checks; do not promote a failing image.
+4. **Signature and approval:** verify GHCR signatures and obtain protected
+   production approval.
+5. **Production promotion:** promote the same digest-pinned images without
+   rebuilding; migrations remain an explicit release operation.
+6. **Rollback readiness:** retain the previous known-good release and use the
+   documented image-based rollback procedure if verification fails.
+
+Staging and production must run the same digest-pinned image references.
+Configuration and secrets are injected by the target environment and never
+baked into images. The local `docker compose up -d --build` path is for local
+development, not a production release procedure.
+
+Release-specific references:
+
+- [DEPLOYMENT.md](DEPLOYMENT.md)
+- [Prerelease runbook](docs/saas/prerelease-runbook.md)
+- [Release go/no-go checklist](docs/saas/release-go-no-go-checklist.md)
+- [Migration and rollback runbook](docs/migration-rollback-runbook.md)
+- [GHCR deployment assets](deploy/ghcr/README.md)
+
+### Security Defaults for Production
+
+- Keep `backend-api` private; expose only the browser-facing entrypoints through
+  the approved topology.
+- Set strong, unique values for `OKR_BACKEND_SERVICE_TOKEN`,
+  `OKR_BACKEND_SIGNING_SECRET`, and `OKR_BOOTSTRAP_ADMIN_PASSWORD`.
+- Use a least-privilege database role, not `postgres`.
+- Keep fail-open toggles disabled in production.
+- Keep `ALLOW_EXTERNAL_AI=false` unless policy-approved.
+- Never store credentials, cookies, connection strings, or raw customer data in
+  the repository or evidence artifacts.
+
+See the authoritative [Configuration Reference](docs/CONFIG_REFERENCE.md) and
+[BFF security review](docs/bff-security-review.md).
+
+### External Decisions and Production Readiness
+
+Provider-backed backup and restore, measured RPO/RTO, a live paired rollback
+rehearsal, a named operations owner, and explicit real-data approval require
+decisions or evidence outside this repository. They are tracked, with owners
+and dates, in the [External Decision Sign-Off Register](docs/EXTERNAL_DECISIONS.md).
+
+`just saas-evidence` runs the fail-closed Phase 1 evidence check. It is expected
+to fail until provider evidence, a named operations owner, real-data approval,
+and the attestation secret are present. Real customer data onboarding remains
+blocked until those gates are recorded.
+
+## Documentation HQ
+
+Use this index to find the current source of truth. For a first visit, start with
+the [Start Here](#start-here) paths above.
+
+### Product and Roles
+
+- [Working Guide](docs/WORKING_GUIDE.md) — project posture, workstreams, and local environment facts.
+- [Glossary and writing standard](docs/GLOSSARY.md) — OKR vocabulary and wording guidance.
+- [Design philosophy and the BAU boundary](docs/DESIGN_PHILOSOPHY.md) — why Atlas is a strategy cockpit.
+- [User Guide](docs/USER_GUIDE.md) — member workflows and daily Atlas use.
+- [Manager Playbook](docs/MANAGER_PLAYBOOK.md) — manager cadence, coaching, and pilot-to-scale discipline.
+- [Admin Guide](docs/ADMIN_GUIDE.md) — administration, users, teams, cycles, backups, and audit.
+- [AI Features Guide](docs/AI_FEATURES_GUIDE.md) — AI analysis behavior and policy boundaries.
+
+### Rollout, Pilots, and Templates
+
+- [OKR Rollout Guide](docs/OKR_ROLLOUT_GUIDE.md) — enterprise rollout model, pilot design, and scaling.
+- [OKR/BAU boundary guide](docs/OKR_BAU_BOUNDARY_GUIDE.md) — separation policy and review rules.
+- [OKR Lifecycle Guide](docs/OKR_LIFECYCLE_GUIDE.md) — lifecycle states and transitions.
+- [Pilot Evidence Records](docs/pilots/README.md) — completed pilot records; currently none.
+- [Rollout Charter template](docs/templates/OKR_ROLLOUT_CHARTER_TEMPLATE.md)
+- [Rollout Readiness Checklist](docs/templates/OKR_ROLLOUT_READINESS_CHECKLIST.md)
+- [Pilot Retrospective Survey template](docs/templates/OKR_PILOT_RETRO_SURVEY_TEMPLATE.md)
+- [Pilot Evidence Record template](docs/templates/OKR_PILOT_EVIDENCE_RECORD_TEMPLATE.md)
+- [BAU Release Log template](docs/templates/OKR_BAU_RELEASE_LOG_TEMPLATE.md)
+
+### Current Work and Decisions
+
+- [Remaining Engineering Plan](docs/REMAINING_ENGINEERING_PLAN.md) — **authoritative** register of open work, sequencing, and acceptance tests; status gated by ADR-002.
+- [ADR-002: Pilot Validation Gates Further Engineering](docs/ADR-002-pilot-validation-gates-engineering.md) — engineering freeze and reopening gate.
+- [External Decision Sign-Off Register](docs/EXTERNAL_DECISIONS.md) — provider, RPO/RTO, rollback, ownership, and real-data decisions.
+- [ADR-001: Multi-Tenant Data Access Boundary](docs/ADR-001-multitenant-data-access-boundary.md) — rejected model; single-tenant isolation remains the only supported SaaS model.
+- [Operating model decision](docs/operating-model-decision.md) — product operating model and boundaries.
+- [Enterprise SaaS Roadmap](docs/architecture/ENTERPRISE_SAAS_ROADMAP.md) — source of intent, gated by ADR-002.
+- [Remaining Engineering Execution Plan](docs/superpowers/plans/2026-09-23-remaining-engineering-execution.md) — Superpowers task packets and integration gates.
+
+### Architecture
+
+- [Architecture](docs/architecture/ARCHITECTURE.md) — how the system fits together.
+- [Codebase Map](docs/architecture/CODEBASE_MAP.md) — where code lives and ownership boundaries.
+- [Architecture boundaries](docs/architecture-boundaries.md) — module and service boundary rules.
+- [Identity binding](docs/identity-binding.md) — external identity and binding contract.
+
+### Deployment, Operations, and Recovery
+
+- [Deployment Guide](DEPLOYMENT.md) — production and self-hosted deployment procedures.
+- [Deployment Operations Guide](docs/DEPLOYMENT_OPERATIONS_GUIDE.md) — operations and hardening procedures.
+- [Configuration Reference](docs/CONFIG_REFERENCE.md) — authoritative runtime configuration.
+- [Docker Compose guide](docs/DOCKER_COMPOSE.md) — Compose topology and local stack notes.
+- [Troubleshooting](docs/TROUBLESHOOTING.md) — incident diagnosis and common failures.
+- [Observability and Runbooks](docs/OBSERVABILITY_AND_RUNBOOKS.md) — health checks, logs, and incident response.
+- [Operations Readiness and Recovery Guide](docs/OPS_READINESS_AND_RECOVERY_GUIDE.md) — recovery and retention drills.
+- [Migration and Rollback Runbook](docs/migration-rollback-runbook.md) — schema migration and application rollback.
+- [Prerelease Runbook](docs/saas/prerelease-runbook.md) — staging and pre-release procedure.
+- [Release Go/No-Go Checklist](docs/saas/release-go-no-go-checklist.md) — release readiness gates.
+- [Provider Evidence Checklist](docs/saas/provider-evidence-checklist.md) — sanitized provider evidence capture.
+- [Hamravesh Backup Onboarding](docs/saas/hamravesh-backup-onboarding.md) — provider backup and restore onboarding.
+- [Launcher Command Matrix](docs/launcher-command-matrix.md) — supported local launchers and retired commands.
+- [Quality Gate Baseline](docs/QUALITY_GATE_BASELINE.md) — current quality gate exceptions and deadlines.
+
+### Security and Release Controls
+
+- [BFF Security Review](docs/bff-security-review.md)
+- [BFF Boundary ADR](docs/bff-boundary-adr.md)
+- [Client IP Trust ADR](docs/client-ip-trust-adr.md)
+- [BFF Release Runbook](docs/BFF_RELEASE_RUNBOOK.md)
+- [BFF Runtime Release Gate](docs/BFF_RUNTIME_RELEASE_GATE.md)
+
+### History and Documentation Policy
+
+- [Documentation Lifecycle](docs/DOCUMENTATION_LIFECYCLE.md) — documentation policy and current registry.
+- [Architecture status ledger](docs/architecture-status.md) — historical pre-SaaS `P0-00`…`P0-06` record; current status is in the engineering plan.
+- [Architecture backlog](docs/architecture/ARCHITECTURE_BACKLOG.md) — superseded as a work plan by ADR-001; relevant open performance work is in the engineering plan.
+- [Pre-SaaS architecture backlog](docs/architecture/PRE_SAAS_ARCHITECTURE_BACKLOG.md) — archived completion record.
+- [Earlier architecture cycle archive](docs/archive/architecture-2026-08-31/README.md) — prior backlog, status ledger, and worklog.
+- [Engineering plan detail records](docs/archive/engineering-plan-detail-2026-12-08.md) — long-form historical plan notes.
+- [Architecture ledger retro notes](docs/archive/architecture-status-detail-2026-12-08.md) — long-form historical status notes.
+- [Completed plan records](docs/superpowers/plans/) — implementation history, not current work instructions. Task-level SDD records are local agent working state under `.superpowers/`; decisions that mattered are recorded in the [Remaining Engineering Plan](docs/REMAINING_ENGINEERING_PLAN.md) and architecture records.

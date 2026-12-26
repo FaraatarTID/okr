@@ -6,6 +6,7 @@ Status: ACTIVE
 Scope: every recognized open engineering issue, its sequencing, and its acceptance test
 Companion: [Working Guide](WORKING_GUIDE.md) (how to start work)
 Date: 2026-09-19
+Status updated: 2026-12-26 — pilot validation gates further engineering (ADR-002)
 
 This is the single register of open engineering work and the **authoritative
 source for both current status and sequencing**. The
@@ -19,6 +20,32 @@ is blocked outside the repository. Provider-backed backup, measured RPO/RTO, a
 live paired rollback rehearsal, a named operations owner, and explicit real-data
 approval cannot be closed by writing code. They are recorded in Workstream E so
 they are not mistaken for available work.
+
+## Status: pilot validation gate (2026-12-26)
+
+Per [ADR-002](<ADR-002-pilot-validation-gates-engineering.md>) and its
+[OKR_PILOT_EVIDENCE_RECORD_TEMPLATE.md](<templates/OKR_PILOT_EVIDENCE_RECORD_TEMPLATE.md>),
+pilot validation now gates further engineering. No completed pilot evidence
+record exists in the repository as of this date; the index at
+[docs/pilots/](<pilots/README.md>) is intentionally empty.
+
+- **Frozen unless covered by an ADR-002 exception:** net-new fleet or rollout
+  automation, new evidence verifiers/probes/snapshots, new reliability or
+  release-automation features, broad refactors, and growth of this plan beyond
+  corrections required by the gate. The internal items below are deferred.
+- **Still active:** security and correctness fixes on the active release chain,
+  emergency rollback, defects that block a named pilot and are recorded in its
+  pilot evidence record, and the human work to obtain external decisions.
+- **External blockers (Workstream E):** no "writable now" option authorizes
+  implementation by itself. E1–E5 require a named accountable owner and dated
+  status; provider integration, measured RPO/RTO, live rollback rehearsal, and
+  real-data use remain deferred until those decisions and approvals exist. All
+  five decisions are open in
+  [EXTERNAL_DECISIONS.md](<EXTERNAL_DECISIONS.md>).
+- **Reopening:** a completed pilot evidence record with an explicit decision
+  (`continue`/`expand`/`revise`/`stop`) is required before broader work resumes,
+  and the resumed scope is limited to what that record justifies. Exceptions
+  follow ADR-002.
 
 ## Corrections to prior assessments
 
@@ -187,7 +214,12 @@ non-authoritative in the meantime.
 ## Workstream E - Provider-gated and externally blocked
 
 Recorded so these are not mistaken for startable work. Do not begin one without
-its trigger.
+its trigger. Decision ownership and sign-off are tracked in
+[EXTERNAL_DECISIONS.md](<EXTERNAL_DECISIONS.md>). Under the pilot validation
+gate above, the "writable now" options in this table are not authorized merely
+because they are writable; they resume only after a completed pilot evidence
+record or an ADR-002 exception, and E1–E5 each additionally require a named
+owner and dated status.
 
 | ID | Item | Classification | Trigger, and what code could do meanwhile |
 | --- | --- | --- | --- |
@@ -760,6 +792,7 @@ line and an explicit `Blockers:` line, per
 - T18 added a vetted JWT library to `spa-bff` with lockfile updates. Hand-rolled RSA verification is not acceptable.
 - The single-tenant isolation decision in ADR-001 stands. No item reintroduces tenant identifiers or shared-database RLS.
 - Provider selection, the operations-owner appointment, and real-data approval remain outside engineering control and are not scheduled here.
+- Pilot validation gates resumption of non-critical engineering per ADR-002; the internal items in this plan are not authorized work while no completed pilot evidence record exists.
 - `docs/WORKLOG.md` stays gitignored and local, per `.gitignore:86` and the lifetime table in `docs/ARCHITECTURE_DELIVERY_SYSTEM.md`.
 
 ## Out of scope

@@ -3,6 +3,7 @@
 Documentation HQ: [README](../../README.md)
 
 Status: ACTIVE OPERATING CHECKLIST
+Gate: non-critical engineering is frozen by [ADR-002](../ADR-002-pilot-validation-gates-engineering.md) pending completed pilot evidence; the five external decisions are open in [EXTERNAL_DECISIONS.md](../EXTERNAL_DECISIONS.md).
 
 ## Purpose
 
@@ -86,4 +87,4 @@ The release is allowed to proceed only when all of the following are true:
 
 ## Current operational state
 
-Repository-side controls are green. Provider-side rollout and recovery evidence remain the active gating items for broader production confidence and any customer-data onboarding beyond the controlled single-tenant evidence bundle.
+Repository-side controls are green. That does not demonstrate pilot use or production readiness. Provider-side rollout and recovery evidence remain the active gating items, and the five decisions in [EXTERNAL_DECISIONS.md](../EXTERNAL_DECISIONS.md) are open. Non-critical engineering remains frozen by ADR-002 until a completed pilot evidence record exists.

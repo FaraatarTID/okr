@@ -4,6 +4,8 @@ Documentation HQ: [README](../../README.md)
 
 Status: executed 2026-12-20 — see [Execution record](#execution-record) and [follow-up cleanup](#follow-up-cleanup-retire-the-remaining-saas-ghost-layer-2026-12-20).
 
+Follow-up (2026-12-26): further fleet, evidence, automation, and broad refactoring work is frozen by [ADR-002](../ADR-002-pilot-validation-gates-engineering.md) pending a completed pilot evidence record. This document remains the record of what was executed on 2026-12-20.
+
 ## Engineering Directive: Solo-Maintainer Overhead Reduction
 
 **Context:** `okr-main` currently carries multi-tenant SaaS fleet automation, 15 GitHub Actions workflows, ~85 operational/verification scripts, and commit-pinned JSON audit snapshots (`docs/evidence/**`). While valuable as learning artifacts, maintaining parity across unused fleet workflows and static evidence snapshots creates recurring upkeep friction on routine solo commits.
