@@ -6,7 +6,15 @@ re-exports every name below so existing callers and monkeypatch targets keep wor
 
 from __future__ import annotations
 
+from functools import lru_cache
 from typing import Any, Dict, Optional
+
+from sqlalchemy import text
+
+
+@lru_cache(maxsize=1)
+def _dummy_hash(crud_module) -> str:
+    return crud_module.hash_password("unused-timing-equaliser-A1!")
 
 
 def authenticate_user_from_crud(
@@ -37,11 +45,10 @@ def authenticate_user_without_throttle_from_crud(
             crud_module.User.username == username
         )
     ).first()
-    if (
-        user
-        and user.is_active
-        and crud_module.verify_password(password, user.password_hash)
-    ):
+    password_ok = crud_module.verify_password(
+        password, user.password_hash if user else _dummy_hash(crud_module)
+    )
+    if user and user.is_active and password_ok:
         crud_module.audit_log(
             "login",
             "user",
@@ -93,6 +100,18 @@ def authenticate_user_detailed_from_crud(
 
     with crud_module.get_session_context() as session:
         try:
+            if session.get_bind().dialect.name == "postgresql":
+                for key in (
+                    f"auth:ip:{normalized_ip}" if normalized_ip else None,
+                    f"auth:user:{normalized_username}",
+                ):
+                    if key:
+                        session.execute(
+                            text(
+                                "SELECT pg_advisory_xact_lock(hashtextextended(:k, 0))"
+                            ),
+                            {"k": key},
+                        )
             user_state, ip_state = crud_module._get_auth_throttle_states(
                 session,
                 normalized_username,
@@ -157,11 +176,10 @@ def authenticate_user_detailed_from_crud(
                     crud_module.User.username == username
                 )
             ).first()
-            if (
-                user
-                and user.is_active
-                and crud_module.verify_password(password, user.password_hash)
-            ):
+            password_ok = crud_module.verify_password(
+                password, user.password_hash if user else _dummy_hash(crud_module)
+            )
+            if user and user.is_active and password_ok:
                 user_state_changed = crud_module._clear_auth_throttle_state(
                     user_state, now
                 )

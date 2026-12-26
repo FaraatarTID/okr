@@ -307,3 +307,29 @@ def test_successful_login_query_budget_after_throttle_reset(isolated_db):
     assert auth["success"] is True
     # Steady-state success: throttle states + user row + actor snapshot + audit row.
     assert counter["count"] <= 4
+
+
+def test_unknown_user_still_pays_bcrypt_verification(isolated_db, monkeypatch):
+    import src.crud as crud
+
+    seen_hashes = []
+    real_verify_password = crud.verify_password
+
+    def spy_verify_password(password, password_hash):
+        seen_hashes.append(password_hash)
+        return real_verify_password(password, password_hash)
+
+    monkeypatch.setattr(crud, "verify_password", spy_verify_password, raising=True)
+
+    result = crud.authenticate_user_detailed(
+        "user-that-does-not-exist",
+        "wrong-pass",
+        client_ip="203.0.113.123",
+    )
+
+    assert result["error_code"] == "AUTH_INVALID_CREDENTIALS"
+    # A known username compares against its stored bcrypt hash; an unknown one
+    # must compare against a real bcrypt hash too, or response time reveals
+    # which usernames exist.
+    assert len(seen_hashes) == 1
+    assert seen_hashes[0].startswith("$2")
